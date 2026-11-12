@@ -11,6 +11,7 @@ export function OrgLayout() {
         <Link to="/orgs/$orgId/cash" params={{ orgId }} activeProps={active}>Caixa</Link>
         <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} activeProps={active}>Mensalidades</Link>
         <Link to="/orgs/$orgId/people" params={{ orgId }} activeProps={active}>Pessoas</Link>
+        <Link to="/orgs/$orgId/board" params={{ orgId }} activeProps={active}>Diretoria</Link>
         <Link to="/orgs/$orgId/year" params={{ orgId }} activeProps={active}>Parâmetros do ano</Link>
         <Link to="/orgs/$orgId/accounts" params={{ orgId }} activeProps={active}>Contas</Link>
         <Link to="/">Trocar sociedade</Link>

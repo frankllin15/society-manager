@@ -16,7 +16,6 @@ export const yearHelp: HelpTopic = {
   steps: [
     "Escolha o ano e preencha os valores. Use vírgula para os centavos (ex.: 1.621,00).",
     "Clique em \"Salvar\". Toda alteração fica registrada no histórico, com quem alterou e quando.",
-    "Só o presidente e o tesoureiro podem salvar.",
   ],
   glossary: {
     "Valor da mensalidade": "Quanto cada sócio ativo paga por mês. Definido em plenária.",

@@ -21,7 +21,8 @@ Cada ano usou um formato diferente: formulário com planilha em 2023, documento 
 3. **Várias sociedades desde o início.** Todo dado pertence a uma organização (`organization_id`).
 4. **A diretoria é um mandato.** Os cargos são ligados a um ano. Na troca de diretoria, as permissões mudam e o histórico fica.
 5. **Pessoa é diferente de sócio.** Não sócios participam de atividades. O vínculo de sócio tem período (data de arrolamento e de desarrolamento).
-6. **Dinheiro é auditável.** Toda alteração fica registrada, nada é apagado de verdade, e o mês fechado só é reaberto pelo presidente.
+6. **Dinheiro é auditável.** Toda alteração fica registrada, nada é apagado de verdade, e reabrir um mês fechado também fica registrado.
+7. **Sem restrição por cargo.** Todo membro da diretoria pode fazer todas as ações. O controle vem do histórico, que registra quem fez cada alteração.
 
 ## Regras de negócio
 

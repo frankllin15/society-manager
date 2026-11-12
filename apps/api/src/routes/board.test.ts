@@ -1,0 +1,67 @@
+import { schema } from "@sm/db";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq, like } from "drizzle-orm";
+import { db } from "../db";
+import { createFixture, currentYear } from "../test-fixture";
+
+const f = createFixture();
+const tag = crypto.randomUUID().slice(0, 8);
+const invited = (name: string) => `board-${tag}-${name}@test.local`;
+let org = "";
+let otherOrg = "";
+let president = "";
+let secretary = "";
+
+type Member = { id: string; email: string; role: string; year: number; invite?: string };
+
+beforeAll(async () => {
+  org = await f.org("Org");
+  otherOrg = await f.org("Other");
+  president = await f.user(org, "president");
+  secretary = await f.user(org, "first_secretary");
+});
+afterAll(async () => {
+  await f.cleanup();
+  await db.delete(schema.authUsers).where(like(schema.authUsers.email, `board-${tag}-%`));
+});
+
+const url = (o = org) => `/api/orgs/${o}/board`;
+const add = (user: string, body: object, o = org) => f.request(url(o), user, { method: "POST", body });
+
+test("president adds someone who never logged in, for this year or the next", async () => {
+  const res = await add(president, { email: ` ${invited("bianca").toUpperCase()} `, role: "treasurer", year: currentYear + 1 });
+  expect(res.status).toBe(201);
+  expect(((await res.json()) as Member).invite).toBe("logged");
+
+  const [user] = await db.select().from(schema.authUsers).where(eq(schema.authUsers.email, invited("bianca")));
+  expect(user).toBeDefined();
+
+  const list = (await (await f.request(`${url()}?year=${currentYear + 1}`, secretary)).json()) as Member[];
+  expect(list.map((m) => [m.email, m.role])).toEqual([[invited("bianca"), "treasurer"]]);
+});
+
+test("the same person cannot get two roles in the same year", async () => {
+  await add(president, { email: invited("gustavo"), role: "vice_president", year: currentYear });
+  expect((await add(president, { email: invited("gustavo"), role: "treasurer", year: currentYear })).status).toBe(409);
+});
+
+test("any board member manages the board, but only for this year or the next", async () => {
+  expect((await add(secretary, { email: invited("x"), role: "second_secretary", year: currentYear })).status).toBe(201);
+  expect((await add(president, { email: invited("y"), role: "treasurer", year: currentYear - 1 })).status).toBe(400);
+});
+
+test("nobody can remove their own mandate, but can remove others", async () => {
+  const board = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & { userId: string })[];
+  const own = board.find((m) => m.userId === president)!;
+  expect((await f.request(`${url()}/${own.id}`, president, { method: "DELETE" })).status).toBe(409);
+
+  const other = board.find((m) => m.email === invited("gustavo"))!;
+  expect((await f.request(`${url()}/${other.id}`, president, { method: "DELETE" })).status).toBe(200);
+});
+
+test("a president of another organization cannot touch this board", async () => {
+  const outsider = await f.user(otherOrg, "president");
+  const board = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as Member[];
+  const target = board[0]!;
+  expect((await f.request(`${url(otherOrg)}/${target.id}`, outsider, { method: "DELETE" })).status).toBe(404);
+});

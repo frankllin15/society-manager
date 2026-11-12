@@ -23,7 +23,9 @@ bun run db:migrate
 bun run dev          # api :3000 e web :5173
 ```
 
-**Primeiro acesso:** entre pelo `/login` com seu e-mail. Em desenvolvimento, o link de acesso aparece no console da API. Depois, conceda o mandato a você:
+**E-mail:** com `SMTP_HOST` preenchido no `.env`, o link de acesso e os convites da diretoria são enviados por e-mail (veja o exemplo do Gmail no `.env.example`). Sem ele, aparecem no console da API.
+
+**Primeiro acesso:** entre pelo `/login` com seu e-mail. Depois, conceda o mandato de presidente a você. A partir daí, o restante da diretoria é incluído pela tela **Diretoria**:
 
 ```bash
 cd packages/db && bun --env-file=../../.env run grant-mandate voce@email.com president 2026 "UMP IPN"

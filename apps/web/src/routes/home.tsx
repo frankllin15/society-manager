@@ -21,7 +21,7 @@ export function HomePage() {
       {mandates.isPending && <p>Carregando…</p>}
       {mandates.isError && <p role="alert">{mandates.error.message}</p>}
       {mandates.data?.length === 0 && (
-        <p>Você ainda não tem mandato em nenhuma sociedade. Peça ao presidente para incluir você na diretoria.</p>
+        <p>Você ainda não tem mandato em nenhuma sociedade. Peça a alguém da diretoria para incluir você pela tela Diretoria.</p>
       )}
       <ul className="list-disc space-y-1 pl-5">
         {mandates.data?.map((m) => (

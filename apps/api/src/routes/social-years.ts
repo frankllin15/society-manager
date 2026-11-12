@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
-import { requireRole, type TenantEnv } from "../tenancy";
+import type { TenantEnv } from "../tenancy";
 
 const yearParam = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
@@ -19,10 +19,9 @@ export const socialYearRoutes = new Hono<TenantEnv>()
       .orderBy(desc(schema.socialYears.year));
     return c.json(rows);
   })
-  // Parâmetros são decididos em plenária; só presidente e tesoureiro registram.
+  // Parâmetros decididos em plenária; qualquer membro da diretoria registra.
   .put(
     "/:year",
-    requireRole("president", "treasurer"),
     zValidator("param", yearParam),
     zValidator("json", socialYearSchema),
     async (c) => {

@@ -136,3 +136,11 @@ export const feePaymentSchema = z.object({
   description: z.string().trim().max(200).optional(),
 });
 export type FeePaymentInput = z.infer<typeof feePaymentSchema>;
+
+/** Inclusão de alguém na diretoria (qualquer membro da diretoria pode incluir). */
+export const boardMemberSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("E-mail inválido")),
+  role: z.enum(mandateRoles),
+  year: z.number().int().min(2000).max(2100),
+});
+export type BoardMemberInput = z.infer<typeof boardMemberSchema>;

@@ -38,9 +38,9 @@ test("president saves the social year and the change is audited", async () => {
   expect(update.userId).toBe(president);
 });
 
-test("secretary cannot change the social year parameters", async () => {
-  const res = await f.request(`/api/orgs/${org}/social-years/2026`, secretary, { method: "PUT", body: params2026 });
-  expect(res.status).toBe(403);
+test("any board member can change the social year parameters", async () => {
+  const res = await f.request(`/api/orgs/${org}/social-years/2026`, secretary, { method: "PUT", body: { ...params2026, monthlyFee: 2_000 } });
+  expect(res.status).toBe(200);
 });
 
 test("invalid parameters are rejected", async () => {

@@ -9,7 +9,6 @@ export async function apiError(res: Response): Promise<Error> {
   const messages: Record<string, string> = {
     unauthenticated: "Sua sessão expirou. Entre novamente.",
     forbidden: "Você não tem acesso a esta sociedade neste ano.",
-    forbidden_role: "Seu cargo não permite esta ação.",
     not_found: "Registro não encontrado.",
     invalid_reference: "Conta ou pessoa inválida para esta sociedade.",
     use_monthly_fees: "Mensalidades são registradas na tela Mensalidades, para ficarem ligadas aos meses pagos.",

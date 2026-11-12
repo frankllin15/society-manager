@@ -17,11 +17,13 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 ## Fase 1: MVP (meta: janeiro de 2027)
 
 ### Base
-- [x] Login com Better Auth (link no e-mail; por enquanto o link sai no console da API)
-- [ ] Envio real do e-mail com o link de acesso
+- [x] Login com Better Auth (link de acesso por e-mail, sem senha)
+- [x] Envio real de e-mail por SMTP (link de acesso e convite da diretoria); sem SMTP, sai no console
+- [ ] Configurar o SMTP de verdade (conta de e-mail da sociedade) e testar a entrega
 - [x] Organizações e mandatos (cargo + ano), com script `grant-mandate` para o primeiro acesso
-- [x] Permissões por cargo: middleware `requireRole` (já usado nos parâmetros do ano)
-- [ ] Tela para o presidente gerenciar os mandatos da diretoria
+- [x] Permissões: todo membro da diretoria pode fazer todas as ações (sem restrição por cargo); o histórico registra quem fez
+- [x] Tela Diretoria: qualquer membro inclui (com convite por e-mail) e remove membros do ano atual e do eleito; ninguém remove o próprio mandato
+- [ ] Acesso só de leitura para quem teve mandato em anos anteriores
 - [x] Middleware que filtra os dados por sociedade, com teste que impede uma sociedade de ler dados de outra
 - [x] Histórico de alterações (quem, o quê, valor anterior e novo, quando), gravado na mesma transação
 - [ ] Tela para consultar o histórico de alterações
@@ -30,7 +32,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Tailwind CSS no front
 
 ### Parâmetros do ano
-- [x] Cadastro do ano social: valor da mensalidade, salário mínimo, % do repasse, saldo inicial (só presidente e tesoureiro)
+- [x] Cadastro do ano social: valor da mensalidade, salário mínimo, % do repasse, saldo inicial
 - [x] Tela de ajuda explicando cada parâmetro e onde ele é decidido (plenária)
 
 ### Pessoas e sócios
@@ -51,7 +53,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Marcação de dinheiro de terceiros fora do resultado
 - [x] Exclusão lógica (com registro no histórico)
 - [ ] Caixa de anos anteriores (hoje a tela mostra só o ano atual)
-- [ ] Fechamento e reabertura de mês (reabertura só pelo presidente, com registro)
+- [ ] Fechamento e reabertura de mês (qualquer membro da diretoria, com registro no histórico)
 
 ### Comprovantes
 - [ ] Interface `StorageProvider` em `packages/storage`
