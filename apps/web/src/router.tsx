@@ -4,6 +4,7 @@ import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { aciHelp } from "./help/aci";
+import { memberHelp } from "./help/member";
 import { historyHelp } from "./help/history";
 import { grantsHelp } from "./help/grants";
 import { reportHelp } from "./help/report";
@@ -16,6 +17,7 @@ import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
 import { publicFormHelp, registrationsHelp } from "./help/registrations";
 import { AccountsPage } from "./routes/accounts";
 import { AciPage } from "./routes/aci";
+import { MemberPage } from "./routes/member";
 import { HistoryPage } from "./routes/history";
 import { GrantsPage } from "./routes/grants";
 import { ReportPage } from "./routes/report";
@@ -89,6 +91,13 @@ const homeRoute = createRoute({
   path: "/",
   component: HomePage,
   staticData: { help: homeHelp },
+});
+
+const memberRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/member/$orgId",
+  component: MemberPage,
+  staticData: { help: memberHelp },
 });
 
 const orgRoute = createRoute({ getParentRoute: () => authedRoute, path: "/orgs/$orgId", component: OrgLayout });
@@ -229,6 +238,7 @@ export const router = createRouter({
     publicFormRoute,
     authedRoute.addChildren([
       homeRoute,
+      memberRoute,
       orgRoute.addChildren([
         orgHomeRoute,
         yearRoute,

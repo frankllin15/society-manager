@@ -10,6 +10,7 @@ import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
 import { closingRoutes } from "./routes/closings";
 import { grantRoutes } from "./routes/grants";
+import { memberRoutes } from "./routes/member";
 import { historyRoutes } from "./routes/history";
 import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
@@ -69,6 +70,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
         .where(eq(schema.mandates.userId, userId));
       return c.json(rows);
     })
+    .route("/me/member", memberRoutes(resolveUserId))
     .route("/public", publicRoutes)
     .route("/orgs/:orgId", orgs);
 }

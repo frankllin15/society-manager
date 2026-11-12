@@ -43,7 +43,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Ficha cadastral por link público (sem login), com autorização LGPD, fila de aprovação, sugestão de atualizar quem já existe, link regenerável ou desativável
 - [x] Proteções da ficha pública: segredo no link, campo isca para robôs, limite por IP e teto de fichas pendentes
 - [ ] Limite por IP compartilhado (hoje é em memória; trocar se houver mais de uma API)
-- [ ] Restringir dados sensíveis (deficiência, contato) à diretoria quando houver acesso de sócio (hoje só a diretoria entra)
+- [x] Restringir dados sensíveis à diretoria: o sócio só vê os próprios dados; as rotas da sociedade exigem mandato
 - [x] Importação de pessoas por CSV (Google Sheets ou Excel): modelo para baixar, colunas com nomes parecidos, linhas de título ignoradas, prévia com erros e avisos, duplicados pulados, tudo ou nada
 - [ ] Importar o rol real de 2026 (pela diretoria; a coluna "Nome" da planilha atual fica sobre o número, então use o modelo ou ajuste o cabeçalho)
 
@@ -117,10 +117,11 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ## Fase 3: Área do sócio
 
-- [ ] Login do sócio
-- [ ] Minhas mensalidades
-- [ ] Calendário de atividades
-- [ ] Atualização do próprio cadastro
+- [x] Login do sócio: mesmo link de acesso; o sócio é reconhecido pelo e-mail do cadastro de pessoas
+- [x] Minhas contribuições (mensalidade ou anuidade do ano, por período)
+- [x] Próximas atividades
+- [x] Atualização do próprio cadastro: vira ficha pendente para a diretoria aprovar (o e-mail de login não muda por ali)
+- [ ] Notificações de atividades (e-mail ou push)
 
 ## Fase 4: Outras sociedades
 

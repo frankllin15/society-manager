@@ -2,7 +2,7 @@ import type { HelpTopic } from "./types";
 
 export const homeHelp: HelpTopic = {
   title: "Início",
-  purpose: "Visão geral da sociedade: saldo, mensalidades e próximas atividades.",
+  purpose: "Ponto de entrada: as sociedades em que você é da diretoria e, se for sócio, a sua área de sócio.",
   steps: [
     "Use o menu para acessar Caixa, Sócios, Atividades e Relatórios.",
     "Em qualquer tela, clique em \"Como funciona esta tela?\" para ver esta ajuda.",
