@@ -26,7 +26,8 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Acesso só de leitura para quem teve mandato em anos anteriores
 - [x] Middleware que filtra os dados por sociedade, com teste que impede uma sociedade de ler dados de outra
 - [x] Histórico de alterações (quem, o quê, valor anterior e novo, quando), gravado na mesma transação
-- [ ] Tela para consultar o histórico de alterações
+- [x] Tela de histórico de alterações: mais recentes primeiro, filtro por tipo, valores legíveis (reais, datas, nomes de categoria), paginação sem pular registros da mesma transação
+- [ ] Histórico de um registro específico a partir dele (ex.: botão na linha do Caixa)
 - [x] Layout com menu e navegação
 - [x] Tratamento de erros e validação com Zod compartilhada entre API e web
 - [x] Tailwind CSS no front

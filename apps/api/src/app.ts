@@ -10,6 +10,7 @@ import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
 import { closingRoutes } from "./routes/closings";
 import { grantRoutes } from "./routes/grants";
+import { historyRoutes } from "./routes/history";
 import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
 import { publicRoutes } from "./routes/public";
@@ -34,6 +35,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/board", boardRoutes)
     .route("/closings", closingRoutes)
     .route("/grants", grantRoutes)
+    .route("/history", historyRoutes)
     .route("/people", peopleRoutes)
     .route("/registrations", registrationRoutes)
     .route("/reports", reportRoutes)

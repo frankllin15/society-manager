@@ -165,7 +165,11 @@ export const auditLogs = pgTable(
     after: jsonb("after"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("audit_logs_org_entity_idx").on(t.organizationId, t.entity, t.entityId)],
+  (t) => [
+    index("audit_logs_org_entity_idx").on(t.organizationId, t.entity, t.entityId),
+    // Tela de histórico: mais recentes primeiro.
+    index("audit_logs_org_created_idx").on(t.organizationId, t.createdAt),
+  ],
 );
 
 // Meses cobertos por um pagamento de mensalidade. Um PIX pode cobrir vários meses e várias pessoas (ex.: casal).

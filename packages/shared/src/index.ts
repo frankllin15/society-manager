@@ -9,3 +9,4 @@ export * from "./people-import";
 export * from "./report";
 export * from "./grants";
 export * from "./activity-funding";
+export * from "./audit-diff";

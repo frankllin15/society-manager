@@ -4,6 +4,7 @@ import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { aciHelp } from "./help/aci";
+import { historyHelp } from "./help/history";
 import { grantsHelp } from "./help/grants";
 import { reportHelp } from "./help/report";
 import { activitiesHelp, activityHelp } from "./help/activities";
@@ -15,6 +16,7 @@ import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
 import { publicFormHelp, registrationsHelp } from "./help/registrations";
 import { AccountsPage } from "./routes/accounts";
 import { AciPage } from "./routes/aci";
+import { HistoryPage } from "./routes/history";
 import { GrantsPage } from "./routes/grants";
 import { ReportPage } from "./routes/report";
 import { ActivitiesPage } from "./routes/activities";
@@ -184,6 +186,13 @@ const grantsRoute = createRoute({
   staticData: { help: grantsHelp },
 });
 
+const historyRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/history",
+  component: HistoryPage,
+  staticData: { help: historyHelp },
+});
+
 const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
 
 const peopleIndexRoute = createRoute({
@@ -227,6 +236,7 @@ export const router = createRouter({
         cashRoute,
         monthlyFeesRoute,
         aciRoute,
+        historyRoute,
         grantsRoute,
         reportRoute,
         activitiesRoute.addChildren([activitiesIndexRoute, newActivityRoute, activityRoute]),
