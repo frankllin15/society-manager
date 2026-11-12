@@ -102,3 +102,37 @@ test("another organization's board cannot read or edit these people", async () =
   expect(viaOwnOrg.status).toBe(404);
   expect((await detail(p.id)).fullName).toBe("Sócio Protegido");
 });
+
+test("import creates people with memberships and skips names already registered", async () => {
+  await createPerson({ fullName: "Débora Silva de Santana Importada" });
+  const res = await f.request(`/api/orgs/${org}/people/import`, secretary, {
+    method: "POST",
+    body: {
+      people: [
+        { fullName: "debora silva de santana importada" },
+        { fullName: "Novo Sócio Importado", sex: "male", membership: { type: "active", date: "2023-02-25" } },
+        { fullName: "Visitante Importado" },
+      ],
+    },
+  });
+  expect(res.status).toBe(201);
+  expect(await res.json()).toEqual({
+    created: ["Novo Sócio Importado", "Visitante Importado"],
+    skipped: ["debora silva de santana importada"],
+  });
+
+  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & {
+    currentMembership: Membership | null;
+  })[];
+  expect(list.find((p) => p.fullName === "Novo Sócio Importado")?.currentMembership?.enrolledAt).toBe("2023-02-25");
+});
+
+test("import is all or nothing: one invalid row rejects the whole file", async () => {
+  const res = await f.request(`/api/orgs/${org}/people/import`, secretary, {
+    method: "POST",
+    body: { people: [{ fullName: "Válido Da Silva" }, { fullName: "X" }] },
+  });
+  expect(res.status).toBe(400);
+  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as Person[];
+  expect(list.some((p) => p.fullName === "Válido Da Silva")).toBe(false);
+});

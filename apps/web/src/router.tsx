@@ -7,7 +7,7 @@ import { boardHelp } from "./help/board";
 import { cashHelp } from "./help/cash";
 import { monthlyFeesHelp } from "./help/monthly-fees";
 import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
-import { peopleHelp, personHelp } from "./help/people";
+import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
 import { AccountsPage } from "./routes/accounts";
 import { BoardPage } from "./routes/board";
 import { CashPage } from "./routes/cash";
@@ -16,6 +16,7 @@ import { HomePage } from "./routes/home";
 import { LoginPage } from "./routes/login";
 import { OrgHomePage, OrgLayout } from "./routes/org-layout";
 import { PeoplePage } from "./routes/people";
+import { PeopleImportPage } from "./routes/people-import";
 import { NewPersonPage, PersonPage } from "./routes/person";
 import { YearPage } from "./routes/year";
 
@@ -128,6 +129,13 @@ const newPersonRoute = createRoute({
   staticData: { help: personHelp },
 });
 
+const peopleImportRoute = createRoute({
+  getParentRoute: () => peopleRoute,
+  path: "/import",
+  component: PeopleImportPage,
+  staticData: { help: peopleImportHelp },
+});
+
 const personRoute = createRoute({
   getParentRoute: () => peopleRoute,
   path: "/$personId",
@@ -147,7 +155,7 @@ export const router = createRouter({
         cashRoute,
         monthlyFeesRoute,
         boardRoute,
-        peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, personRoute]),
+        peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, peopleImportRoute, personRoute]),
       ]),
     ]),
   ]),

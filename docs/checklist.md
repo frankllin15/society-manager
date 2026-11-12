@@ -41,7 +41,8 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Lista com filtro por situação (ativo, cooperador, desligado, não sócio)
 - [ ] Ficha cadastral por link público, com fila de aprovação pela diretoria
 - [ ] Restringir dados sensíveis (deficiência, contato) à diretoria quando houver acesso de sócio (hoje só a diretoria entra)
-- [ ] Importação do rol de 2026, com conferência de nomes duplicados
+- [x] Importação de pessoas por CSV (Google Sheets ou Excel): modelo para baixar, colunas com nomes parecidos, linhas de título ignoradas, prévia com erros e avisos, duplicados pulados, tudo ou nada
+- [ ] Importar o rol real de 2026 (pela diretoria; a coluna "Nome" da planilha atual fica sobre o número, então use o modelo ou ajuste o cabeçalho)
 
 ### Caixa
 - [x] Contas (banco e espécie): cadastro e renomear

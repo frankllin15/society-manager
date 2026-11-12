@@ -14,7 +14,7 @@ export const peopleHelp: HelpTopic = {
   steps: [
     "Use o filtro para ver só ativos, cooperadores, desligados ou não sócios.",
     "Clique no nome para ver os dados e o histórico de vínculo.",
-    "Clique em \"Nova pessoa\" para cadastrar alguém.",
+    "Clique em \"Nova pessoa\" para cadastrar alguém, ou em \"Importar planilha\" para cadastrar várias de uma vez.",
   ],
   glossary: membershipGlossary,
 };
@@ -30,5 +30,23 @@ export const personHelp: HelpTopic = {
   glossary: {
     ...membershipGlossary,
     Deficiência: "Dado sensível pela LGPD. Só a diretoria vê.",
+  },
+};
+
+export const peopleImportHelp: HelpTopic = {
+  title: "Importar pessoas",
+  purpose: "Cadastrar várias pessoas de uma vez a partir de uma planilha, em vez de digitar uma por uma.",
+  steps: [
+    "Baixe a planilha modelo, ou use a planilha de sócios que vocês já têm.",
+    "Salve como CSV (no Google Sheets: Arquivo › Fazer download › CSV) e escolha o arquivo.",
+    "Confira a prévia: linhas com erro ficam de fora e pessoas já cadastradas com o mesmo nome são puladas.",
+    "Clique em \"Importar\". Nada é gravado antes disso.",
+  ],
+  glossary: {
+    "Tipo de sócio": "Ativo, Cooperador ou em branco (não sócio). Para sócio, a coluna \"sócio desde\" é obrigatória.",
+    "Linhas de título": "Linhas acima do cabeçalho (como o título da planilha) são ignoradas. O cabeçalho é a primeira linha que tem a coluna \"nome\".",
+    Datas: "No formato dd/mm/aaaa, por exemplo 02/07/2023.",
+    Escolaridade: "Vale o nível concluído: \"superior incompleto\" entra como Médio.",
+    Aviso: "Valor que não foi reconhecido e ficou em branco. A pessoa é importada assim mesmo e pode ser corrigida depois na ficha.",
   },
 };

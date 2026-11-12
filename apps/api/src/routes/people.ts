@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { membershipChangeSchema, membershipLeaveSchema, openMembership, personSchema } from "@sm/shared";
+import { membershipChangeSchema, membershipLeaveSchema, nameKey, openMembership, personSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -12,6 +12,7 @@ type Membership = typeof schema.memberships.$inferSelect;
 
 const idParam = z.object({ id: z.uuid() });
 const createSchema = personSchema.extend({ membership: membershipChangeSchema.optional() });
+const importSchema = z.object({ people: z.array(createSchema).min(1).max(500) });
 
 const personWhere = (orgId: string, id: string) =>
   and(eq(schema.people.organizationId, orgId), eq(schema.people.id, id));
@@ -25,6 +26,43 @@ async function membershipsOf(orgId: string, personId: string) {
 }
 
 export const peopleRoutes = new Hono<TenantEnv>()
+  // Importação em lote: tudo ou nada; quem já existe (mesmo nome, ignorando acento e maiúscula) é pulado.
+  .post("/import", zValidator("json", importSchema), async (c) => {
+    const { orgId, mandate } = c.var;
+    const result = await db.transaction(async (tx) => {
+      const existing = await tx.select({ fullName: schema.people.fullName }).from(schema.people).where(eq(schema.people.organizationId, orgId));
+      const taken = new Set(existing.map((p) => nameKey(p.fullName)));
+      const created: string[] = [];
+      const skipped: string[] = [];
+      for (const { membership, ...input } of c.req.valid("json").people) {
+        const key = nameKey(input.fullName);
+        if (taken.has(key)) {
+          skipped.push(input.fullName);
+          continue;
+        }
+        taken.add(key);
+        const [person] = await tx.insert(schema.people).values({ ...input, organizationId: orgId }).returning();
+        const [m] = membership
+          ? await tx
+              .insert(schema.memberships)
+              .values({ organizationId: orgId, personId: person!.id, type: membership.type, enrolledAt: membership.date })
+              .returning()
+          : [];
+        await audit(tx, {
+          organizationId: orgId,
+          userId: mandate.userId,
+          entity: "person",
+          entityId: person!.id,
+          action: "create",
+          after: { ...person, membership: m ?? null, source: "import" },
+        });
+        created.push(input.fullName);
+      }
+      return { created, skipped };
+    });
+    return c.json(result, 201);
+  })
+
   .get("/", async (c) => {
     const { orgId } = c.var;
     const [people, memberships] = await Promise.all([

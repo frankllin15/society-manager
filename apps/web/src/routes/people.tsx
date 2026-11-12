@@ -43,7 +43,10 @@ export function PeoplePage() {
     <main>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1>Pessoas e sócios</h1>
-        <Link to="/orgs/$orgId/people/new" params={{ orgId }}>Nova pessoa</Link>
+        <span className="flex gap-4">
+          <Link to="/orgs/$orgId/people/import" params={{ orgId }}>Importar planilha</Link>
+          <Link to="/orgs/$orgId/people/new" params={{ orgId }}>Nova pessoa</Link>
+        </span>
       </div>
 
       <label htmlFor="people-filter" className="mr-2">Mostrar</label>
