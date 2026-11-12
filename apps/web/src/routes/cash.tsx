@@ -32,7 +32,7 @@ const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 const cellClass = "border-b border-zinc-200 p-0 align-middle";
 const headClass = "border-b border-zinc-300 px-2 py-2 text-left text-sm font-semibold";
 
-type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; thirdParty: boolean };
+type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; thirdParty: boolean };
 
 export function CashPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash" });
@@ -54,6 +54,14 @@ export function CashPage() {
     queryKey: ["orgs", orgId, "accounts"],
     queryFn: async () => {
       const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const activities = useQuery({
+    queryKey: ["orgs", orgId, "activities", year],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } });
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
@@ -127,6 +135,8 @@ export function CashPage() {
   const personOptions = [{ value: "", label: "—" }, ...(people.data ?? []).map((p) => ({ value: p.id, label: p.fullName }))];
   const accountName = new Map(accountOptions.map((a) => [a.value, a.label]));
   const personName = new Map(personOptions.map((p) => [p.value, p.label]));
+  const activityOptions = [{ value: "", label: "—" }, ...(activities.data ?? []).map((a) => ({ value: a.id, label: a.title }))];
+  const activityName = new Map(activityOptions.map((a) => [a.value, a.label]));
 
   const all = book.data.rows;
   const balances = runningBalances(book.data.openingBalance ?? 0, all);
@@ -198,7 +208,7 @@ export function CashPage() {
       {accountOptions.length > 1 && <TransferForm orgId={orgId} accountOptions={accountOptions} onDone={refresh} onError={setError} />}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[68rem] border-collapse text-sm">
+        <table className="w-full min-w-[78rem] border-collapse text-sm">
           <thead>
             <tr>
               <th scope="col" className={headClass}>Data</th>
@@ -208,6 +218,7 @@ export function CashPage() {
               <th scope="col" className={`${headClass} text-right`}>Saída</th>
               <th scope="col" className={headClass}>Conta</th>
               <th scope="col" className={headClass}>Pessoa</th>
+              <th scope="col" className={headClass}>Atividade</th>
               <th scope="col" className={headClass}>Terceiros</th>
               <th scope="col" className={`${headClass} text-right`}>Saldo</th>
               <th scope="col" className={headClass}>Comprovantes</th>
@@ -269,6 +280,16 @@ export function CashPage() {
                       onSave={(personId) => saveField(t.id, { personId: personId || null })}
                     />}
                   </td>
+                  <td className={cellClass}>
+                    <EditableCell
+                      readOnly={locked}
+                      label={`Atividade de ${t.description}`}
+                      display={activityName.get(t.activityId ?? "") ?? "—"}
+                      initial={t.activityId ?? ""}
+                      options={activityOptions}
+                      onSave={(activityId) => saveField(t.id, { activityId: activityId || null })}
+                    />
+                  </td>
                   <td className={`${cellClass} px-2 text-center`}>
                     <input
                       type="checkbox"
@@ -304,6 +325,7 @@ export function CashPage() {
               orgId={orgId}
               accountOptions={accountOptions}
               personOptions={personOptions}
+              activityOptions={activityOptions}
               defaultDate={
                 year === currentYear && (month === -1 || month === new Date().getMonth())
                   ? today()
@@ -327,11 +349,12 @@ function NewRow(props: {
   orgId: string;
   accountOptions: { value: string; label: string }[];
   personOptions: { value: string; label: string }[];
+  activityOptions: { value: string; label: string }[];
   defaultDate: string;
   onCreated: () => Promise<unknown>;
   onError: (message: string) => void;
 }) {
-  const { orgId, accountOptions, personOptions, defaultDate, onCreated, onError } = props;
+  const { orgId, accountOptions, personOptions, activityOptions, defaultDate, onCreated, onError } = props;
   const blank = (keep?: Draft): Draft => ({
     date: keep?.date ?? defaultDate,
     description: "",
@@ -339,6 +362,8 @@ function NewRow(props: {
     amount: "",
     accountId: keep?.accountId ?? accountOptions[0]!.value,
     personId: "",
+    // Mantém a atividade para lançar várias compras do mesmo evento seguidas.
+    activityId: keep?.activityId ?? "",
     thirdParty: false,
   });
   const [draft, setDraft] = useState<Draft>(() => blank());
@@ -363,6 +388,7 @@ function NewRow(props: {
       ...draft,
       amount: parseBRL(draft.amount),
       personId: draft.personId || null,
+      activityId: draft.activityId || null,
     });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
@@ -405,6 +431,11 @@ function NewRow(props: {
       <td className={`${cellClass} p-1`}>
         <select aria-label="Pessoa do novo lançamento" className="w-full" value={draft.personId} onChange={(e) => set("personId")(e.target.value)} onKeyDown={onKey}>
           {personOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </td>
+      <td className={`${cellClass} p-1`}>
+        <select aria-label="Atividade do novo lançamento" className="w-full" value={draft.activityId} onChange={(e) => set("activityId")(e.target.value)} onKeyDown={onKey}>
+          {activityOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} px-2 text-center`}>

@@ -17,7 +17,7 @@ const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) }
 const txWhere = (orgId: string, id: string) =>
   and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.id, id), isNull(schema.transactions.deletedAt));
 
-// Conta e pessoa precisam ser da mesma sociedade: o id vem do cliente e não pode apontar para outra.
+// Conta, atividade e pessoa precisam ser da mesma sociedade: o id vem do cliente e não pode apontar para outra.
 async function referencesBelongToOrg(tx: Tx, orgId: string, input: Partial<TransactionInput>) {
   if (input.accountId) {
     const [account] = await tx
@@ -25,6 +25,13 @@ async function referencesBelongToOrg(tx: Tx, orgId: string, input: Partial<Trans
       .from(schema.accounts)
       .where(and(eq(schema.accounts.organizationId, orgId), eq(schema.accounts.id, input.accountId)));
     if (!account) return false;
+  }
+  if (input.activityId) {
+    const [activity] = await tx
+      .select({ id: schema.activities.id })
+      .from(schema.activities)
+      .where(and(eq(schema.activities.organizationId, orgId), eq(schema.activities.id, input.activityId)));
+    if (!activity) return false;
   }
   if (input.personId) {
     const [person] = await tx

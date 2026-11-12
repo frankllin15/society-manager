@@ -1,5 +1,6 @@
 import {
   accountKinds,
+  attendanceRoles,
   duesBases,
   educationLevels,
   feeModels,
@@ -124,6 +125,7 @@ export const transactions = pgTable(
     thirdParty: boolean("third_party").notNull().default(false),
     // As duas pernas de uma transferência entre contas compartilham este id.
     transferId: uuid("transfer_id"),
+    activityId: uuid("activity_id").references(() => activities.id),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -262,4 +264,39 @@ export const aciPayments = pgTable(
   },
   // Uma ACI confirmada por ano; desfeita, pode ser confirmada de novo.
   (t) => [uniqueIndex("aci_payments_one_confirmed_idx").on(t.organizationId, t.year).where(sql`status = 'confirmed'`)],
+);
+
+// Atividade (programação) da sociedade, planejada ou realizada.
+export const activities = pgTable(
+  "activities",
+  {
+    id: id(),
+    organizationId: orgId(),
+    title: text("title").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date"),
+    location: text("location"),
+    emphasis: text("emphasis"),
+    partners: text("partners"),
+    description: text("description"),
+    recurring: boolean("recurring").notNull().default(false),
+    // Participantes sem cadastro (ex.: visitantes que não quiseram se cadastrar).
+    guestsCount: integer("guests_count").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("activities_org_date_idx").on(t.organizationId, t.startDate)],
+);
+
+export const attendanceRole = pgEnum("attendance_role", attendanceRoles);
+
+export const activityAttendance = pgTable(
+  "activity_attendance",
+  {
+    id: id(),
+    organizationId: orgId(),
+    activityId: uuid("activity_id").notNull().references(() => activities.id),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    role: attendanceRole("role").notNull().default("participant"),
+  },
+  (t) => [unique().on(t.activityId, t.personId)],
 );

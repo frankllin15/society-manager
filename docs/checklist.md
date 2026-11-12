@@ -87,10 +87,11 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 ## Fase 2: Gestão completa
 
 ### Atividades
-- [ ] Cadastro de atividade (data, local, descrição, ênfase, parceiros, recorrente)
-- [ ] Presença de sócios e não sócios, com papel (participante, ministrante, organizador)
-- [ ] Gastos ligados à atividade
-- [ ] Calendário
+- [x] Cadastro de atividade (data ou período, local, descrição do que aconteceu, ênfase, parceiros, recorrente)
+- [x] Presença de sócios e não sócios, com papel (participante, ministrou, organizou), visitante cadastrado na hora e quantidade sem cadastro
+- [x] Gastos e entradas ligados à atividade pela coluna "Atividade" do Caixa, com resultado na atividade
+- [x] Calendário como lista do ano (próximas e realizadas por mês)
+- [ ] Calendário em grade mensal (avaliar se a lista não basta)
 
 ### Verbas
 - [ ] Verba do Conselho: aprovado, recebido, gasto, devolvido

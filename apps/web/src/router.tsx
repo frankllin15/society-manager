@@ -4,6 +4,7 @@ import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { aciHelp } from "./help/aci";
+import { activitiesHelp, activityHelp } from "./help/activities";
 import { boardHelp } from "./help/board";
 import { cashHelp } from "./help/cash";
 import { monthlyFeesHelp } from "./help/monthly-fees";
@@ -12,6 +13,8 @@ import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
 import { publicFormHelp, registrationsHelp } from "./help/registrations";
 import { AccountsPage } from "./routes/accounts";
 import { AciPage } from "./routes/aci";
+import { ActivitiesPage } from "./routes/activities";
+import { ActivityPage, NewActivityPage } from "./routes/activity";
 import { BoardPage } from "./routes/board";
 import { CashPage } from "./routes/cash";
 import { MonthlyFeesPage } from "./routes/monthly-fees";
@@ -140,6 +143,29 @@ const aciRoute = createRoute({
   staticData: { help: aciHelp },
 });
 
+const activitiesRoute = createRoute({ getParentRoute: () => orgRoute, path: "/activities" });
+
+const activitiesIndexRoute = createRoute({
+  getParentRoute: () => activitiesRoute,
+  path: "/",
+  component: ActivitiesPage,
+  staticData: { help: activitiesHelp },
+});
+
+const newActivityRoute = createRoute({
+  getParentRoute: () => activitiesRoute,
+  path: "/new",
+  component: NewActivityPage,
+  staticData: { help: activityHelp },
+});
+
+const activityRoute = createRoute({
+  getParentRoute: () => activitiesRoute,
+  path: "/$activityId",
+  component: ActivityPage,
+  staticData: { help: activityHelp },
+});
+
 const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
 
 const peopleIndexRoute = createRoute({
@@ -183,6 +209,7 @@ export const router = createRouter({
         cashRoute,
         monthlyFeesRoute,
         aciRoute,
+        activitiesRoute.addChildren([activitiesIndexRoute, newActivityRoute, activityRoute]),
         boardRoute,
         registrationsRoute,
         peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, peopleImportRoute, personRoute]),

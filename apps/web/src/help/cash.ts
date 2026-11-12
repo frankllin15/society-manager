@@ -10,6 +10,7 @@ export const cashHelp: HelpTopic = {
     "A categoria define se o valor é entrada ou saída.",
     "Mensalidades e anuidades são registradas na tela Contribuições (para ficarem ligadas aos períodos pagos) e aparecem aqui sozinhas.",
     "Para mover dinheiro entre contas (ex.: depositar no banco o dinheiro em espécie), use \"Transferir entre contas\". Ela aparece como duas linhas e não conta como entrada nem saída.",
+    "Na coluna \"Atividade\", ligue as compras e contribuições de uma programação (ex.: churrasco da plenária). O resultado aparece na página da atividade.",
     "Marque \"Terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição.",
     "Para anexar o comprovante (foto ou PDF, até 10 MB), clique em \"Anexar\" na linha do lançamento. No celular, dá para tirar a foto na hora.",
     "Depois de conferir o mês com o extrato, escolha o mês e clique em \"Fechar mês\". Para corrigir algo depois, use \"Reabrir mês\".",
