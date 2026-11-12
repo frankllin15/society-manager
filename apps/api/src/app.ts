@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { auth } from "./auth";
 import { db } from "./db";
 import { accountRoutes } from "./routes/accounts";
+import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
 import { socialYearRoutes } from "./routes/social-years";
 import { transactionRoutes } from "./routes/transactions";
@@ -20,6 +21,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/accounts", accountRoutes)
     .route("/people", peopleRoutes)
     .route("/transactions", transactionRoutes)
+    .route("/monthly-fees", monthlyFeeRoutes)
     .route("/social-years", socialYearRoutes);
 
   return new Hono()

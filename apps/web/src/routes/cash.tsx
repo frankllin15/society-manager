@@ -21,6 +21,8 @@ const categoryOptions = Object.entries(transactionCategories).map(([value, c]) =
   value,
   label: `${c.direction === "in" ? "Entrada" : "Saída"}: ${c.label}`,
 }));
+// Mensalidade nova vai pela tela Mensalidades (precisa dos meses); aqui só aparece nas linhas já existentes.
+const newRowCategoryOptions = categoryOptions.filter((o) => o.value !== "monthly_fee");
 const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 
 const cellClass = "border-b border-zinc-200 p-0 align-middle";
@@ -249,6 +251,9 @@ export function CashPage() {
         </table>
       </div>
       {indexes.length === 0 && <p className="mt-2 text-sm text-zinc-600">Nenhum lançamento neste período. Use a linha em branco para lançar.</p>}
+      <p className="mt-2 text-sm text-zinc-600">
+        Mensalidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Mensalidades</Link> e aparecem aqui automaticamente.
+      </p>
     </main>
   );
 }
@@ -265,7 +270,7 @@ function NewRow(props: {
   const blank = (keep?: Draft): Draft => ({
     date: keep?.date ?? defaultDate,
     description: "",
-    category: keep?.category ?? "monthly_fee",
+    category: keep?.category ?? "donation",
     amount: "",
     accountId: keep?.accountId ?? accountOptions[0]!.value,
     personId: "",
@@ -322,7 +327,7 @@ function NewRow(props: {
       </td>
       <td className={`${cellClass} p-1`}>
         <select aria-label="Categoria do novo lançamento" className="w-full" value={draft.category} onChange={(e) => set("category")(e.target.value as TransactionCategory)} onKeyDown={onKey}>
-          {categoryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {newRowCategoryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>{direction === "in" ? amountInput : null}</td>

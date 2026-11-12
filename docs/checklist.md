@@ -61,9 +61,16 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Comprovante como link externo (para os dados antigos)
 
 ### Mensalidades
-- [ ] Lançamento de pagamento ligado aos meses cobertos (1 pagamento cobre N meses)
-- [ ] Bloqueio de mensalidade para quem não era sócio ativo no mês, com sugestão de lançar como doação
-- [ ] Painel de adimplência: pagou tudo, mais da metade, menos da metade, nada
+- [x] Lançamento de pagamento ligado aos meses cobertos (1 pagamento cobre N meses e pode ser de um casal)
+- [x] Bloqueio de mensalidade para quem não era sócio ativo no mês, com sugestão de lançar como doação
+- [x] Bloqueio de mês pago duas vezes
+- [x] Painel de adimplência: pagou tudo, metade ou mais, menos da metade, nada
+- [x] Mensalidade só pela tela Mensalidades; excluir o lançamento no Caixa libera os meses
+- [ ] Desfazer ou corrigir um pagamento direto na tela Mensalidades (hoje é pelo Caixa)
+- [ ] Pagamento que cruza anos (ex.: dezembro e janeiro no mesmo PIX)
+
+### Banco de dados
+- [x] Índices prioritários: caixa por sociedade e data, vínculos por pessoa, pessoas por nome, histórico por registro, meses pagos por ano e por lançamento
 
 ## Fase 2: Gestão completa
 

@@ -4,10 +4,12 @@ import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { cashHelp } from "./help/cash";
+import { monthlyFeesHelp } from "./help/monthly-fees";
 import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
 import { peopleHelp, personHelp } from "./help/people";
 import { AccountsPage } from "./routes/accounts";
 import { CashPage } from "./routes/cash";
+import { MonthlyFeesPage } from "./routes/monthly-fees";
 import { HomePage } from "./routes/home";
 import { LoginPage } from "./routes/login";
 import { OrgHomePage, OrgLayout } from "./routes/org-layout";
@@ -94,6 +96,13 @@ const cashRoute = createRoute({
   staticData: { help: cashHelp },
 });
 
+const monthlyFeesRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/monthly-fees",
+  component: MonthlyFeesPage,
+  staticData: { help: monthlyFeesHelp },
+});
+
 const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
 
 const peopleIndexRoute = createRoute({
@@ -127,6 +136,7 @@ export const router = createRouter({
         yearRoute,
         accountsRoute,
         cashRoute,
+        monthlyFeesRoute,
         peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, personRoute]),
       ]),
     ]),

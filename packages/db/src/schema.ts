@@ -7,7 +7,7 @@ import {
   sexes,
   transactionCategoryKeys,
 } from "@sm/shared";
-import { bigint, boolean, date, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -47,35 +47,43 @@ export const sex = pgEnum("sex", sexes);
 export const maritalStatus = pgEnum("marital_status", maritalStatuses);
 export const educationLevel = pgEnum("education_level", educationLevels);
 
-export const people = pgTable("people", {
-  id: id(),
-  organizationId: orgId(),
-  fullName: text("full_name").notNull(),
-  email: text("email"),
-  phone: text("phone"),
-  birthDate: date("birth_date"),
-  sex: sex("sex"),
-  maritalStatus: maritalStatus("marital_status"),
-  education: educationLevel("education"),
-  hasChildren: boolean("has_children"),
-  // Dado sensível (LGPD): só a diretoria vê.
-  disability: text("disability"),
-  ...timestamps,
-});
+export const people = pgTable(
+  "people",
+  {
+    id: id(),
+    organizationId: orgId(),
+    fullName: text("full_name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    birthDate: date("birth_date"),
+    sex: sex("sex"),
+    maritalStatus: maritalStatus("marital_status"),
+    education: educationLevel("education"),
+    hasChildren: boolean("has_children"),
+    // Dado sensível (LGPD): só a diretoria vê.
+    disability: text("disability"),
+    ...timestamps,
+  },
+  (t) => [index("people_org_name_idx").on(t.organizationId, t.fullName)],
+);
 
 export const membershipType = pgEnum("membership_type", membershipTypes);
 
 // Vínculo de sócio com período: permite saber quem era sócio em qualquer data.
-export const memberships = pgTable("memberships", {
-  id: id(),
-  organizationId: orgId(),
-  personId: uuid("person_id").notNull().references(() => people.id),
-  type: membershipType("type").notNull(),
-  enrolledAt: date("enrolled_at").notNull(),
-  // Exclusivo: no dia leftAt a pessoa já não tem este vínculo.
-  leftAt: date("left_at"),
-  ...timestamps,
-});
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    type: membershipType("type").notNull(),
+    enrolledAt: date("enrolled_at").notNull(),
+    // Exclusivo: no dia leftAt a pessoa já não tem este vínculo.
+    leftAt: date("left_at"),
+    ...timestamps,
+  },
+  (t) => [index("memberships_org_person_idx").on(t.organizationId, t.personId)],
+);
 
 export const accountKind = pgEnum("account_kind", accountKinds);
 
@@ -91,22 +99,27 @@ export const transactionDirection = pgEnum("transaction_direction", ["in", "out"
 
 export const transactionCategory = pgEnum("transaction_category", transactionCategoryKeys);
 
-export const transactions = pgTable("transactions", {
-  id: id(),
-  organizationId: orgId(),
-  accountId: uuid("account_id").notNull().references(() => accounts.id),
-  date: date("date").notNull(),
-  // Derivada da categoria pela API; guardada para somar sem consultar a tabela de categorias.
-  direction: transactionDirection("direction").notNull(),
-  category: transactionCategory("category").notNull(),
-  amount: bigint("amount_cents", { mode: "number" }).notNull(),
-  description: text("description").notNull(),
-  personId: uuid("person_id").references(() => people.id),
-  // Dinheiro de terceiros (ex.: doações repassadas ao LAE) não entra no resultado.
-  thirdParty: boolean("third_party").notNull().default(false),
-  deletedAt: timestamp("deleted_at", { withTimezone: true }),
-  ...timestamps,
-});
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: id(),
+    organizationId: orgId(),
+    accountId: uuid("account_id").notNull().references(() => accounts.id),
+    date: date("date").notNull(),
+    // Derivada da categoria pela API; guardada para somar sem consultar a tabela de categorias.
+    direction: transactionDirection("direction").notNull(),
+    category: transactionCategory("category").notNull(),
+    amount: bigint("amount_cents", { mode: "number" }).notNull(),
+    description: text("description").notNull(),
+    personId: uuid("person_id").references(() => people.id),
+    // Dinheiro de terceiros (ex.: doações repassadas ao LAE) não entra no resultado.
+    thirdParty: boolean("third_party").notNull().default(false),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  // Listagem do caixa: sempre por sociedade e período.
+  (t) => [index("transactions_org_date_idx").on(t.organizationId, t.date)],
+);
 
 export const mandateRole = pgEnum("mandate_role", mandateRoles);
 
@@ -126,14 +139,37 @@ export const mandates = pgTable(
 export const auditAction = pgEnum("audit_action", ["create", "update", "delete"]);
 
 // Histórico de alterações: quem mudou o quê, de qual valor para qual. Nunca é editado nem apagado.
-export const auditLogs = pgTable("audit_logs", {
-  id: id(),
-  organizationId: orgId(),
-  userId: text("user_id").notNull().references(() => authUsers.id),
-  entity: text("entity").notNull(),
-  entityId: text("entity_id").notNull(),
-  action: auditAction("action").notNull(),
-  before: jsonb("before"),
-  after: jsonb("after"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: id(),
+    organizationId: orgId(),
+    userId: text("user_id").notNull().references(() => authUsers.id),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id").notNull(),
+    action: auditAction("action").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_logs_org_entity_idx").on(t.organizationId, t.entity, t.entityId)],
+);
+
+// Meses cobertos por um pagamento de mensalidade. Um PIX pode cobrir vários meses e várias pessoas (ex.: casal).
+export const feeCoverages = pgTable(
+  "fee_coverages",
+  {
+    id: id(),
+    organizationId: orgId(),
+    transactionId: uuid("transaction_id").notNull().references(() => transactions.id),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    year: integer("year").notNull(),
+    month: smallint("month").notNull(),
+  },
+  (t) => [
+    // Um mês de uma pessoa só pode ser pago uma vez.
+    unique().on(t.personId, t.year, t.month),
+    index("fee_coverages_org_year_idx").on(t.organizationId, t.year),
+    index("fee_coverages_transaction_idx").on(t.transactionId),
+  ],
+);

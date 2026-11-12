@@ -8,6 +8,7 @@ export const cashHelp: HelpTopic = {
     "Para lançar, preencha a última linha (em branco) e aperte Enter. A data, a conta e a categoria ficam guardadas para o próximo lançamento.",
     "Para corrigir, clique na célula (ou chegue nela com Tab e aperte Enter), altere e aperte Enter. Esc cancela.",
     "A categoria define se o valor é entrada ou saída.",
+    "Mensalidades são registradas na tela Mensalidades (para ficarem ligadas aos meses pagos) e aparecem aqui sozinhas.",
     "Marque \"Terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição.",
     "Toda alteração e exclusão fica registrada no histórico, com quem fez e quando.",
   ],

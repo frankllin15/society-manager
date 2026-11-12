@@ -1,0 +1,252 @@
+import { feeEngagementLabels, feePaymentSchema, formatBRL, parseBRL, today, type FeeEngagement, type FeePaymentInput } from "@sm/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { api, apiError } from "../api";
+
+const monthShort = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const allMonths = monthShort.map((_, i) => i + 1);
+const engagementOrder: FeeEngagement[] = ["full", "regular", "partial", "none"];
+
+export function MonthlyFeesPage() {
+  const { orgId } = useParams({ from: "/authed/orgs/$orgId/monthly-fees" });
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(currentYear);
+  const [payingFor, setPayingFor] = useState<string | null>(null);
+
+  const grid = useQuery({
+    queryKey: ["orgs", orgId, "monthly-fees", year],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"]["monthly-fees"].$get({ param: { orgId }, query: { year: String(year) } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+
+  return (
+    <main className="min-w-0">
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="mb-0">Mensalidades</h1>
+        <label htmlFor="fees-year" className="mt-0">Ano</label>
+        <select id="fees-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+
+      {grid.isPending && <p>Carregando…</p>}
+      {grid.isError && <p role="alert">{grid.error.message}</p>}
+      {grid.data && (
+        <>
+          {grid.data.monthlyFee === null && (
+            <p className="mt-2 text-amber-800">
+              O valor da mensalidade de {year} não foi cadastrado. Cadastre em{" "}
+              <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link> para o valor ser sugerido.
+            </p>
+          )}
+
+          <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded border border-zinc-200 p-3">
+              <dt className="text-xs text-zinc-600">Arrecadado em {year}</dt>
+              <dd className="font-semibold tabular-nums">{formatBRL(grid.data.collected)}</dd>
+            </div>
+            {engagementOrder.map((e) => (
+              <div key={e} className="rounded border border-zinc-200 p-3">
+                <dt className="text-xs text-zinc-600">{feeEngagementLabels[e]}</dt>
+                <dd className="font-semibold">{grid.data.summary[e]} {grid.data.summary[e] === 1 ? "sócio" : "sócios"}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {grid.data.rows.length === 0 ? (
+            <p>
+              Nenhum sócio ativo em {year}. Cadastre e arrole os sócios em{" "}
+              <Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link>.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[56rem] border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th scope="col" className="border-b border-zinc-300 px-2 py-2 text-left">Sócio</th>
+                    {monthShort.map((m) => <th key={m} scope="col" className="border-b border-zinc-300 px-1 py-2 text-center">{m}</th>)}
+                    <th scope="col" className="border-b border-zinc-300 px-2 py-2 text-left">Pagos</th>
+                    <th scope="col" className="border-b border-zinc-300 px-2 py-2"><span className="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {grid.data.rows.map((r) => (
+                    <tr key={r.personId}>
+                      <th scope="row" className="border-b border-zinc-200 px-2 py-1 text-left font-normal">{r.fullName}</th>
+                      {allMonths.map((m) => {
+                        const state = r.paid[m]
+                          ? { mark: "✓", text: "pago", cls: "text-green-700" }
+                          : !r.activeMonths.includes(m)
+                            ? { mark: "–", text: "não era sócio ativo", cls: "text-zinc-400" }
+                            : m <= grid.data.cutoffMonth
+                              ? { mark: "✗", text: "vencido sem pagamento", cls: "font-bold text-red-700" }
+                              : { mark: "", text: "a vencer", cls: "" };
+                        return (
+                          <td key={m} className={`border-b border-zinc-200 px-1 py-1 text-center ${state.cls}`}>
+                            <span aria-hidden="true">{state.mark}</span>
+                            <span className="sr-only">{`${monthShort[m - 1]}: ${state.text}`}</span>
+                          </td>
+                        );
+                      })}
+                      <td className="border-b border-zinc-200 px-2 py-1 tabular-nums">
+                        {r.paidDue}/{r.due}
+                      </td>
+                      <td className="border-b border-zinc-200 px-2 py-1">
+                        <button type="button" onClick={() => setPayingFor(r.personId)} aria-label={`Registrar pagamento de ${r.fullName}`}>
+                          Registrar pagamento
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {payingFor && (
+            <PaymentForm
+              key={payingFor}
+              orgId={orgId}
+              year={year}
+              personId={payingFor}
+              grid={grid.data}
+              onDone={() => setPayingFor(null)}
+            />
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+type GridData = {
+  cutoffMonth: number;
+  monthlyFee: number | null;
+  rows: { personId: string; fullName: string; activeMonths: number[]; paid: Record<string, string> }[];
+};
+
+const feeErrors: Record<string, string> = {
+  fee_already_paid: "Estes meses já estão pagos",
+  fee_not_active: "A pessoa não era sócia ativa nestes meses (de cooperador, lance como doação no Caixa)",
+};
+
+function PaymentForm(props: { orgId: string; year: number; personId: string; grid: GridData; onDone: () => void }) {
+  const { orgId, year, personId, grid, onDone } = props;
+  const queryClient = useQueryClient();
+  const rowOf = (id: string) => grid.rows.find((r) => r.personId === id);
+  const person = rowOf(personId)!;
+  const open = (id: string) => (rowOf(id)?.activeMonths ?? []).filter((m) => !rowOf(id)?.paid[m]);
+
+  const [partner, setPartner] = useState("");
+  const [months, setMonths] = useState<number[]>(() => open(personId).filter((m) => m <= grid.cutoffMonth));
+  const [date, setDate] = useState(today());
+  const [accountId, setAccountId] = useState("");
+  const [amountText, setAmountText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const accounts = useQuery({
+    queryKey: ["orgs", orgId, "accounts"],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+
+  const payers = partner ? [personId, partner] : [personId];
+  // Mês só pode ser marcado se estiver em aberto para todos os pagantes.
+  const selectable = (m: number) => payers.every((id) => open(id).includes(m));
+  const chosen = months.filter(selectable);
+  const suggested = (grid.monthlyFee ?? 0) * chosen.length * payers.length;
+  const amountShown = amountText ?? (suggested ? formatBRL(suggested).replace(/R\$\s?/, "") : "");
+
+  const pay = useMutation({
+    mutationFn: async (json: FeePaymentInput) => {
+      const res = await api.orgs[":orgId"]["monthly-fees"].$post({ param: { orgId }, json });
+      if (!res.ok) {
+        const body = (await res.clone().json().catch(() => ({}))) as { error?: string; details?: string[] };
+        if (body.error && feeErrors[body.error]) throw new Error(`${feeErrors[body.error]}: ${body.details?.join(", ")}.`);
+        throw await apiError(res);
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "monthly-fees"] }),
+        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] }),
+      ]);
+      onDone();
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = feePaymentSchema.safeParse({
+      date,
+      accountId: accountId || accounts.data?.[0]?.id,
+      amount: parseBRL(amountShown),
+      year,
+      coverages: payers.map((id) => ({ personId: id, months: chosen })),
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return setError(issue?.path[0] === "amount" ? "Informe o valor pago (ex.: 20,00)." : (issue?.message ?? "Dados inválidos."));
+    }
+    setError(null);
+    pay.mutate(parsed.data);
+  }
+
+  return (
+    <section aria-labelledby="payment-title" className="mt-6 max-w-xl rounded border border-zinc-300 p-4">
+      <h2 id="payment-title" className="mt-0">Pagamento de {person.fullName}</h2>
+      <form onSubmit={submit} className="grid gap-1">
+        <label htmlFor="partner">Pago junto com (opcional)</label>
+        <select id="partner" value={partner} onChange={(e) => setPartner(e.target.value)}>
+          <option value="">Ninguém</option>
+          {grid.rows.filter((r) => r.personId !== personId).map((r) => <option key={r.personId} value={r.personId}>{r.fullName}</option>)}
+        </select>
+
+        <fieldset className="mt-2">
+          <legend className="text-sm font-semibold">Meses pagos</legend>
+          <div className="mt-1 grid grid-cols-6 gap-1">
+            {allMonths.map((m) => (
+              <label key={m} className={`mt-0 flex items-center gap-1 font-normal ${selectable(m) ? "" : "text-zinc-400"}`}>
+                <input
+                  type="checkbox"
+                  disabled={!selectable(m)}
+                  checked={months.includes(m) && selectable(m)}
+                  onChange={(e) => setMonths(e.target.checked ? [...months, m] : months.filter((x) => x !== m))}
+                />
+                {monthShort[m - 1]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <label htmlFor="payment-date">Data do pagamento</label>
+        <input id="payment-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+
+        <label htmlFor="payment-account">Conta</label>
+        <select id="payment-account" value={accountId || accounts.data?.[0]?.id || ""} onChange={(e) => setAccountId(e.target.value)}>
+          {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+
+        <label htmlFor="payment-amount">Valor pago (R$)</label>
+        <input id="payment-amount" inputMode="decimal" value={amountShown} onChange={(e) => setAmountText(e.target.value)} aria-describedby="payment-amount-hint" />
+        <p id="payment-amount-hint" className="text-xs text-zinc-600">
+          Sugerido: mensalidade × meses × pessoas{grid.monthlyFee === null ? " (mensalidade do ano não cadastrada)" : ""}.
+        </p>
+
+        <div className="mt-3 flex gap-2">
+          <button type="submit" disabled={pay.isPending}>{pay.isPending ? "Registrando…" : "Registrar pagamento"}</button>
+          <button type="button" onClick={onDone}>Cancelar</button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </section>
+  );
+}

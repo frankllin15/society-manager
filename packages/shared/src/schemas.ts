@@ -118,3 +118,21 @@ export const transactionSchema = z.object({
   thirdParty: z.boolean().optional(),
 });
 export type TransactionInput = z.infer<typeof transactionSchema>;
+
+/** Pagamento de mensalidade: um lançamento no caixa ligado aos meses e pessoas que ele cobre. */
+export const feePaymentSchema = z.object({
+  date: isoDate,
+  accountId: z.uuid("Escolha a conta"),
+  amount: cents.positive("O valor precisa ser maior que zero"),
+  year: z.number().int().min(2000).max(2100),
+  coverages: z
+    .array(
+      z.object({
+        personId: z.uuid(),
+        months: z.array(z.number().int().min(1).max(12)).min(1, "Marque pelo menos um mês"),
+      }),
+    )
+    .min(1, "Escolha quem está pagando"),
+  description: z.string().trim().max(200).optional(),
+});
+export type FeePaymentInput = z.infer<typeof feePaymentSchema>;

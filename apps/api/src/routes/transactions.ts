@@ -66,6 +66,8 @@ export const transactionRoutes = new Hono<TenantEnv>()
   .post("/", zValidator("json", transactionSchema), async (c) => {
     const { orgId, mandate } = c.var;
     const input = c.req.valid("json");
+    // Mensalidade precisa dos meses e pessoas cobertos: é lançada pela rota de mensalidades.
+    if (input.category === "monthly_fee") return c.json({ error: "use_monthly_fees" }, 400);
     const row = await db.transaction(async (tx) => {
       if (!(await referencesBelongToOrg(tx, orgId, input))) return null;
       const [row] = await tx
@@ -86,6 +88,10 @@ export const transactionRoutes = new Hono<TenantEnv>()
       const [before] = await tx.select().from(schema.transactions).where(where);
       if (!before) return { error: "not_found" as const };
       if (!(await referencesBelongToOrg(tx, orgId, input))) return { error: "invalid_reference" as const };
+      // Trocar de/para mensalidade deixaria meses pagos sem lançamento (ou o contrário).
+      if (input.category && input.category !== before.category && (input.category === "monthly_fee" || before.category === "monthly_fee")) {
+        return { error: "use_monthly_fees" as const };
+      }
       const [row] = await tx
         .update(schema.transactions)
         .set({ ...withDirection(input), updatedAt: new Date() })
@@ -106,7 +112,17 @@ export const transactionRoutes = new Hono<TenantEnv>()
       const [before] = await tx.select().from(schema.transactions).where(where);
       if (!before) return false;
       const [row] = await tx.update(schema.transactions).set({ deletedAt: new Date() }).where(where).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "transaction", entityId: before.id, action: "delete", before, after: row });
+      // Excluir um pagamento de mensalidade libera os meses que ele cobria; o histórico guarda quais eram.
+      const coverages = await tx.delete(schema.feeCoverages).where(eq(schema.feeCoverages.transactionId, before.id)).returning();
+      await audit(tx, {
+        organizationId: orgId,
+        userId: mandate.userId,
+        entity: "transaction",
+        entityId: before.id,
+        action: "delete",
+        before: coverages.length ? { ...before, coverages } : before,
+        after: row,
+      });
       return true;
     });
     return deleted ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
