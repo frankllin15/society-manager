@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { createFixture } from "../test-fixture";
@@ -81,4 +81,60 @@ test("delete hides the row but keeps it in the database and the audit log", asyn
   expect(logs.length).toBe(1);
 
   expect((await f.request(`${url()}/${id}`, treasurer, { method: "PATCH", body: { amount: 1 } })).status).toBe(404);
+});
+
+describe("transfers", () => {
+  let cash = "";
+  type Leg = { id: string; accountId: string; direction: string; amount: number; date: string; transferId: string };
+  const listYear = async () =>
+    ((await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { rows: (Leg & { deletedAt: string | null })[] }).rows.filter((r) => r.transferId);
+
+  beforeAll(async () => {
+    const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Espécie", kind: "cash" }).returning();
+    cash = acc!.id;
+  });
+
+  test("creates two linked legs and refuses the same account or a foreign one", async () => {
+    const res = await f.request(`${url()}/transfer`, treasurer, {
+      method: "POST",
+      body: { date: "2025-10-05", fromAccountId: cash, toAccountId: account, amount: 5_000 },
+    });
+    expect(res.status).toBe(201);
+    const legs = (await res.json()) as Leg[];
+    expect(legs.map((l) => [l.accountId, l.direction])).toEqual([
+      [cash, "out"],
+      [account, "in"],
+    ]);
+    expect(legs[0]!.transferId).toBe(legs[1]!.transferId);
+
+    const same = { date: "2025-10-05", fromAccountId: cash, toAccountId: cash, amount: 100 };
+    expect((await f.request(`${url()}/transfer`, treasurer, { method: "POST", body: same })).status).toBe(400);
+    const foreign = { date: "2025-10-05", fromAccountId: cash, toAccountId: foreignAccount, amount: 100 };
+    expect((await f.request(`${url()}/transfer`, treasurer, { method: "POST", body: foreign })).status).toBe(400);
+  });
+
+  test("transfer categories cannot be used or reached through the normal routes", async () => {
+    expect((await post({ ...base, accountId: account, category: "transfer_in" })).status).toBe(400);
+    const [leg] = await listYear();
+    const res = await f.request(`${url()}/${leg!.id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
+    expect(res.status).toBe(400);
+  });
+
+  test("editing amount or date on one leg updates the other; moving both to one account is refused", async () => {
+    const [out, into] = await listYear();
+    await f.request(`${url()}/${out!.id}`, treasurer, { method: "PATCH", body: { amount: 6_000, date: "2025-10-06" } });
+    const after = await listYear();
+    expect(after.map((l) => [l.amount, l.date])).toEqual([
+      [6_000, "2025-10-06"],
+      [6_000, "2025-10-06"],
+    ]);
+    const clash = await f.request(`${url()}/${out!.id}`, treasurer, { method: "PATCH", body: { accountId: into!.accountId } });
+    expect(clash.status).toBe(400);
+  });
+
+  test("deleting one leg deletes both", async () => {
+    const [out] = await listYear();
+    expect((await f.request(`${url()}/${out!.id}`, treasurer, { method: "DELETE" })).status).toBe(200);
+    expect(await listYear()).toEqual([]);
+  });
 });

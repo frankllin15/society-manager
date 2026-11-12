@@ -1,24 +1,27 @@
 import {
   formatBRL,
   parseBRL,
+  isTransfer,
   runningBalances,
   summarize,
   today,
   transactionCategories,
   transactionSchema,
+  transferSchema,
   type TransactionCategory,
   type TransactionInput,
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, apiError } from "../api";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EditableCell } from "../components/EditableCell";
 import { formatDate } from "./people";
 
 const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const categoryOptions = Object.entries(transactionCategories).map(([value, c]) => ({
+// Transferências têm rota própria (duas pernas): ficam fora das listas de categoria.
+const categoryOptions = Object.entries(transactionCategories).filter(([value]) => !isTransfer(value)).map(([value, c]) => ({
   value,
   label: `${c.direction === "in" ? "Entrada" : "Saída"}: ${c.label}`,
 }));
@@ -34,7 +37,8 @@ type Draft = { date: string; description: string; category: TransactionCategory;
 export function CashPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash" });
   const queryClient = useQueryClient();
-  const year = new Date().getFullYear();
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(currentYear);
   const [month, setMonth] = useState(new Date().getMonth()); // 0-11, ou -1 para o ano todo
   const queryKey = ["orgs", orgId, "transactions", year];
 
@@ -124,7 +128,11 @@ export function CashPage() {
   return (
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">Caixa {year}</h1>
+        <h1 className="mb-0">Caixa</h1>
+        <label htmlFor="cash-year" className="mt-0">Ano</label>
+        <select id="cash-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          {[currentYear, currentYear - 1, currentYear - 2].map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
         <label htmlFor="cash-month" className="mt-0">Período</label>
         <select id="cash-month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
           <option value={-1}>Ano todo</option>
@@ -155,6 +163,8 @@ export function CashPage() {
       </dl>
 
       {error && <p role="alert" className="mb-2">{error}</p>}
+
+      {accountOptions.length > 1 && <TransferForm orgId={orgId} accountOptions={accountOptions} onDone={refresh} onError={setError} />}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[68rem] border-collapse text-sm">
@@ -198,13 +208,17 @@ export function CashPage() {
                     <EditableCell label={`Descrição de ${t.description}`} display={t.description} initial={t.description} onSave={(description) => saveField(t.id, { description })} />
                   </td>
                   <td className={cellClass}>
-                    <EditableCell
-                      label={`Categoria de ${t.description}`}
-                      display={transactionCategories[t.category].label}
-                      initial={t.category}
-                      options={categoryOptions}
-                      onSave={(category) => saveField(t.id, { category: category as TransactionCategory })}
-                    />
+                    {t.transferId ? (
+                      <span className="block px-2 py-1">{transactionCategories[t.category].label}</span>
+                    ) : (
+                      <EditableCell
+                        label={`Categoria de ${t.description}`}
+                        display={transactionCategories[t.category].label}
+                        initial={t.category}
+                        options={categoryOptions}
+                        onSave={(category) => saveField(t.id, { category: category as TransactionCategory })}
+                      />
+                    )}
                   </td>
                   <td className={cellClass}>{t.direction === "in" ? amountCell : null}</td>
                   <td className={cellClass}>{t.direction === "out" ? amountCell : null}</td>
@@ -212,19 +226,20 @@ export function CashPage() {
                     <EditableCell label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
                   </td>
                   <td className={cellClass}>
-                    <EditableCell
+                    {t.transferId ? <span className="block px-2 py-1">—</span> : <EditableCell
                       label={`Pessoa de ${t.description}`}
                       display={personName.get(t.personId ?? "") ?? "—"}
                       initial={t.personId ?? ""}
                       options={personOptions}
                       onSave={(personId) => saveField(t.id, { personId: personId || null })}
-                    />
+                    />}
                   </td>
                   <td className={`${cellClass} px-2 text-center`}>
                     <input
                       type="checkbox"
                       aria-label={`Dinheiro de terceiros: ${t.description}`}
                       checked={t.thirdParty}
+                      disabled={!!t.transferId}
                       onChange={(e) => saveField(t.id, { thirdParty: e.target.checked })}
                     />
                   </td>
@@ -236,7 +251,13 @@ export function CashPage() {
                     <button
                       type="button"
                       aria-label={`Excluir ${t.description}`}
-                      onClick={() => window.confirm(`Excluir "${t.description}"? Ele continua guardado no histórico.`) && remove.mutate(t.id)}
+                      onClick={() =>
+                        window.confirm(
+                          t.transferId
+                            ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
+                            : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
+                        ) && remove.mutate(t.id)
+                      }
                     >
                       Excluir
                     </button>
@@ -248,7 +269,11 @@ export function CashPage() {
               orgId={orgId}
               accountOptions={accountOptions}
               personOptions={personOptions}
-              defaultDate={month === -1 || month === new Date().getMonth() ? today() : `${year}-${String(month + 1).padStart(2, "0")}-01`}
+              defaultDate={
+                year === currentYear && (month === -1 || month === new Date().getMonth())
+                  ? today()
+                  : `${year}-${String(month === -1 ? 1 : month + 1).padStart(2, "0")}-01`
+              }
               onCreated={refresh}
               onError={setError}
             />
@@ -356,5 +381,66 @@ function NewRow(props: {
         <button type="button" onClick={submit} disabled={create.isPending}>Lançar</button>
       </td>
     </tr>
+  );
+}
+
+function TransferForm(props: {
+  orgId: string;
+  accountOptions: { value: string; label: string }[];
+  onDone: () => Promise<unknown>;
+  onError: (message: string) => void;
+}) {
+  const { orgId, accountOptions, onDone, onError } = props;
+  const [draft, setDraft] = useState({ date: today(), fromAccountId: accountOptions[0]!.value, toAccountId: accountOptions[1]!.value, amount: "" });
+
+  const transfer = useMutation({
+    mutationFn: async (json: ReturnType<typeof transferSchema.parse>) => {
+      const res = await api.orgs[":orgId"].transactions.transfer.$post({ param: { orgId }, json });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: async () => {
+      setDraft({ ...draft, amount: "" });
+      await onDone();
+    },
+    onError: (e: Error) => onError(e.message),
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = transferSchema.safeParse({ ...draft, amount: parseBRL(draft.amount) });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return onError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor da transferência (ex.: 50,00)." : (issue?.message ?? "Dados inválidos."));
+    }
+    transfer.mutate(parsed.data);
+  }
+
+  const select = (key: "fromAccountId" | "toAccountId", label: string) => (
+    <div className="grid gap-1">
+      <label htmlFor={`transfer-${key}`} className="mt-0">{label}</label>
+      <select id={`transfer-${key}`} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
+        {accountOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+
+  return (
+    <details className="mb-4">
+      <summary className="cursor-pointer font-semibold">Transferir entre contas</summary>
+      <p className="mt-1 text-sm text-zinc-600">Ex.: depositar no banco o dinheiro em espécie. Não conta como entrada nem saída, só muda a conta.</p>
+      <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-3">
+        <div className="grid gap-1">
+          <label htmlFor="transfer-date" className="mt-0">Data</label>
+          <input id="transfer-date" type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+        </div>
+        {select("fromAccountId", "De")}
+        {select("toAccountId", "Para")}
+        <div className="grid gap-1">
+          <label htmlFor="transfer-amount" className="mt-0">Valor (R$)</label>
+          <input id="transfer-amount" inputMode="decimal" placeholder="0,00" className="w-28 text-right" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+        </div>
+        <button type="submit" disabled={transfer.isPending}>{transfer.isPending ? "Transferindo…" : "Transferir"}</button>
+      </form>
+    </details>
   );
 }

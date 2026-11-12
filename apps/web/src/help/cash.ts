@@ -9,6 +9,7 @@ export const cashHelp: HelpTopic = {
     "Para corrigir, clique na célula (ou chegue nela com Tab e aperte Enter), altere e aperte Enter. Esc cancela.",
     "A categoria define se o valor é entrada ou saída.",
     "Mensalidades são registradas na tela Mensalidades (para ficarem ligadas aos meses pagos) e aparecem aqui sozinhas.",
+    "Para mover dinheiro entre contas (ex.: depositar no banco o dinheiro em espécie), use \"Transferir entre contas\". Ela aparece como duas linhas e não conta como entrada nem saída.",
     "Marque \"Terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição.",
     "Para anexar o comprovante (foto ou PDF, até 10 MB), clique em \"Anexar\" na linha do lançamento. No celular, dá para tirar a foto na hora.",
     "Toda alteração e exclusão fica registrada no histórico, com quem fez e quando.",
@@ -18,5 +19,6 @@ export const cashHelp: HelpTopic = {
     Resultado: "Entradas menos saídas do período, sem o dinheiro de terceiros.",
     Terceiros: "Dinheiro que entra e sai em nome de outra pessoa ou instituição. Aparece no saldo, mas não no resultado.",
     Excluir: "O lançamento some do caixa, mas fica guardado no histórico de alterações.",
+    Transferência: "Saída de uma conta e entrada em outra, ligadas. Mudar valor ou data em uma muda na outra; excluir uma exclui as duas.",
   },
 };

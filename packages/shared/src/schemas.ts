@@ -102,6 +102,9 @@ export const transactionCategories = {
   council_refund: { direction: "out", label: "Devolução ao Conselho" },
   third_party_payout: { direction: "out", label: "Repasse a terceiros" },
   other_out: { direction: "out", label: "Outra saída" },
+  // Só pela rota de transferência, que cria as duas pernas juntas.
+  transfer_out: { direction: "out", label: "Transferência (saída)" },
+  transfer_in: { direction: "in", label: "Transferência (entrada)" },
 } as const satisfies Record<string, { direction: "in" | "out"; label: string }>;
 
 export type TransactionCategory = keyof typeof transactionCategories;
@@ -166,3 +169,15 @@ export type RegistrationInput = z.infer<typeof registrationSchema>;
 
 /** Aprovar uma ficha: sem personId cria pessoa nova; com personId atualiza o cadastro existente. */
 export const registrationApproveSchema = z.object({ personId: z.uuid().optional() });
+
+/** Transferência entre contas (ex.: depositar no banco o dinheiro em espécie). */
+export const transferSchema = z
+  .object({
+    date: isoDate,
+    fromAccountId: z.uuid("Escolha a conta de origem"),
+    toAccountId: z.uuid("Escolha a conta de destino"),
+    amount: cents.positive("O valor precisa ser maior que zero"),
+    description: z.string().trim().max(200).optional(),
+  })
+  .refine((t) => t.fromAccountId !== t.toAccountId, { message: "As contas de origem e destino precisam ser diferentes", path: ["toAccountId"] });
+export type TransferInput = z.infer<typeof transferSchema>;

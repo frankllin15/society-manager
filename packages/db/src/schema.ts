@@ -116,6 +116,8 @@ export const transactions = pgTable(
     personId: uuid("person_id").references(() => people.id),
     // Dinheiro de terceiros (ex.: doações repassadas ao LAE) não entra no resultado.
     thirdParty: boolean("third_party").notNull().default(false),
+    // As duas pernas de uma transferência entre contas compartilham este id.
+    transferId: uuid("transfer_id"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },

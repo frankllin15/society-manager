@@ -48,14 +48,15 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ### Caixa
 - [x] Contas (banco e espécie): cadastro e renomear
-- [ ] Transferência entre contas
+- [x] Transferência entre contas (duas pernas ligadas; não conta no resultado; editar valor ou data muda as duas; excluir uma exclui as duas)
+- [ ] Saldo por conta (precisa do saldo inicial de cada conta; hoje o saldo inicial é um total só)
 - [x] Categorias fixas de lançamento (a categoria define entrada ou saída)
 - [x] Tabela estilo planilha: edição na célula, teclado, linha nova no fim, salvamento por célula
 - [x] Filtro por mês, resumo do período (saldo anterior, entradas, saídas, resultado, saldo final) e saldo acumulado
 - [ ] Filtros por categoria e atividade
 - [x] Marcação de dinheiro de terceiros fora do resultado
 - [x] Exclusão lógica (com registro no histórico)
-- [ ] Caixa de anos anteriores (hoje a tela mostra só o ano atual)
+- [x] Caixa de anos anteriores (escolha do ano: atual e dois anteriores)
 - [ ] Fechamento e reabertura de mês (qualquer membro da diretoria, com registro no histórico)
 
 ### Comprovantes

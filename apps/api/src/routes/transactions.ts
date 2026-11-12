@@ -1,7 +1,7 @@
 import { schema } from "@sm/db";
-import { transactionCategories, transactionSchema, type TransactionInput } from "@sm/shared";
+import { isTransfer, transactionCategories, transactionSchema, transferSchema, type TransactionInput } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
@@ -84,6 +84,7 @@ export const transactionRoutes = new Hono<TenantEnv>()
     const input = c.req.valid("json");
     // Mensalidade precisa dos meses e pessoas cobertos: é lançada pela rota de mensalidades.
     if (input.category === "monthly_fee") return c.json({ error: "use_monthly_fees" }, 400);
+    if (isTransfer(input.category)) return c.json({ error: "use_transfer" }, 400);
     const row = await db.transaction(async (tx) => {
       if (!(await referencesBelongToOrg(tx, orgId, input))) return null;
       const [row] = await tx
@@ -94,6 +95,34 @@ export const transactionRoutes = new Hono<TenantEnv>()
       return row!;
     });
     return row ? c.json(row, 201) : c.json({ error: "invalid_reference" }, 400);
+  })
+
+  // Transferência: duas pernas (saída da origem, entrada no destino) ligadas pelo mesmo transferId.
+  .post("/transfer", zValidator("json", transferSchema), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { date, fromAccountId, toAccountId, amount, description } = c.req.valid("json");
+    const legs = await db.transaction(async (tx) => {
+      const accounts = await tx
+        .select({ id: schema.accounts.id, name: schema.accounts.name })
+        .from(schema.accounts)
+        .where(and(eq(schema.accounts.organizationId, orgId), inArray(schema.accounts.id, [fromAccountId, toAccountId])));
+      if (accounts.length !== 2) return null;
+      const nameOf = new Map(accounts.map((a) => [a.id, a.name]));
+      const transferId = crypto.randomUUID();
+      const text = description || `Transferência de ${nameOf.get(fromAccountId)} para ${nameOf.get(toAccountId)}`;
+      const legs = await tx
+        .insert(schema.transactions)
+        .values([
+          { organizationId: orgId, transferId, date, amount, description: text, accountId: fromAccountId, category: "transfer_out", direction: "out" },
+          { organizationId: orgId, transferId, date, amount, description: text, accountId: toAccountId, category: "transfer_in", direction: "in" },
+        ])
+        .returning();
+      for (const leg of legs) {
+        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "transaction", entityId: leg.id, action: "create", after: leg });
+      }
+      return legs;
+    });
+    return legs ? c.json(legs, 201) : c.json({ error: "invalid_reference" }, 400);
   })
 
   .patch("/:id", zValidator("param", idParam), zValidator("json", transactionSchema.partial()), async (c) => {
@@ -108,12 +137,34 @@ export const transactionRoutes = new Hono<TenantEnv>()
       if (input.category && input.category !== before.category && (input.category === "monthly_fee" || before.category === "monthly_fee")) {
         return { error: "use_monthly_fees" as const };
       }
+      // Transferência só muda de categoria apagando e lançando de novo; o resto vale para as duas pernas.
+      if (input.category && input.category !== before.category && (isTransfer(input.category) || before.transferId)) {
+        return { error: "use_transfer" as const };
+      }
+      const [sibling] = before.transferId
+        ? await tx
+            .select()
+            .from(schema.transactions)
+            .where(and(eq(schema.transactions.transferId, before.transferId), ne(schema.transactions.id, before.id), isNull(schema.transactions.deletedAt)))
+        : [];
+      if (sibling && input.accountId && input.accountId === sibling.accountId) return { error: "transfer_same_account" as const };
+
       const [row] = await tx
         .update(schema.transactions)
-        .set({ ...withDirection(input), updatedAt: new Date() })
+        .set({ ...withDirection(input), ...(before.transferId ? { thirdParty: false, personId: null } : {}), updatedAt: new Date() })
         .where(where)
         .returning();
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "transaction", entityId: row!.id, action: "update", before, after: row });
+
+      const shared = Object.fromEntries(Object.entries({ date: input.date, amount: input.amount, description: input.description }).filter(([, v]) => v !== undefined));
+      if (sibling && Object.keys(shared).length) {
+        const [other] = await tx
+          .update(schema.transactions)
+          .set({ ...shared, updatedAt: new Date() })
+          .where(eq(schema.transactions.id, sibling.id))
+          .returning();
+        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "transaction", entityId: sibling.id, action: "update", before: sibling, after: other });
+      }
       return { row: row! };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 400);
@@ -127,6 +178,18 @@ export const transactionRoutes = new Hono<TenantEnv>()
     const deleted = await db.transaction(async (tx) => {
       const [before] = await tx.select().from(schema.transactions).where(where);
       if (!before) return false;
+      // Apagar uma perna da transferência apaga a outra junto, para o saldo não ficar torto.
+      if (before.transferId) {
+        const legs = await tx
+          .update(schema.transactions)
+          .set({ deletedAt: new Date() })
+          .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.transferId, before.transferId), isNull(schema.transactions.deletedAt)))
+          .returning();
+        for (const leg of legs) {
+          await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "transaction", entityId: leg.id, action: "delete", after: leg });
+        }
+        return true;
+      }
       const [row] = await tx.update(schema.transactions).set({ deletedAt: new Date() }).where(where).returning();
       // Excluir um pagamento de mensalidade libera os meses que ele cobria; o histórico guarda quais eram.
       const coverages = await tx.delete(schema.feeCoverages).where(eq(schema.feeCoverages.transactionId, before.id)).returning();

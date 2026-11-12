@@ -57,6 +57,13 @@
       "when": 1794457014868,
       "tag": "0007_lush_the_watchers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794457513994,
+      "tag": "0008_fixed_energizer",
+      "breakpoints": true
     }
   ]
 }
