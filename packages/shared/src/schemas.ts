@@ -155,3 +155,14 @@ export const attachmentLinkSchema = z.object({
   url: z.url({ protocol: /^https$/, error: "Use um link https" }),
   fileName: z.string().trim().min(1, "Dê um nome ao comprovante").max(120),
 });
+
+/** Ficha cadastral preenchida pela própria pessoa no link público. */
+export const registrationSchema = personSchema.extend({
+  consent: z.literal(true, "É preciso concordar com o uso dos dados para enviar a ficha"),
+  /** Campo invisível: pessoas não preenchem, robôs sim. */
+  website: z.string().max(0).optional(),
+});
+export type RegistrationInput = z.infer<typeof registrationSchema>;
+
+/** Aprovar uma ficha: sem personId cria pessoa nova; com personId atualiza o cadastro existente. */
+export const registrationApproveSchema = z.object({ personId: z.uuid().optional() });

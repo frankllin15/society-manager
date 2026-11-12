@@ -17,12 +17,12 @@ import { api, apiError } from "../api";
 import { formatDate } from "./people";
 
 // Valores do formulário como texto; "" significa "não informado".
-type FormState = Record<
+export type FormState = Record<
   "fullName" | "email" | "phone" | "birthDate" | "sex" | "maritalStatus" | "education" | "hasChildren" | "disability",
   string
 >;
 
-const emptyForm: FormState = {
+export const emptyForm: FormState = {
   fullName: "",
   email: "",
   phone: "",
@@ -34,7 +34,7 @@ const emptyForm: FormState = {
   disability: "",
 };
 
-function toInput(f: FormState): unknown {
+export function toInput(f: FormState): unknown {
   const orNull = (v: string) => v || null;
   return {
     fullName: f.fullName,
@@ -49,7 +49,7 @@ function toInput(f: FormState): unknown {
   };
 }
 
-function PersonFields({ form, setForm }: { form: FormState; setForm: (f: FormState) => void }) {
+export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: FormState) => void }) {
   const bind = (key: keyof FormState) => ({
     id: `person-${key}`,
     value: form[key],

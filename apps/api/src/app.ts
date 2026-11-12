@@ -8,6 +8,8 @@ import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
 import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
+import { publicRoutes } from "./routes/public";
+import { registrationRoutes } from "./routes/registrations";
 import { socialYearRoutes } from "./routes/social-years";
 import { transactionRoutes } from "./routes/transactions";
 import { requireMandate, type ResolveUserId, type TenantEnv } from "./tenancy";
@@ -24,6 +26,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/attachments", attachmentRoutes)
     .route("/board", boardRoutes)
     .route("/people", peopleRoutes)
+    .route("/registrations", registrationRoutes)
     .route("/transactions", transactionRoutes)
     .route("/monthly-fees", monthlyFeeRoutes)
     .route("/social-years", socialYearRoutes);
@@ -54,6 +57,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
         .where(eq(schema.mandates.userId, userId));
       return c.json(rows);
     })
+    .route("/public", publicRoutes)
     .route("/orgs/:orgId", orgs);
 }
 

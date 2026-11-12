@@ -23,6 +23,8 @@ const timestamps = {
 export const organizations = pgTable("organizations", {
   id: id(),
   name: text("name").notNull(),
+  // Segredo do link público da ficha cadastral; null = ficha desativada.
+  registrationToken: text("registration_token").unique(),
   ...timestamps,
 });
 
@@ -192,4 +194,22 @@ export const attachments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("attachments_transaction_idx").on(t.transactionId)],
+);
+
+export const registrationStatus = pgEnum("registration_status", ["pending", "approved", "rejected"]);
+
+// Fichas enviadas pelo link público. Só viram pessoa depois que a diretoria aprova.
+export const registrationRequests = pgTable(
+  "registration_requests",
+  {
+    id: id(),
+    organizationId: orgId(),
+    payload: jsonb("payload").notNull(),
+    status: registrationStatus("status").notNull().default("pending"),
+    personId: uuid("person_id").references(() => people.id),
+    reviewedBy: text("reviewed_by").references(() => authUsers.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("registration_requests_org_status_idx").on(t.organizationId, t.status)],
 );

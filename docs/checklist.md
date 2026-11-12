@@ -39,7 +39,9 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Cadastro de pessoas (sócias ou não) com perfil para a estatística: nascimento, sexo, estado civil, escolaridade, filhos
 - [x] Vínculo de sócio com tipo e período: arrolar, mudar tipo (mantém histórico) e desarrolar
 - [x] Lista com filtro por situação (ativo, cooperador, desligado, não sócio)
-- [ ] Ficha cadastral por link público, com fila de aprovação pela diretoria
+- [x] Ficha cadastral por link público (sem login), com autorização LGPD, fila de aprovação, sugestão de atualizar quem já existe, link regenerável ou desativável
+- [x] Proteções da ficha pública: segredo no link, campo isca para robôs, limite por IP e teto de fichas pendentes
+- [ ] Limite por IP compartilhado (hoje é em memória; trocar se houver mais de uma API)
 - [ ] Restringir dados sensíveis (deficiência, contato) à diretoria quando houver acesso de sócio (hoje só a diretoria entra)
 - [x] Importação de pessoas por CSV (Google Sheets ou Excel): modelo para baixar, colunas com nomes parecidos, linhas de título ignoradas, prévia com erros e avisos, duplicados pulados, tudo ou nada
 - [ ] Importar o rol real de 2026 (pela diretoria; a coluna "Nome" da planilha atual fica sobre o número, então use o modelo ou ajuste o cabeçalho)

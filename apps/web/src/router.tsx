@@ -8,6 +8,7 @@ import { cashHelp } from "./help/cash";
 import { monthlyFeesHelp } from "./help/monthly-fees";
 import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
 import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
+import { publicFormHelp, registrationsHelp } from "./help/registrations";
 import { AccountsPage } from "./routes/accounts";
 import { BoardPage } from "./routes/board";
 import { CashPage } from "./routes/cash";
@@ -18,6 +19,8 @@ import { OrgHomePage, OrgLayout } from "./routes/org-layout";
 import { PeoplePage } from "./routes/people";
 import { PeopleImportPage } from "./routes/people-import";
 import { NewPersonPage, PersonPage } from "./routes/person";
+import { PublicFormPage } from "./routes/public-form";
+import { RegistrationsPage } from "./routes/registrations";
 import { YearPage } from "./routes/year";
 
 function Shell() {
@@ -50,6 +53,14 @@ const loginRoute = createRoute({
   path: "/login",
   component: LoginPage,
   staticData: { help: loginHelp },
+});
+
+// Ficha cadastral pública: sem login, acessada pelo segredo do link.
+const publicFormRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/ficha/$token",
+  component: PublicFormPage,
+  staticData: { help: publicFormHelp },
 });
 
 // Rotas filhas desta exigem sessão; sem sessão, vai para o login.
@@ -113,6 +124,13 @@ const boardRoute = createRoute({
   staticData: { help: boardHelp },
 });
 
+const registrationsRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/registrations",
+  component: RegistrationsPage,
+  staticData: { help: registrationsHelp },
+});
+
 const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
 
 const peopleIndexRoute = createRoute({
@@ -146,6 +164,7 @@ const personRoute = createRoute({
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
+    publicFormRoute,
     authedRoute.addChildren([
       homeRoute,
       orgRoute.addChildren([
@@ -155,6 +174,7 @@ export const router = createRouter({
         cashRoute,
         monthlyFeesRoute,
         boardRoute,
+        registrationsRoute,
         peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, peopleImportRoute, personRoute]),
       ]),
     ]),
