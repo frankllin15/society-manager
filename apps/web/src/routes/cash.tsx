@@ -6,6 +6,7 @@ import {
   summarize,
   today,
   transactionCategories,
+  splitSchema,
   transactionSchema,
   transferSchema,
   type TransactionCategory,
@@ -13,7 +14,7 @@ import {
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, apiError } from "../api";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EditableCell } from "../components/EditableCell";
@@ -32,7 +33,7 @@ const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 const cellClass = "border-b border-zinc-200 p-0 align-middle";
 const headClass = "border-b border-zinc-300 px-2 py-2 text-left text-sm font-semibold";
 
-type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; thirdParty: boolean };
+type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string; thirdParty: boolean };
 
 export function CashPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash" });
@@ -58,6 +59,14 @@ export function CashPage() {
       return res.json();
     },
   });
+  const grants = useQuery({
+    queryKey: ["orgs", orgId, "grants", year],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
   const activities = useQuery({
     queryKey: ["orgs", orgId, "activities", year],
     queryFn: async () => {
@@ -76,6 +85,7 @@ export function CashPage() {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [splitting, setSplitting] = useState<string | null>(null);
   const onError = (e: Error) => setError(e.message);
   const closings = useQuery({
     queryKey: ["orgs", orgId, "closings", year],
@@ -137,6 +147,8 @@ export function CashPage() {
   const personName = new Map(personOptions.map((p) => [p.value, p.label]));
   const activityOptions = [{ value: "", label: "—" }, ...(activities.data ?? []).map((a) => ({ value: a.id, label: a.title }))];
   const activityName = new Map(activityOptions.map((a) => [a.value, a.label]));
+  const grantOptions = [{ value: "", label: "—" }, ...(grants.data ?? []).map((g) => ({ value: g.id, label: g.purpose }))];
+  const grantName = new Map(grantOptions.map((g) => [g.value, g.label]));
 
   const all = book.data.rows;
   const balances = runningBalances(book.data.openingBalance ?? 0, all);
@@ -208,7 +220,7 @@ export function CashPage() {
       {accountOptions.length > 1 && <TransferForm orgId={orgId} accountOptions={accountOptions} onDone={refresh} onError={setError} />}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[78rem] border-collapse text-sm">
+        <table className="w-full min-w-[88rem] border-collapse text-sm">
           <thead>
             <tr>
               <th scope="col" className={headClass}>Data</th>
@@ -219,6 +231,7 @@ export function CashPage() {
               <th scope="col" className={headClass}>Conta</th>
               <th scope="col" className={headClass}>Pessoa</th>
               <th scope="col" className={headClass}>Atividade</th>
+              <th scope="col" className={headClass}>Verba</th>
               <th scope="col" className={headClass}>Terceiros</th>
               <th scope="col" className={`${headClass} text-right`}>Saldo</th>
               <th scope="col" className={headClass}>Comprovantes</th>
@@ -243,8 +256,10 @@ export function CashPage() {
                   }}
                 />
               );
+              const canSplit = !locked && !t.transferId && t.category !== "monthly_fee";
               return (
-                <tr key={t.id} className={t.thirdParty ? "bg-zinc-50 text-zinc-600" : undefined}>
+                <Fragment key={t.id}>
+                <tr className={t.thirdParty ? "bg-zinc-50 text-zinc-600" : undefined}>
                   <td className={cellClass}>
                     <EditableCell readOnly={locked} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
                   </td>
@@ -290,6 +305,16 @@ export function CashPage() {
                       onSave={(activityId) => saveField(t.id, { activityId: activityId || null })}
                     />
                   </td>
+                  <td className={cellClass}>
+                    <EditableCell
+                      readOnly={locked}
+                      label={`Verba de ${t.description}`}
+                      display={grantName.get(t.grantId ?? "") ?? "—"}
+                      initial={t.grantId ?? ""}
+                      options={grantOptions}
+                      onSave={(grantId) => saveField(t.id, { grantId: grantId || null })}
+                    />
+                  </td>
                   <td className={`${cellClass} px-2 text-center`}>
                     <input
                       type="checkbox"
@@ -304,6 +329,11 @@ export function CashPage() {
                     <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
                   </td>
                   <td className={`${cellClass} px-2`}>
+                    {canSplit && (
+                      <button type="button" className="mr-1" aria-label={`Dividir ${t.description}`} onClick={() => setSplitting(splitting === t.id ? null : t.id)}>
+                        Dividir
+                      </button>
+                    )}
                     {locked ? <span className="text-xs text-zinc-500">Mês fechado</span> : <button
                       type="button"
                       aria-label={`Excluir ${t.description}`}
@@ -319,6 +349,24 @@ export function CashPage() {
                     </button>}
                   </td>
                 </tr>
+                {splitting === t.id && (
+                  <tr>
+                    <td colSpan={13} className="border-b border-zinc-200 bg-blue-50/40 p-3">
+                      <SplitForm
+                        orgId={orgId}
+                        transaction={t}
+                        grantOptions={grantOptions}
+                        onDone={async () => {
+                          setSplitting(null);
+                          await refresh();
+                        }}
+                        onCancel={() => setSplitting(null)}
+                        onError={setError}
+                      />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
             {!(month !== -1 && closedMonths.has(month + 1)) && <NewRow
@@ -326,6 +374,7 @@ export function CashPage() {
               accountOptions={accountOptions}
               personOptions={personOptions}
               activityOptions={activityOptions}
+              grantOptions={grantOptions}
               defaultDate={
                 year === currentYear && (month === -1 || month === new Date().getMonth())
                   ? today()
@@ -350,11 +399,12 @@ function NewRow(props: {
   accountOptions: { value: string; label: string }[];
   personOptions: { value: string; label: string }[];
   activityOptions: { value: string; label: string }[];
+  grantOptions: { value: string; label: string }[];
   defaultDate: string;
   onCreated: () => Promise<unknown>;
   onError: (message: string) => void;
 }) {
-  const { orgId, accountOptions, personOptions, activityOptions, defaultDate, onCreated, onError } = props;
+  const { orgId, accountOptions, personOptions, activityOptions, grantOptions, defaultDate, onCreated, onError } = props;
   const blank = (keep?: Draft): Draft => ({
     date: keep?.date ?? defaultDate,
     description: "",
@@ -364,6 +414,7 @@ function NewRow(props: {
     personId: "",
     // Mantém a atividade para lançar várias compras do mesmo evento seguidas.
     activityId: keep?.activityId ?? "",
+    grantId: keep?.grantId ?? "",
     thirdParty: false,
   });
   const [draft, setDraft] = useState<Draft>(() => blank());
@@ -389,6 +440,7 @@ function NewRow(props: {
       amount: parseBRL(draft.amount),
       personId: draft.personId || null,
       activityId: draft.activityId || null,
+      grantId: draft.grantId || null,
     });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
@@ -436,6 +488,11 @@ function NewRow(props: {
       <td className={`${cellClass} p-1`}>
         <select aria-label="Atividade do novo lançamento" className="w-full" value={draft.activityId} onChange={(e) => set("activityId")(e.target.value)} onKeyDown={onKey}>
           {activityOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </td>
+      <td className={`${cellClass} p-1`}>
+        <select aria-label="Verba do novo lançamento" className="w-full" value={draft.grantId} onChange={(e) => set("grantId")(e.target.value)} onKeyDown={onKey}>
+          {grantOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} px-2 text-center`}>
@@ -538,6 +595,73 @@ function MonthStatus(props: {
       >
         Fechar mês
       </button>
+    </div>
+  );
+}
+
+// Divide um lançamento em duas partes (ex.: parte paga com a verba, parte com as inscrições).
+function SplitForm(props: {
+  orgId: string;
+  transaction: { id: string; description: string; amount: number; grantId: string | null };
+  grantOptions: { value: string; label: string }[];
+  onDone: () => Promise<unknown>;
+  onCancel: () => void;
+  onError: (message: string) => void;
+}) {
+  const { orgId, transaction: t, grantOptions, onDone, onCancel, onError } = props;
+  const [firstText, setFirstText] = useState("");
+  const [firstGrant, setFirstGrant] = useState(t.grantId ?? grantOptions[1]?.value ?? "");
+  const [secondGrant, setSecondGrant] = useState("");
+  const first = parseBRL(firstText);
+  const second = first !== null ? t.amount - first : null;
+
+  const split = useMutation({
+    mutationFn: async () => {
+      const parsed = splitSchema.safeParse({
+        parts: [
+          { amount: first, grantId: firstGrant || null },
+          { amount: second, grantId: secondGrant || null },
+        ],
+      });
+      if (!parsed.success) throw new Error(`Informe um valor entre R$ 0,01 e ${formatBRL(t.amount - 1)} para a primeira parte.`);
+      const res = await api.orgs[":orgId"].transactions[":id"].split.$post({ param: { orgId, id: t.id }, json: parsed.data });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: onDone,
+    onError: (e: Error) => onError(e.message),
+  });
+
+  const grantSelect = (id: string, value: string, set: (v: string) => void) => (
+    <select id={id} value={value} onChange={(e) => set(e.target.value)}>
+      {grantOptions.map((o) => <option key={o.value} value={o.value}>{o.label === "—" ? "Sem verba" : o.label}</option>)}
+    </select>
+  );
+
+  return (
+    <div className="grid gap-2 text-sm">
+      <p>
+        Dividir <strong>{t.description}</strong> ({formatBRL(t.amount)}) em duas partes. As duas mantêm data, conta, categoria, atividade e comprovantes.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1">
+          <label htmlFor={`split-first-${t.id}`} className="mt-0">Parte 1 (R$)</label>
+          <input id={`split-first-${t.id}`} inputMode="decimal" className="w-28 text-right" value={firstText} onChange={(e) => setFirstText(e.target.value)} placeholder="0,00" />
+        </div>
+        <div className="grid gap-1">
+          <label htmlFor={`split-first-grant-${t.id}`} className="mt-0">Verba da parte 1</label>
+          {grantSelect(`split-first-grant-${t.id}`, firstGrant, setFirstGrant)}
+        </div>
+        <div className="grid gap-1">
+          <span className="text-sm font-semibold">Parte 2</span>
+          <span className="py-1 tabular-nums">{second !== null && second > 0 ? formatBRL(second) : "—"}</span>
+        </div>
+        <div className="grid gap-1">
+          <label htmlFor={`split-second-grant-${t.id}`} className="mt-0">Verba da parte 2</label>
+          {grantSelect(`split-second-grant-${t.id}`, secondGrant, setSecondGrant)}
+        </div>
+        <button type="button" disabled={split.isPending} onClick={() => split.mutate()}>{split.isPending ? "Dividindo…" : "Dividir"}</button>
+        <button type="button" onClick={onCancel}>Cancelar</button>
+      </div>
     </div>
   );
 }

@@ -85,6 +85,9 @@ test("the ACI entry cannot be changed or deleted through the cash book", async (
   const [payment] = (await simulate()).payments;
   const tx = `/api/orgs/${org}/transactions/${payment!.transactionId}`;
   expect((await f.request(tx, secretary, { method: "PATCH", body: { amount: 1 } })).status).toBe(400);
+  // Ligar a uma verba do Conselho (auxílio para a ACI) continua permitido.
+  const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2025, purpose: "Auxílio ACI", approvedAmount: 5_000 }).returning();
+  expect((await f.request(tx, secretary, { method: "PATCH", body: { grantId: grant!.id } })).status).toBe(200);
   expect((await f.request(tx, secretary, { method: "DELETE" })).status).toBe(400);
 });
 

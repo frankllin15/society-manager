@@ -7,3 +7,5 @@ export * from "./schemas";
 export * from "./csv";
 export * from "./people-import";
 export * from "./report";
+export * from "./grants";
+export * from "./activity-funding";

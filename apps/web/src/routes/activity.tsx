@@ -216,6 +216,51 @@ export function ActivityPage() {
             <p className="mt-2 text-sm">
               Entradas {formatBRL(a.totals.income)} · Gastos {formatBRL(a.totals.expense)} · <strong>Resultado {formatBRL(a.totals.result)}</strong>
             </p>
+            {a.funding.expenses > 0 && (
+              <div className="mt-3 rounded border border-zinc-200 p-3 text-sm">
+                <h3 className="font-semibold">De onde veio o dinheiro dos gastos ({formatBRL(a.funding.expenses)})</h3>
+                <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                  <dt>Pago com verba do Conselho</dt>
+                  <dd className="text-right tabular-nums">{formatBRL(a.funding.paidByGrant)}</dd>
+                  <dt>Pago com inscrições e outras entradas da atividade</dt>
+                  <dd className="text-right tabular-nums">{formatBRL(a.funding.paidByOwnIncome)}</dd>
+                  <dt className={a.funding.paidBySocietyCash > 0 ? "font-semibold text-red-700" : ""}>Saiu do caixa da sociedade</dt>
+                  <dd className={`text-right tabular-nums ${a.funding.paidBySocietyCash > 0 ? "font-semibold text-red-700" : ""}`}>{formatBRL(a.funding.paidBySocietyCash)}</dd>
+                </dl>
+
+                <h3 className="mt-3 font-semibold">O que sobrou</h3>
+                <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                  <dt>Das inscrições e outras entradas da atividade</dt>
+                  <dd className="text-right tabular-nums">{formatBRL(a.funding.ownLeftover)}</dd>
+                  {a.funding.grantLeftover > 0 && (
+                    <>
+                      <dt>Da verba (recebida e ainda não gasta)</dt>
+                      <dd className="text-right tabular-nums">{formatBRL(a.funding.grantLeftover)}</dd>
+                    </>
+                  )}
+                  {a.funding.paidBySocietyCash > 0 && (
+                    <>
+                      <dt>Menos o que saiu do caixa da sociedade</dt>
+                      <dd className="text-right tabular-nums">−{formatBRL(a.funding.paidBySocietyCash)}</dd>
+                    </>
+                  )}
+                  <dt className="border-t border-zinc-200 pt-1 font-semibold">Resultado da atividade</dt>
+                  <dd className="border-t border-zinc-200 pt-1 text-right font-semibold tabular-nums">{formatBRL(a.totals.result)}</dd>
+                </dl>
+                {a.funding.grantLeftover > 0 && (
+                  <p className="mt-2 text-xs text-zinc-600">O saldo da verba pertence à verba: veja em Verbas se ele ainda será usado ou devolvido ao Conselho.</p>
+                )}
+                {a.funding.grantLeftover < 0 && (
+                  <p className="mt-2 text-xs text-zinc-600">
+                    {formatBRL(-a.funding.grantLeftover)} pagos com verba foram recebidos em lançamento que não está ligado a esta atividade, por isso o
+                    resultado acima fica menor que a soma das sobras.
+                  </p>
+                )}
+                <p className="mt-2 text-xs text-zinc-600">
+                  Gastos ligados a uma verba contam como pagos por ela. Um gasto pago em parte pela verba pode ser dividido no Caixa (botão "Dividir").
+                </p>
+              </div>
+            )}
           </>
         )}
       </section>

@@ -1,5 +1,6 @@
 import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { createFixture } from "../test-fixture";
 
@@ -102,4 +103,15 @@ test("free texts are saved per year and come back in the report", async () => {
 
 test("another society cannot read the report", async () => {
   expect((await report("2026-10-15", outsider, org)).status).toBe(403);
+});
+
+test("council grants show their execution up to the cut-off date", async () => {
+  const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2026, purpose: "Eventos", approvedAmount: 300_000 }).returning();
+  const [account] = await db.select().from(schema.accounts).where(eq(schema.accounts.organizationId, org));
+  await db.insert(schema.transactions).values([
+    { organizationId: org, accountId: account!.id, date: "2026-04-01", direction: "in", category: "council_grant", amount: 100_000, description: "Verba", grantId: grant!.id },
+    { organizationId: org, accountId: account!.id, date: "2026-11-20", direction: "out", category: "purchase", amount: 30_000, description: "Depois do corte", grantId: grant!.id },
+  ]);
+  const r = (await (await report()).json()) as Report & { grants: { purpose: string; execution: { received: number; spent: number; toReceive: number } }[] };
+  expect(r.grants).toEqual([expect.objectContaining({ purpose: "Eventos", execution: expect.objectContaining({ received: 100_000, spent: 0, toReceive: 200_000 }) })]);
 });

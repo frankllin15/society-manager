@@ -99,6 +99,13 @@
       "when": 1794508632206,
       "tag": "0013_dizzy_steel_serpent",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794509482332,
+      "tag": "0014_illegal_chat",
+      "breakpoints": true
     }
   ]
 }

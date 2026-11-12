@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { activitySchema, attendanceSchema, membershipOn, summarize } from "@sm/shared";
+import { activityFunding, activitySchema, attendanceSchema, membershipOn, summarize } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
@@ -61,6 +61,7 @@ export const activityRoutes = new Hono<TenantEnv>()
       attendees: attendance.map((a) => ({ ...a, membershipType: membershipOn(byPerson.get(a.personId) ?? [], activity.startDate)?.type ?? null })),
       transactions,
       totals: summarize(transactions),
+      funding: activityFunding(transactions),
     });
   })
 

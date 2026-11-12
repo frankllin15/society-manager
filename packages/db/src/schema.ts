@@ -126,6 +126,7 @@ export const transactions = pgTable(
     // As duas pernas de uma transferência entre contas compartilham este id.
     transferId: uuid("transfer_id"),
     activityId: uuid("activity_id").references(() => activities.id),
+    grantId: uuid("grant_id").references(() => councilGrants.id),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -313,4 +314,20 @@ export const annualReportTexts = pgTable(
     ...timestamps,
   },
   (t) => [unique().on(t.organizationId, t.year)],
+);
+
+// Verba aprovada pelo Conselho; a execução sai dos lançamentos ligados (grant_id).
+export const councilGrants = pgTable(
+  "council_grants",
+  {
+    id: id(),
+    organizationId: orgId(),
+    year: integer("year").notNull(),
+    purpose: text("purpose").notNull(),
+    approvedAmount: bigint("approved_amount_cents", { mode: "number" }).notNull(),
+    approvedOn: date("approved_on"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("council_grants_org_year_idx").on(t.organizationId, t.year)],
 );

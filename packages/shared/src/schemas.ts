@@ -131,6 +131,8 @@ export const transactionSchema = z.object({
   thirdParty: z.boolean().optional(),
   /** Atividade a que o lançamento pertence (ex.: compras do churrasco da plenária). */
   activityId: z.uuid().nullable().optional(),
+  /** Verba do Conselho que este lançamento recebe, gasta ou devolve. */
+  grantId: z.uuid().nullable().optional(),
 });
 export type TransactionInput = z.infer<typeof transactionSchema>;
 
@@ -233,3 +235,22 @@ export const reportTextsSchema = z.object({
   goals: optionalLongText(20_000),
   closing: optionalLongText(20_000),
 });
+
+/** Verba do Conselho: valor aprovado para uma finalidade; os lançamentos ligados mostram a execução. */
+export const grantSchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  purpose: z.string().trim().min(3, "Descreva a finalidade da verba").max(200),
+  approvedAmount: cents.positive("Informe o valor aprovado"),
+  approvedOn: isoDate.nullable().optional(),
+  notes: optionalLongText(2_000),
+});
+export type GrantInput = z.infer<typeof grantSchema>;
+
+/** Dividir um lançamento em partes (ex.: parte paga com a verba, parte com as inscrições). */
+export const splitSchema = z.object({
+  parts: z
+    .array(z.object({ amount: cents.positive("Cada parte precisa ter valor maior que zero"), grantId: z.uuid().nullable().optional() }))
+    .min(2, "Divida em pelo menos duas partes")
+    .max(10),
+});
+export type SplitInput = z.infer<typeof splitSchema>;

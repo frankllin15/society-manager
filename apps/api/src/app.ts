@@ -9,6 +9,7 @@ import { aciRoutes } from "./routes/aci";
 import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
 import { closingRoutes } from "./routes/closings";
+import { grantRoutes } from "./routes/grants";
 import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
 import { publicRoutes } from "./routes/public";
@@ -32,6 +33,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/attachments", attachmentRoutes)
     .route("/board", boardRoutes)
     .route("/closings", closingRoutes)
+    .route("/grants", grantRoutes)
     .route("/people", peopleRoutes)
     .route("/registrations", registrationRoutes)
     .route("/reports", reportRoutes)

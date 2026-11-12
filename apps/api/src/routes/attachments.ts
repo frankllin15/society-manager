@@ -97,6 +97,10 @@ export const attachmentRoutes = new Hono<TenantEnv>()
       return before;
     });
     if (!removed) return c.json({ error: "not_found" }, 404);
-    if (removed.provider !== "link") await storage.delete(removed.ref);
+    // Partes de um lançamento dividido compartilham o arquivo: só apaga quando ninguém mais usa.
+    if (removed.provider !== "link") {
+      const [stillUsed] = await db.select({ id: schema.attachments.id }).from(schema.attachments).where(eq(schema.attachments.ref, removed.ref)).limit(1);
+      if (!stillUsed) await storage.delete(removed.ref);
+    }
     return c.json({ ok: true });
   });

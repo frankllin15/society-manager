@@ -7,7 +7,7 @@ export const aciHelp: HelpTopic = {
     "Confira o salário mínimo e o % da ACI do ano em Parâmetros do ano.",
     "Escolha a data de referência: os sócios contados são os ativos nessa data. Ela também é a data do pagamento no Caixa.",
     "Compare as duas bases e o saldo do caixa depois de cada uma. A diretoria escolhe a base conforme a saúde do caixa.",
-    "Se faltar dinheiro, peça auxílio ao Conselho e lance a verba no Caixa (categoria \"Verba do Conselho\") antes de confirmar.",
+    "Se faltar dinheiro, peça auxílio ao Conselho: cadastre a verba em Verbas, lance o recebimento no Caixa e, depois de confirmar a ACI, ligue o lançamento dela à verba na coluna \"Verba\".",
     "Escolha a conta e clique em \"Confirmar pagamento\". A saída é lançada no Caixa e os números do cálculo ficam guardados.",
     "Se o valor cobrado pela Federação for diferente do calculado (ex.: algum ajuste dela), marque \"Usar outro valor\". O recomendado é sempre o calculado; o valor calculado continua guardado ao lado do informado.",
     "Se a diferença vier do número de sócios, não digite outro valor: corrija o cadastro em Pessoas (arrolar ou desarrolar) e a ACI será recalculada.",

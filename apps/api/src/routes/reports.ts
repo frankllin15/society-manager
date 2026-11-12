@@ -8,6 +8,7 @@ import { audit } from "../audit";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 import { aciBase, defaultDate } from "./aci";
+import { grantsOfYear } from "./grants";
 import { feeOverview } from "./monthly-fees";
 
 const reportQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100), date: z.iso.date().optional() });
@@ -28,7 +29,7 @@ export const reportRoutes = new Hono<TenantEnv>()
     const { year } = c.req.valid("query");
     const date = c.req.valid("query").date ?? defaultDate(year);
 
-    const [[org], currentBoard, electedBoard, people, memberships, activities, entries, fees, aci, aciPayments, [texts]] = await Promise.all([
+    const [[org], currentBoard, electedBoard, people, memberships, activities, entries, fees, aci, aciPayments, [texts], grants] = await Promise.all([
       db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId)),
       board(orgId, year),
       board(orgId, year + 1),
@@ -57,6 +58,7 @@ export const reportRoutes = new Hono<TenantEnv>()
         .from(schema.aciPayments)
         .where(and(eq(schema.aciPayments.organizationId, orgId), eq(schema.aciPayments.year, year), eq(schema.aciPayments.status, "confirmed"))),
       db.select().from(schema.annualReportTexts).where(and(eq(schema.annualReportTexts.organizationId, orgId), eq(schema.annualReportTexts.year, year))),
+      grantsOfYear(orgId, year, date),
     ]);
 
     const membershipsByPerson = Map.groupBy(memberships, (m) => m.personId);
@@ -108,6 +110,7 @@ export const reportRoutes = new Hono<TenantEnv>()
         rateBps: aci.socialYear?.duesRateBps ?? null,
         minimumWage: aci.socialYear?.minimumWage ?? null,
       },
+      grants: grants.map((g) => ({ id: g.id, purpose: g.purpose, approvedOn: g.approvedOn, execution: g.execution })),
       texts: { goals: texts?.goals ?? null, closing: texts?.closing ?? null },
     });
   })

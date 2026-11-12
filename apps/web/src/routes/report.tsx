@@ -269,6 +269,22 @@ export function ReportPage() {
               </p>
             )}
 
+            {r.grants.length > 0 && (
+              <>
+                <h3 className="mt-3 font-semibold">Verbas do Conselho</h3>
+                <ul className="list-disc pl-5">
+                  {r.grants.map((g) => (
+                    <li key={g.id}>
+                      {g.purpose}: aprovada {formatBRL(g.execution.approved)}{g.approvedOn ? ` em ${formatDate(g.approvedOn)}` : ""}; recebida{" "}
+                      {formatBRL(g.execution.received)}; gasta {formatBRL(g.execution.spent)}
+                      {g.execution.returned > 0 ? `; devolvida ${formatBRL(g.execution.returned)}` : ""}; saldo {formatBRL(g.execution.balance)}
+                      {g.execution.toReceive > 0 ? ` (ainda a receber: ${formatBRL(g.execution.toReceive)})` : ""}.
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
             <h3 className="mt-3 font-semibold">ACI (Anuidade por Contribuição Individual)</h3>
             {r.aci.confirmed ? (
               <p>

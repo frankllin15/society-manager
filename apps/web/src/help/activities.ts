@@ -26,6 +26,7 @@ export const activityHelp: HelpTopic = {
     "Quem não quis se cadastrar entra só na quantidade de \"outros participantes\".",
     "Clique em \"Salvar presença\" para gravar a lista.",
     "Para ligar compras e contribuições, escolha esta atividade na coluna \"Atividade\" do Caixa. Aqui aparece o resultado.",
+    "O quadro \"De onde veio o dinheiro\" separa o que foi pago com verba, com as inscrições e outras entradas da atividade, e o que saiu do caixa da sociedade.",
   ],
   glossary,
 };

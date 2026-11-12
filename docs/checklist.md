@@ -90,12 +90,14 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Cadastro de atividade (data ou período, local, descrição do que aconteceu, ênfase, parceiros, recorrente)
 - [x] Presença de sócios e não sócios, com papel (participante, ministrou, organizou), visitante cadastrado na hora e quantidade sem cadastro
 - [x] Gastos e entradas ligados à atividade pela coluna "Atividade" do Caixa, com resultado na atividade
+- [x] Quadro "De onde veio o dinheiro" na atividade: pago com verba, com inscrições e outras entradas, e o que saiu do caixa da sociedade
 - [x] Calendário como lista do ano (próximas e realizadas por mês)
 - [ ] Calendário em grade mensal (avaliar se a lista não basta)
 
 ### Verbas
-- [ ] Verba do Conselho: aprovado, recebido, gasto, devolvido
-- [ ] Lançamentos ligados à verba
+- [x] Verba do Conselho: aprovado, recebido, a receber, gasto, devolvido e saldo (negativo avisa que o caixa cobriu)
+- [x] Lançamentos ligados à verba pela coluna "Verba" do Caixa; verbas no relatório anual até a data de corte
+- [x] Dividir lançamento no Caixa (ex.: parte com a verba, parte com as inscrições), mantendo data, categoria, atividade e o mesmo comprovante
 
 ### ACI (Anuidade por Contribuição Individual)
 - [x] Simulação das duas bases lado a lado, com saldo depois da ACI e aviso quando falta dinheiro (data de referência escolhida)
@@ -103,7 +105,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Arredondamento automático do valor por sócio ao real mais próximo (antes de multiplicar)
 - [x] Valor informado diferente do calculado (ex.: ajuste cobrado pela Federação), com alerta recomendando o calculado e, para diferença no número de sócios, corrigir o cadastro; o calculado fica guardado ao lado
 - [x] Desfazer confirmação (tira o lançamento do Caixa; o lançamento não pode ser alterado nem excluído pelo Caixa)
-- [ ] Auxílio do Conselho ligado à ACI (hoje é lançado no Caixa como "Verba do Conselho", sem vínculo)
+- [x] Auxílio do Conselho para a ACI: cadastrado como verba e ligado ao recebimento no Caixa
 
 ### Relatórios
 - [x] Estatística calculada na data de corte (tipo de sócio, sexo, faixa etária pela data de nascimento, estado civil, escolaridade, filhos; "não informado" quando falta)
