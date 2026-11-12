@@ -1,4 +1,12 @@
-import { accountKinds, educationLevels, mandateRoles, maritalStatuses, membershipTypes, sexes } from "@sm/shared";
+import {
+  accountKinds,
+  educationLevels,
+  mandateRoles,
+  maritalStatuses,
+  membershipTypes,
+  sexes,
+  transactionCategoryKeys,
+} from "@sm/shared";
 import { bigint, boolean, date, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
@@ -81,12 +89,16 @@ export const accounts = pgTable("accounts", {
 
 export const transactionDirection = pgEnum("transaction_direction", ["in", "out"]);
 
+export const transactionCategory = pgEnum("transaction_category", transactionCategoryKeys);
+
 export const transactions = pgTable("transactions", {
   id: id(),
   organizationId: orgId(),
   accountId: uuid("account_id").notNull().references(() => accounts.id),
   date: date("date").notNull(),
+  // Derivada da categoria pela API; guardada para somar sem consultar a tabela de categorias.
   direction: transactionDirection("direction").notNull(),
+  category: transactionCategory("category").notNull(),
   amount: bigint("amount_cents", { mode: "number" }).notNull(),
   description: text("description").notNull(),
   personId: uuid("person_id").references(() => people.id),

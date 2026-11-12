@@ -1,0 +1,84 @@
+import { schema } from "@sm/db";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db";
+import { createFixture } from "../test-fixture";
+
+const f = createFixture();
+let org = "";
+let otherOrg = "";
+let treasurer = "";
+let account = "";
+let foreignAccount = "";
+let foreignPerson = "";
+
+type Row = { id: string; direction: string; category: string; amount: number };
+
+beforeAll(async () => {
+  org = await f.org("Org");
+  otherOrg = await f.org("Other");
+  treasurer = await f.user(org, "treasurer");
+  const [own, foreign] = await db
+    .insert(schema.accounts)
+    .values([
+      { organizationId: org, name: "Nubank", kind: "bank" },
+      { organizationId: otherOrg, name: "Alheia", kind: "bank" },
+    ])
+    .returning();
+  account = own!.id;
+  foreignAccount = foreign!.id;
+  const [person] = await db.insert(schema.people).values({ organizationId: otherOrg, fullName: "Pessoa de Outra Sociedade" }).returning();
+  foreignPerson = person!.id;
+  await db.insert(schema.socialYears).values({ organizationId: org, year: 2025, monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 200, openingBalance: 210_633 });
+});
+afterAll(() => f.cleanup());
+
+const url = () => `/api/orgs/${org}/transactions`;
+const post = (body: object) => f.request(url(), treasurer, { method: "POST", body });
+const base = { date: "2025-03-17", description: "Devolução ao Conselho", category: "council_refund", amount: 95_895 };
+
+test("the category decides the direction", async () => {
+  const res = await post({ ...base, accountId: account });
+  expect(res.status).toBe(201);
+  const row = (await res.json()) as Row;
+  expect(row.direction).toBe("out");
+
+  const patched = await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
+  expect(((await patched.json()) as Row).direction).toBe("in");
+});
+
+test("lists the year's rows with the opening balance", async () => {
+  await post({ ...base, date: "2024-12-31", accountId: account, description: "Fora do ano" });
+  const body = (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { openingBalance: number; rows: Row[] };
+  expect(body.openingBalance).toBe(210_633);
+  expect(body.rows.every((r) => r.category !== undefined)).toBe(true);
+  expect(body.rows.some((r) => (r as unknown as { description: string }).description === "Fora do ano")).toBe(false);
+});
+
+test("rejects an account or person from another organization", async () => {
+  expect((await post({ ...base, accountId: foreignAccount })).status).toBe(400);
+  expect((await post({ ...base, accountId: account, personId: foreignPerson })).status).toBe(400);
+});
+
+test("rejects zero or negative amounts", async () => {
+  expect((await post({ ...base, accountId: account, amount: 0 })).status).toBe(400);
+  expect((await post({ ...base, accountId: account, amount: -10 })).status).toBe(400);
+});
+
+test("delete hides the row but keeps it in the database and the audit log", async () => {
+  const { id } = (await (await post({ ...base, accountId: account, description: "Lançamento errado" })).json()) as Row;
+  expect((await f.request(`${url()}/${id}`, treasurer, { method: "DELETE" })).status).toBe(200);
+
+  const list = (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { rows: Row[] };
+  expect(list.rows.some((r) => r.id === id)).toBe(false);
+
+  const [stored] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, id));
+  expect(stored!.deletedAt).not.toBeNull();
+  const logs = await db
+    .select()
+    .from(schema.auditLogs)
+    .where(and(eq(schema.auditLogs.entityId, id), eq(schema.auditLogs.action, "delete")));
+  expect(logs.length).toBe(1);
+
+  expect((await f.request(`${url()}/${id}`, treasurer, { method: "PATCH", body: { amount: 1 } })).status).toBe(404);
+});

@@ -6,6 +6,7 @@ import { db } from "./db";
 import { accountRoutes } from "./routes/accounts";
 import { peopleRoutes } from "./routes/people";
 import { socialYearRoutes } from "./routes/social-years";
+import { transactionRoutes } from "./routes/transactions";
 import { requireMandate, type ResolveUserId, type TenantEnv } from "./tenancy";
 
 const sessionUserId: ResolveUserId = async (req) =>
@@ -18,6 +19,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .get("/", (c) => c.json({ organizationId: c.var.orgId, role: c.var.mandate.role, year: c.var.mandate.year }))
     .route("/accounts", accountRoutes)
     .route("/people", peopleRoutes)
+    .route("/transactions", transactionRoutes)
     .route("/social-years", socialYearRoutes);
 
   return new Hono()

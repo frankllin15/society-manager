@@ -1,0 +1,20 @@
+import type { HelpTopic } from "./types";
+
+export const cashHelp: HelpTopic = {
+  title: "Caixa",
+  purpose: "Todas as entradas e saídas de dinheiro da sociedade, numa tabela que funciona como uma planilha.",
+  steps: [
+    "Escolha o mês no topo. O saldo de cada linha considera o ano inteiro, a partir do saldo inicial dos Parâmetros do ano.",
+    "Para lançar, preencha a última linha (em branco) e aperte Enter. A data, a conta e a categoria ficam guardadas para o próximo lançamento.",
+    "Para corrigir, clique na célula (ou chegue nela com Tab e aperte Enter), altere e aperte Enter. Esc cancela.",
+    "A categoria define se o valor é entrada ou saída.",
+    "Marque \"Terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição.",
+    "Toda alteração e exclusão fica registrada no histórico, com quem fez e quando.",
+  ],
+  glossary: {
+    "Saldo inicial": "Dinheiro em caixa no começo do ano. É cadastrado em Parâmetros do ano e não conta como receita.",
+    Resultado: "Entradas menos saídas do período, sem o dinheiro de terceiros.",
+    Terceiros: "Dinheiro que entra e sai em nome de outra pessoa ou instituição. Aparece no saldo, mas não no resultado.",
+    Excluir: "O lançamento some do caixa, mas fica guardado no histórico de alterações.",
+  },
+};

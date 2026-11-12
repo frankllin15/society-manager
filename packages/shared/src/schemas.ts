@@ -85,3 +85,36 @@ export type PersonInput = z.infer<typeof personSchema>;
 export const membershipChangeSchema = z.object({ type: z.enum(membershipTypes), date: isoDate });
 /** Desarrolar a partir de uma data. */
 export const membershipLeaveSchema = z.object({ date: isoDate });
+
+// Categorias fixas do caixa. A categoria define se é entrada ou saída.
+export const transactionCategories = {
+  monthly_fee: { direction: "in", label: "Mensalidade" },
+  registration: { direction: "in", label: "Inscrição de evento" },
+  donation: { direction: "in", label: "Doação / oferta" },
+  council_grant: { direction: "in", label: "Verba do Conselho" },
+  sale: { direction: "in", label: "Venda (camisas, etc.)" },
+  interest: { direction: "in", label: "Rendimento da conta" },
+  other_in: { direction: "in", label: "Outra entrada" },
+  event_expense: { direction: "out", label: "Despesa de evento" },
+  purchase: { direction: "out", label: "Compra" },
+  reimbursement: { direction: "out", label: "Reembolso" },
+  federation_dues: { direction: "out", label: "Repasse à Federação" },
+  council_refund: { direction: "out", label: "Devolução ao Conselho" },
+  third_party_payout: { direction: "out", label: "Repasse a terceiros" },
+  other_out: { direction: "out", label: "Outra saída" },
+} as const satisfies Record<string, { direction: "in" | "out"; label: string }>;
+
+export type TransactionCategory = keyof typeof transactionCategories;
+export const transactionCategoryKeys = Object.keys(transactionCategories) as [TransactionCategory, ...TransactionCategory[]];
+
+export const transactionSchema = z.object({
+  date: isoDate,
+  description: z.string().trim().min(1, "Descreva o lançamento").max(200),
+  category: z.enum(transactionCategoryKeys),
+  amount: cents.positive("O valor precisa ser maior que zero"),
+  accountId: z.uuid("Escolha a conta"),
+  personId: z.uuid().nullable().optional(),
+  /** Dinheiro que só passa pelo caixa (ex.: doações repassadas ao LAE): fica fora do resultado. */
+  thirdParty: z.boolean().optional(),
+});
+export type TransactionInput = z.infer<typeof transactionSchema>;

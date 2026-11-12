@@ -3,9 +3,11 @@ import { authClient } from "./auth-client";
 import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
+import { cashHelp } from "./help/cash";
 import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
 import { peopleHelp, personHelp } from "./help/people";
 import { AccountsPage } from "./routes/accounts";
+import { CashPage } from "./routes/cash";
 import { HomePage } from "./routes/home";
 import { LoginPage } from "./routes/login";
 import { OrgHomePage, OrgLayout } from "./routes/org-layout";
@@ -85,6 +87,13 @@ const accountsRoute = createRoute({
   staticData: { help: accountsHelp },
 });
 
+const cashRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/cash",
+  component: CashPage,
+  staticData: { help: cashHelp },
+});
+
 const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
 
 const peopleIndexRoute = createRoute({
@@ -117,6 +126,7 @@ export const router = createRouter({
         orgHomeRoute,
         yearRoute,
         accountsRoute,
+        cashRoute,
         peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, personRoute]),
       ]),
     ]),

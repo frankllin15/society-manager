@@ -1,0 +1,349 @@
+import {
+  formatBRL,
+  parseBRL,
+  runningBalances,
+  summarize,
+  today,
+  transactionCategories,
+  transactionSchema,
+  type TransactionCategory,
+  type TransactionInput,
+} from "@sm/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { api, apiError } from "../api";
+import { EditableCell } from "../components/EditableCell";
+import { formatDate } from "./people";
+
+const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const categoryOptions = Object.entries(transactionCategories).map(([value, c]) => ({
+  value,
+  label: `${c.direction === "in" ? "Entrada" : "Saída"}: ${c.label}`,
+}));
+const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
+
+const cellClass = "border-b border-zinc-200 p-0 align-middle";
+const headClass = "border-b border-zinc-300 px-2 py-2 text-left text-sm font-semibold";
+
+type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; thirdParty: boolean };
+
+export function CashPage() {
+  const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash" });
+  const queryClient = useQueryClient();
+  const year = new Date().getFullYear();
+  const [month, setMonth] = useState(new Date().getMonth()); // 0-11, ou -1 para o ano todo
+  const queryKey = ["orgs", orgId, "transactions", year];
+
+  const book = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].transactions.$get({ param: { orgId }, query: { year: String(year) } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const accounts = useQuery({
+    queryKey: ["orgs", orgId, "accounts"],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const people = useQuery({
+    queryKey: ["orgs", orgId, "people"],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+
+  const [error, setError] = useState<string | null>(null);
+  const onError = (e: Error) => setError(e.message);
+  const refresh = () => {
+    setError(null);
+    return queryClient.invalidateQueries({ queryKey });
+  };
+
+  const update = useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: Partial<TransactionInput> }) => {
+      const res = await api.orgs[":orgId"].transactions[":id"].$patch({ param: { orgId, id }, json });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.orgs[":orgId"].transactions[":id"].$delete({ param: { orgId, id } });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+
+  // Validação por célula: só envia se o campo isolado for válido.
+  const saveField = (id: string, json: Partial<TransactionInput>) => {
+    const parsed = transactionSchema.partial().safeParse(json);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Valor inválido.");
+    update.mutate({ id, json: parsed.data });
+  };
+
+  if (book.isPending || accounts.isPending || people.isPending) return <main><p>Carregando…</p></main>;
+  if (book.isError) return <main><p role="alert">{book.error.message}</p></main>;
+
+  const accountOptions = (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }));
+  const personOptions = [{ value: "", label: "—" }, ...(people.data ?? []).map((p) => ({ value: p.id, label: p.fullName }))];
+  const accountName = new Map(accountOptions.map((a) => [a.value, a.label]));
+  const personName = new Map(personOptions.map((p) => [p.value, p.label]));
+
+  const all = book.data.rows;
+  const balances = runningBalances(book.data.openingBalance ?? 0, all);
+  const inMonth = (date: string) => month === -1 || Number(date.slice(5, 7)) - 1 === month;
+  const indexes = all.map((_, i) => i).filter((i) => inMonth(all[i]!.date));
+  // Linhas vêm ordenadas por data: o saldo anterior é o da última linha antes do início do período.
+  const periodStart = month === -1 ? `${year}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const periodOpening = balances.findLast((_, i) => all[i]!.date < periodStart) ?? book.data.openingBalance ?? 0;
+  const totals = summarize(indexes.map((i) => all[i]!));
+  const closing = indexes.length ? balances[indexes.at(-1)!]! : periodOpening;
+
+  if (accountOptions.length === 0) {
+    return (
+      <main>
+        <h1>Caixa</h1>
+        <p>Antes de lançar, cadastre pelo menos uma conta em <Link to="/orgs/$orgId/accounts" params={{ orgId }}>Contas</Link>.</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-w-0">
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="mb-0">Caixa {year}</h1>
+        <label htmlFor="cash-month" className="mt-0">Período</label>
+        <select id="cash-month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+          <option value={-1}>Ano todo</option>
+          {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
+        </select>
+      </div>
+
+      {book.data.openingBalance === null && (
+        <p className="mt-2 text-amber-800">
+          O saldo inicial de {year} não foi cadastrado, então os saldos partem de zero. Cadastre em{" "}
+          <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link>.
+        </p>
+      )}
+
+      <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          ["Saldo anterior", periodOpening],
+          ["Entradas", totals.income],
+          ["Saídas", totals.expense],
+          ["Resultado", totals.result],
+          ["Saldo final", closing],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded border border-zinc-200 p-3">
+            <dt className="text-xs text-zinc-600">{label}</dt>
+            <dd className="font-semibold tabular-nums">{formatBRL(value as number)}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {error && <p role="alert" className="mb-2">{error}</p>}
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[60rem] border-collapse text-sm">
+          <thead>
+            <tr>
+              <th scope="col" className={headClass}>Data</th>
+              <th scope="col" className={headClass}>Descrição</th>
+              <th scope="col" className={headClass}>Categoria</th>
+              <th scope="col" className={`${headClass} text-right`}>Entrada</th>
+              <th scope="col" className={`${headClass} text-right`}>Saída</th>
+              <th scope="col" className={headClass}>Conta</th>
+              <th scope="col" className={headClass}>Pessoa</th>
+              <th scope="col" className={headClass}>Terceiros</th>
+              <th scope="col" className={`${headClass} text-right`}>Saldo</th>
+              <th scope="col" className={headClass}><span className="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {indexes.map((i) => {
+              const t = all[i]!;
+              const amountCell = (
+                <EditableCell
+                  label={`Valor de ${t.description}`}
+                  display={<span className="tabular-nums">{toText(t.amount)}</span>}
+                  initial={toText(t.amount)}
+                  align="right"
+                  onSave={(v) => {
+                    const amount = parseBRL(v);
+                    if (amount === null) return setError(`Valor inválido: "${v}".`);
+                    saveField(t.id, { amount });
+                  }}
+                />
+              );
+              return (
+                <tr key={t.id} className={t.thirdParty ? "bg-zinc-50 text-zinc-600" : undefined}>
+                  <td className={cellClass}>
+                    <EditableCell label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
+                  </td>
+                  <td className={cellClass}>
+                    <EditableCell label={`Descrição de ${t.description}`} display={t.description} initial={t.description} onSave={(description) => saveField(t.id, { description })} />
+                  </td>
+                  <td className={cellClass}>
+                    <EditableCell
+                      label={`Categoria de ${t.description}`}
+                      display={transactionCategories[t.category].label}
+                      initial={t.category}
+                      options={categoryOptions}
+                      onSave={(category) => saveField(t.id, { category: category as TransactionCategory })}
+                    />
+                  </td>
+                  <td className={cellClass}>{t.direction === "in" ? amountCell : null}</td>
+                  <td className={cellClass}>{t.direction === "out" ? amountCell : null}</td>
+                  <td className={cellClass}>
+                    <EditableCell label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
+                  </td>
+                  <td className={cellClass}>
+                    <EditableCell
+                      label={`Pessoa de ${t.description}`}
+                      display={personName.get(t.personId ?? "") ?? "—"}
+                      initial={t.personId ?? ""}
+                      options={personOptions}
+                      onSave={(personId) => saveField(t.id, { personId: personId || null })}
+                    />
+                  </td>
+                  <td className={`${cellClass} px-2 text-center`}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Dinheiro de terceiros: ${t.description}`}
+                      checked={t.thirdParty}
+                      onChange={(e) => saveField(t.id, { thirdParty: e.target.checked })}
+                    />
+                  </td>
+                  <td className={`${cellClass} px-2 text-right tabular-nums`}>{toText(balances[i]!)}</td>
+                  <td className={`${cellClass} px-2`}>
+                    <button
+                      type="button"
+                      aria-label={`Excluir ${t.description}`}
+                      onClick={() => window.confirm(`Excluir "${t.description}"? Ele continua guardado no histórico.`) && remove.mutate(t.id)}
+                    >
+                      Excluir
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            <NewRow
+              orgId={orgId}
+              accountOptions={accountOptions}
+              personOptions={personOptions}
+              defaultDate={month === -1 || month === new Date().getMonth() ? today() : `${year}-${String(month + 1).padStart(2, "0")}-01`}
+              onCreated={refresh}
+              onError={setError}
+            />
+          </tbody>
+        </table>
+      </div>
+      {indexes.length === 0 && <p className="mt-2 text-sm text-zinc-600">Nenhum lançamento neste período. Use a linha em branco para lançar.</p>}
+    </main>
+  );
+}
+
+function NewRow(props: {
+  orgId: string;
+  accountOptions: { value: string; label: string }[];
+  personOptions: { value: string; label: string }[];
+  defaultDate: string;
+  onCreated: () => Promise<unknown>;
+  onError: (message: string) => void;
+}) {
+  const { orgId, accountOptions, personOptions, defaultDate, onCreated, onError } = props;
+  const blank = (keep?: Draft): Draft => ({
+    date: keep?.date ?? defaultDate,
+    description: "",
+    category: keep?.category ?? "monthly_fee",
+    amount: "",
+    accountId: keep?.accountId ?? accountOptions[0]!.value,
+    personId: "",
+    thirdParty: false,
+  });
+  const [draft, setDraft] = useState<Draft>(() => blank());
+  const firstField = useRef<HTMLInputElement>(null);
+
+  const create = useMutation({
+    mutationFn: async (json: TransactionInput) => {
+      const res = await api.orgs[":orgId"].transactions.$post({ param: { orgId }, json });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: async () => {
+      // Mantém data, conta e categoria para lançar vários seguidos (ex.: mensalidades do mês).
+      setDraft(blank(draft));
+      await onCreated();
+      firstField.current?.focus();
+    },
+    onError: (e: Error) => onError(e.message),
+  });
+
+  const submit = () => {
+    const parsed = transactionSchema.safeParse({
+      ...draft,
+      amount: parseBRL(draft.amount),
+      personId: draft.personId || null,
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return onError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor (ex.: 10,00)." : (issue?.message ?? "Dados inválidos."));
+    }
+    create.mutate(parsed.data);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submit();
+    }
+  };
+  const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => setDraft({ ...draft, [key]: value });
+  const direction = transactionCategories[draft.category].direction;
+  const amountInput = (
+    <input aria-label="Valor do novo lançamento" inputMode="decimal" placeholder="0,00" className="w-full text-right" value={draft.amount} onChange={(e) => set("amount")(e.target.value)} onKeyDown={onKey} />
+  );
+
+  return (
+    <tr className="bg-blue-50/40">
+      <td className={`${cellClass} p-1`}>
+        <input aria-label="Data do novo lançamento" type="date" className="w-full" value={draft.date} onChange={(e) => set("date")(e.target.value)} onKeyDown={onKey} />
+      </td>
+      <td className={`${cellClass} p-1`}>
+        <input ref={firstField} aria-label="Descrição do novo lançamento" placeholder="Novo lançamento…" className="w-full" value={draft.description} onChange={(e) => set("description")(e.target.value)} onKeyDown={onKey} />
+      </td>
+      <td className={`${cellClass} p-1`}>
+        <select aria-label="Categoria do novo lançamento" className="w-full" value={draft.category} onChange={(e) => set("category")(e.target.value as TransactionCategory)} onKeyDown={onKey}>
+          {categoryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </td>
+      <td className={`${cellClass} p-1`}>{direction === "in" ? amountInput : null}</td>
+      <td className={`${cellClass} p-1`}>{direction === "out" ? amountInput : null}</td>
+      <td className={`${cellClass} p-1`}>
+        <select aria-label="Conta do novo lançamento" className="w-full" value={draft.accountId} onChange={(e) => set("accountId")(e.target.value)} onKeyDown={onKey}>
+          {accountOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </td>
+      <td className={`${cellClass} p-1`}>
+        <select aria-label="Pessoa do novo lançamento" className="w-full" value={draft.personId} onChange={(e) => set("personId")(e.target.value)} onKeyDown={onKey}>
+          {personOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </td>
+      <td className={`${cellClass} px-2 text-center`}>
+        <input type="checkbox" aria-label="Novo lançamento é dinheiro de terceiros" checked={draft.thirdParty} onChange={(e) => set("thirdParty")(e.target.checked)} />
+      </td>
+      <td className={cellClass} />
+      <td className={`${cellClass} p-1`}>
+        <button type="button" onClick={submit} disabled={create.isPending}>Lançar</button>
+      </td>
+    </tr>
+  );
+}
