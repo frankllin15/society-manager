@@ -1,7 +1,7 @@
 import { schema } from "@sm/db";
 import { socialYearSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
@@ -32,6 +32,14 @@ export const socialYearRoutes = new Hono<TenantEnv>()
       const saved = await db.transaction(async (tx) => {
         const where = and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year));
         const [before] = await tx.select().from(schema.socialYears).where(where);
+        // Pagamentos do modelo antigo sumiriam da grade do novo: é preciso desfazê-los antes de trocar.
+        if (before && before.feeModel !== input.feeModel) {
+          const [paid] = await tx
+            .select({ n: count() })
+            .from(schema.feeCoverages)
+            .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year)));
+          if (paid!.n > 0) return { error: "fee_model_has_payments" as const, count: paid!.n };
+        }
         const [row] = before
           ? await tx.update(schema.socialYears).set({ ...input, updatedAt: new Date() }).where(where).returning()
           : await tx.insert(schema.socialYears).values({ ...input, organizationId: orgId, year }).returning();
@@ -46,6 +54,7 @@ export const socialYearRoutes = new Hono<TenantEnv>()
         });
         return row!;
       });
+      if ("error" in saved) return c.json(saved, 409);
       return c.json(saved);
     },
   );

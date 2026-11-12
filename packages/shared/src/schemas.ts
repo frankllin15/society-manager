@@ -146,6 +146,8 @@ export const feePaymentSchema = z.object({
     .array(
       z.object({
         personId: z.uuid(),
+        // Ano do período, quando o pagamento cobre outro ano (ex.: dezembro e janeiro no mesmo PIX); sem ele, vale o ano do pagamento.
+        year: z.number().int().min(2000).max(2100).optional(),
         // 1 a 12 na mensalidade; 0 (ANNUAL_PERIOD) na anuidade.
         months: z.array(z.number().int().min(0).max(12)).min(1, "Marque pelo menos um mês"),
       }),

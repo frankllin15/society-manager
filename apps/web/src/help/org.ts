@@ -18,7 +18,7 @@ export const yearHelp: HelpTopic = {
     "Clique em \"Salvar\". Toda alteração fica registrada no histórico, com quem alterou e quando.",
   ],
   glossary: {
-    "Contribuição dos sócios": "Mensalidade (valor fixo por mês), anuidade (um pagamento por ano igual ao valor da ACI por sócio) ou sem cobrança. Pode mudar a cada ano.",
+    "Contribuição dos sócios": "Mensalidade (valor fixo por mês), anuidade (um pagamento por ano igual ao valor da ACI por sócio) ou sem cobrança. Pode mudar a cada ano; se o ano já tem pagamentos, desfaça-os em Contribuições antes de trocar.",
     "Valor da mensalidade": "Quanto cada sócio ativo paga por mês, quando a contribuição é mensalidade. Definido em plenária.",
     "Salário mínimo": "Salário mínimo nacional do ano. É a base do cálculo da ACI.",
     "% da ACI": "Percentual do salário mínimo pago à Federação por sócio na ACI (ex.: 2% em 2026).",

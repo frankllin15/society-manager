@@ -5,9 +5,14 @@ export const api = hc<AppType>("/").api;
 
 // Mensagens das respostas de erro da API para a interface.
 export async function apiError(res: Response): Promise<Error> {
-  const body = (await res.json().catch(() => ({}))) as { error?: string; month?: string };
+  const body = (await res.json().catch(() => ({}))) as { error?: string; month?: string; count?: number };
   if (body.error === "month_closed") {
     return new Error(`O mês ${body.month ?? ""} está fechado. Para lançar ou corrigir, reabra o mês no Caixa.`);
+  }
+  if (body.error === "fee_model_has_payments") {
+    return new Error(
+      `Este ano já tem ${body.count} período(s) de contribuição pagos no modelo atual. Para trocar o modelo, desfaça esses pagamentos na tela Contribuições (clique no ✓ de cada um) e registre de novo depois da troca.`,
+    );
   }
   const messages: Record<string, string> = {
     unauthenticated: "Sua sessão expirou. Entre novamente.",

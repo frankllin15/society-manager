@@ -73,14 +73,14 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ### Mensalidades / contribuições
 - [x] Modelo de contribuição por ano nos Parâmetros: mensalidade, anuidade (% do salário mínimo) ou sem cobrança; a tela Contribuições se adapta
-- [ ] Trocar o modelo de um ano que já tem pagamentos: hoje os pagamentos antigos continuam no Caixa, mas somem da grade do novo modelo
+- [x] Trocar o modelo de um ano que já tem pagamentos: bloqueado, com aviso para desfazer os pagamentos antes (outros parâmetros continuam editáveis)
 - [x] Lançamento de pagamento ligado aos meses cobertos (1 pagamento cobre N meses e pode ser de um casal)
 - [x] Bloqueio de mensalidade para quem não era sócio ativo no mês, com sugestão de lançar como doação
 - [x] Bloqueio de mês pago duas vezes
 - [x] Painel de adimplência: pagou tudo, metade ou mais, menos da metade, nada
 - [x] Mensalidade só pela tela Mensalidades; excluir o lançamento no Caixa libera os meses
-- [ ] Desfazer ou corrigir um pagamento direto na tela Mensalidades (hoje é pelo Caixa)
-- [ ] Pagamento que cruza anos (ex.: dezembro e janeiro no mesmo PIX)
+- [x] Conferir e desfazer um pagamento direto na tela Contribuições (clique no ✓); corrigir = desfazer e registrar de novo
+- [x] Pagamento que cruza anos (ex.: dezembro e janeiro no mesmo PIX): um lançamento só, marcado nas duas grades; o arrecadado de cada ano fica com a parte proporcional
 
 ### Banco de dados
 - [x] Índices prioritários: caixa por sociedade e data, vínculos por pessoa, pessoas por nome, histórico por registro, meses pagos por ano e por lançamento

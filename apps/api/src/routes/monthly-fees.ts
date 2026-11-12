@@ -11,7 +11,7 @@ import {
   type FeeModel,
 } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, inArray, isNull, sum } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
@@ -51,13 +51,18 @@ async function loadYear(orgId: string, year: number) {
 
 /** Grade de contribuições do ano e resumo de adimplência; usada pela tela e pelo relatório anual. */
 export async function feeOverview(orgId: string, year: number, cutoff = cutoffMonth(year)) {
-  const [{ people, membershipsByPerson, coverages }, params, [collected]] = await Promise.all([
+  const [{ people, membershipsByPerson, coverages }, params, shares] = await Promise.all([
     loadYear(orgId, year),
     yearParams(orgId, year),
-    // Cada lançamento entra uma vez só, mesmo cobrindo vários meses ou pessoas.
+    // Cada lançamento entra uma vez só; se cobre dois anos, cada ano fica com a parte dos períodos dele.
     db
-      .select({ total: sum(schema.transactions.amount).mapWith(Number) })
+      .select({
+        amount: schema.transactions.amount,
+        inYear: sql<number>`count(*) filter (where ${schema.feeCoverages.year} = ${year})`.mapWith(Number),
+        total: count(),
+      })
       .from(schema.transactions)
+      .innerJoin(schema.feeCoverages, eq(schema.feeCoverages.transactionId, schema.transactions.id))
       .where(
         and(
           eq(schema.transactions.organizationId, orgId),
@@ -70,8 +75,11 @@ export async function feeOverview(orgId: string, year: number, cutoff = cutoffMo
               .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
           ),
         ),
-      ),
+      )
+      .groupBy(schema.transactions.id),
   ]);
+  // shortcut: arredonda por lançamento, então as partes de um pagamento em dois anos podem diferir 1 centavo do total.
+  const collected = shares.reduce((acc, t) => acc + Math.round((t.amount * t.inYear) / t.total), 0);
   const coveragesByPerson = Map.groupBy(coverages, (cv) => cv.personId);
 
   const rows = people
@@ -97,7 +105,7 @@ export async function feeOverview(orgId: string, year: number, cutoff = cutoffMo
     annualFee: params.annualFee,
     rows,
     summary,
-    collected: collected?.total ?? 0,
+    collected,
   };
 }
 
@@ -108,14 +116,52 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
     return c.json(await feeOverview(orgId, year));
   })
 
+  // Detalhe de um pagamento (clique no ✓ da grade), para conferir ou desfazer.
+  .get("/payments/:id", zValidator("param", z.object({ id: z.uuid() })), async (c) => {
+    const { orgId } = c.var;
+    const { id } = c.req.valid("param");
+    const [payment] = await db
+      .select({
+        id: schema.transactions.id,
+        date: schema.transactions.date,
+        amount: schema.transactions.amount,
+        description: schema.transactions.description,
+        accountName: schema.accounts.name,
+      })
+      .from(schema.transactions)
+      .innerJoin(schema.accounts, eq(schema.accounts.id, schema.transactions.accountId))
+      .where(
+        and(
+          eq(schema.transactions.organizationId, orgId),
+          eq(schema.transactions.id, id),
+          eq(schema.transactions.category, "monthly_fee"),
+          isNull(schema.transactions.deletedAt),
+        ),
+      );
+    if (!payment) return c.json({ error: "not_found" }, 404);
+    const coverages = await db
+      .select({ fullName: schema.people.fullName, year: schema.feeCoverages.year, month: schema.feeCoverages.month })
+      .from(schema.feeCoverages)
+      .innerJoin(schema.people, eq(schema.people.id, schema.feeCoverages.personId))
+      .where(eq(schema.feeCoverages.transactionId, id))
+      .orderBy(schema.people.fullName, schema.feeCoverages.year, schema.feeCoverages.month);
+    return c.json({ ...payment, coverages });
+  })
+
   .post("/", zValidator("json", feePaymentSchema), async (c) => {
     const { orgId, mandate } = c.var;
     const input = c.req.valid("json");
-    const personIds = input.coverages.map((cv) => cv.personId);
+    // Cada período leva o próprio ano: um mesmo PIX pode cobrir dezembro de um ano e janeiro do seguinte.
+    const items = input.coverages.map((cv) => ({ ...cv, year: cv.year ?? input.year })).sort((a, b) => a.year - b.year);
+    const personIds = items.map((cv) => cv.personId);
+    const years = [...new Set(items.map((cv) => cv.year))].sort();
     const closed = await closedMonthAmong(db, orgId, [input.date]);
     if (closed) return c.json({ error: "month_closed", details: [closed] }, 409);
-    const { model } = await yearParams(orgId, input.year);
-    if (model === "none") return c.json({ error: "fees_disabled", details: [] }, 409);
+    const models = new Map(await Promise.all(years.map(async (y) => [y, (await yearParams(orgId, y)).model] as const)));
+    const disabled = years.filter((y) => models.get(y) === "none");
+    if (disabled.length) return c.json({ error: "fees_disabled", details: disabled.map(String) }, 409);
+    const multiYear = years.length > 1;
+    const label = (m: number, y: number) => (multiYear ? `${periodLabel(m)}/${y}` : periodLabel(m));
 
     const result = await db.transaction(async (tx) => {
       const [account] = await tx
@@ -136,29 +182,34 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
       const nameOf = new Map(people.map((p) => [p.id, p.fullName]));
 
       // Só sócio ativo contribui, e só nos períodos do modelo do ano; de cooperador o valor deve ser lançado como doação.
-      const notActive = input.coverages.flatMap((cv) => {
-        const payable = payablePeriods(model, activeMonths(byPerson.get(cv.personId) ?? [], input.year));
-        return cv.months.filter((m) => !payable.includes(m)).map((m) => `${nameOf.get(cv.personId)} (${periodLabel(m)})`);
+      const notActive = items.flatMap((cv) => {
+        const payable = payablePeriods(models.get(cv.year)!, activeMonths(byPerson.get(cv.personId) ?? [], cv.year));
+        return cv.months.filter((m) => !payable.includes(m)).map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`);
       });
       if (notActive.length) return { error: "fee_not_active" as const, details: notActive };
 
       const existing = await tx
         .select()
         .from(schema.feeCoverages)
-        .where(and(eq(schema.feeCoverages.year, input.year), inArray(schema.feeCoverages.personId, personIds)));
-      const taken = input.coverages.flatMap((cv) =>
+        .where(and(inArray(schema.feeCoverages.year, years), inArray(schema.feeCoverages.personId, personIds)));
+      const taken = items.flatMap((cv) =>
         cv.months
-          .filter((m) => existing.some((e) => e.personId === cv.personId && e.month === m))
-          .map((m) => `${nameOf.get(cv.personId)} (${periodLabel(m)})`),
+          .filter((m) => existing.some((e) => e.personId === cv.personId && e.year === cv.year && e.month === m))
+          .map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`),
       );
       if (taken.length) return { error: "fee_already_paid" as const, details: taken };
 
+      // Mesma pessoa em dois anos aparece uma vez só: "Fulano (dez/2025, jan/2026)".
+      const periodsByPerson = Map.groupBy(
+        items.flatMap((cv) => cv.months.map((m) => ({ personId: cv.personId, text: label(m, cv.year) }))),
+        (x) => x.personId,
+      );
       const description =
         input.description ||
-        (model === "annual"
-          ? `Anuidade ${input.year} ${input.coverages.map((cv) => nameOf.get(cv.personId)).join("; ")}`
-          : `Mensalidade ${input.coverages
-              .map((cv) => `${nameOf.get(cv.personId)} (${cv.months.map(periodLabel).join(", ")})`)
+        (!multiYear && models.get(years[0]!) === "annual"
+          ? `Anuidade ${years[0]} ${[...periodsByPerson.keys()].map((id) => nameOf.get(id)).join("; ")}`
+          : `Mensalidade ${[...periodsByPerson]
+              .map(([id, ps]) => `${nameOf.get(id)} (${ps.map((x) => x.text).join(", ")})`)
               .join("; ")}`);
       const [transaction] = await tx
         .insert(schema.transactions)
@@ -170,14 +221,14 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
           category: "monthly_fee",
           amount: input.amount,
           description,
-          personId: personIds.length === 1 ? personIds[0] : null,
+          personId: new Set(personIds).size === 1 ? personIds[0] : null,
         })
         .returning();
       const coverages = await tx
         .insert(schema.feeCoverages)
         .values(
-          input.coverages.flatMap((cv) =>
-            cv.months.map((month) => ({ organizationId: orgId, transactionId: transaction!.id, personId: cv.personId, year: input.year, month })),
+          items.flatMap((cv) =>
+            cv.months.map((month) => ({ organizationId: orgId, transactionId: transaction!.id, personId: cv.personId, year: cv.year, month })),
           ),
         )
         .returning();

@@ -127,11 +127,69 @@ describe("fee models", () => {
   });
 
   test("none: no one owes anything and payments are refused", async () => {
-    await setModel(2024, "none");
-    const g = await grid2024();
-    expect(g.rows.filter((r) => r.personId !== israel)).toEqual([]);
-    const res = await pay2024({ amount: 1_000, coverages: [{ personId: ingrid, months: [0] }] });
+    await setModel(2023, "none");
+    const g = (await (await f.request(`${url()}?year=2023`, treasurer)).json()) as Grid;
+    expect(g.rows).toEqual([]);
+    const res = await pay2024({ year: 2023, amount: 1_000, coverages: [{ personId: ingrid, months: [0] }] });
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toBe("fees_disabled");
+  });
+
+  test("the model of a year with payments cannot change until they are undone", async () => {
+    const res = await setModel(2024, "monthly");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "fee_model_has_payments", count: 1 });
+    // Mudar outros parâmetros sem trocar o modelo continua valendo.
+    expect((await setModel(2024, "annual")).status).toBe(200);
+  });
+});
+
+describe("a payment covering two years", () => {
+  let paymentId = "";
+  const grid2026 = async () => (await (await f.request(`${url()}?year=2026`, treasurer)).json()) as Grid;
+
+  test("December and January in the same PIX mark both grids and split the collected amount", async () => {
+    const before = (await grid()).collected;
+    const res = await pay({
+      date: "2026-01-05",
+      year: 2026,
+      amount: 2_000,
+      coverages: [
+        { personId: israel, months: [1] },
+        { personId: israel, year: 2025, months: [12] },
+      ],
+    });
+    expect(res.status).toBe(201);
+    const tx = (await res.json()) as { id: string; description: string; personId: string };
+    paymentId = tx.id;
+    expect(tx.description).toBe("Mensalidade Israel Rangel (dez/2025, jan/2026)");
+    expect(tx.personId).toBe(israel);
+
+    const g25 = await grid();
+    expect(g25.rows.find((r) => r.personId === israel)!.paid["12"]).toBe(tx.id);
+    expect(g25.collected - before).toBe(1_000);
+    const g26 = await grid2026();
+    expect(g26.rows.find((r) => r.personId === israel)!.paid["1"]).toBe(tx.id);
+    expect(g26.collected).toBe(1_000);
+  });
+
+  test("a month already paid in the other year is refused, labeled with its year", async () => {
+    const res = await pay({ date: "2026-01-06", year: 2026, amount: 1_000, coverages: [{ personId: israel, year: 2025, months: [12] }, { personId: israel, months: [2] }] });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { details: string[] }).details).toEqual(["Israel Rangel (dez/2025)"]);
+  });
+
+  test("the payment detail lists every period, and undoing it frees both years", async () => {
+    const detail = (await (await f.request(`${url()}/payments/${paymentId}`, treasurer)).json()) as { amount: number; accountName: string; coverages: unknown[] };
+    expect(detail).toMatchObject({ amount: 2_000, accountName: "Nubank" });
+    expect(detail.coverages).toEqual([
+      { fullName: "Israel Rangel", year: 2025, month: 12 },
+      { fullName: "Israel Rangel", year: 2026, month: 1 },
+    ]);
+
+    expect((await f.request(`/api/orgs/${org}/transactions/${paymentId}`, treasurer, { method: "DELETE" })).status).toBe(200);
+    expect((await f.request(`${url()}/payments/${paymentId}`, treasurer)).status).toBe(404);
+    expect((await grid()).rows.find((r) => r.personId === israel)!.paid["12"]).toBeUndefined();
+    expect((await grid2026()).rows.find((r) => r.personId === israel)!.paid["1"]).toBeUndefined();
   });
 });
