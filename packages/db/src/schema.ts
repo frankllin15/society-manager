@@ -1,4 +1,5 @@
-import { bigint, boolean, date, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { accountKinds, mandateRoles } from "@sm/shared";
+import { bigint, boolean, date, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -18,15 +19,20 @@ export const organizations = pgTable("organizations", {
 });
 
 // Parâmetros decididos em plenária a cada ano.
-export const socialYears = pgTable("social_years", {
-  id: id(),
-  organizationId: orgId(),
-  year: integer("year").notNull(),
-  monthlyFee: bigint("monthly_fee_cents", { mode: "number" }).notNull(),
-  minimumWage: bigint("minimum_wage_cents", { mode: "number" }).notNull(),
-  duesRateBps: integer("dues_rate_bps").notNull(),
-  openingBalance: bigint("opening_balance_cents", { mode: "number" }).notNull().default(0),
-});
+export const socialYears = pgTable(
+  "social_years",
+  {
+    id: id(),
+    organizationId: orgId(),
+    year: integer("year").notNull(),
+    monthlyFee: bigint("monthly_fee_cents", { mode: "number" }).notNull(),
+    minimumWage: bigint("minimum_wage_cents", { mode: "number" }).notNull(),
+    duesRateBps: integer("dues_rate_bps").notNull(),
+    openingBalance: bigint("opening_balance_cents", { mode: "number" }).notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.organizationId, t.year)],
+);
 
 // Pessoa pode ou não ser sócia: não sócios também participam de atividades.
 export const people = pgTable("people", {
@@ -51,13 +57,14 @@ export const memberships = pgTable("memberships", {
   leftAt: date("left_at"),
 });
 
-export const accountKind = pgEnum("account_kind", ["bank", "cash"]);
+export const accountKind = pgEnum("account_kind", accountKinds);
 
 export const accounts = pgTable("accounts", {
   id: id(),
   organizationId: orgId(),
   name: text("name").notNull(),
   kind: accountKind("kind").notNull(),
+  ...timestamps,
 });
 
 export const transactionDirection = pgEnum("transaction_direction", ["in", "out"]);
@@ -77,13 +84,7 @@ export const transactions = pgTable("transactions", {
   ...timestamps,
 });
 
-export const mandateRole = pgEnum("mandate_role", [
-  "president",
-  "vice_president",
-  "first_secretary",
-  "second_secretary",
-  "treasurer",
-]);
+export const mandateRole = pgEnum("mandate_role", mandateRoles);
 
 // Mandato: cargo de um usuário na diretoria de uma sociedade, válido para um ano.
 export const mandates = pgTable(
@@ -97,3 +98,18 @@ export const mandates = pgTable(
   },
   (t) => [unique().on(t.organizationId, t.userId, t.year)],
 );
+
+export const auditAction = pgEnum("audit_action", ["create", "update", "delete"]);
+
+// Histórico de alterações: quem mudou o quê, de qual valor para qual. Nunca é editado nem apagado.
+export const auditLogs = pgTable("audit_logs", {
+  id: id(),
+  organizationId: orgId(),
+  userId: text("user_id").notNull().references(() => authUsers.id),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  action: auditAction("action").notNull(),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

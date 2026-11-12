@@ -1,0 +1,47 @@
+// Dados de teste isolados por execução; precisa do Postgres rodando.
+import { schema } from "@sm/db";
+import type { MandateRole } from "@sm/shared";
+import { inArray } from "drizzle-orm";
+import { createApp } from "./app";
+import { db } from "./db";
+
+export const currentYear = new Date().getFullYear();
+
+export function createFixture() {
+  const app = createApp(async (req) => req.headers.get("x-test-user"));
+  const userIds: string[] = [];
+  const orgIds: string[] = [];
+
+  return {
+    async org(name: string) {
+      const [org] = await db.insert(schema.organizations).values({ name }).returning();
+      orgIds.push(org!.id);
+      return org!.id;
+    },
+    async user(orgId: string, role: MandateRole, year = currentYear) {
+      const id = `test-${crypto.randomUUID()}`;
+      await db.insert(schema.authUsers).values({ id, name: "Test", email: `${id}@test.local` });
+      await db.insert(schema.mandates).values({ organizationId: orgId, userId: id, role, year });
+      userIds.push(id);
+      return id;
+    },
+    request(path: string, user?: string, init: { method?: string; body?: unknown } = {}) {
+      const headers: Record<string, string> = user ? { "x-test-user": user } : {};
+      if (init.body !== undefined) headers["content-type"] = "application/json";
+      return app.request(path, {
+        method: init.method ?? "GET",
+        headers,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      });
+    },
+    async cleanup() {
+      if (orgIds.length) {
+        for (const t of [schema.auditLogs, schema.accounts, schema.socialYears, schema.mandates]) {
+          await db.delete(t).where(inArray(t.organizationId, orgIds));
+        }
+        await db.delete(schema.organizations).where(inArray(schema.organizations.id, orgIds));
+      }
+      if (userIds.length) await db.delete(schema.authUsers).where(inArray(schema.authUsers.id, userIds));
+    },
+  };
+}

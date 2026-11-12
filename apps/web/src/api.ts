@@ -2,3 +2,15 @@ import type { AppType } from "@sm/api";
 import { hc } from "hono/client";
 
 export const api = hc<AppType>("/").api;
+
+// Mensagens das respostas de erro da API para a interface.
+export async function apiError(res: Response): Promise<Error> {
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  const messages: Record<string, string> = {
+    unauthenticated: "Sua sessão expirou. Entre novamente.",
+    forbidden: "Você não tem acesso a esta sociedade neste ano.",
+    forbidden_role: "Seu cargo não permite esta ação.",
+    not_found: "Registro não encontrado.",
+  };
+  return new Error(messages[body.error ?? ""] ?? "Não foi possível concluir. Confira os dados e tente novamente.");
+}

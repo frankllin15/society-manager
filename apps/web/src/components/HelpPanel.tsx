@@ -10,25 +10,25 @@ export function HelpPanel() {
   if (!help) return null;
 
   return (
-    <aside className="help">
+    <aside className="max-w-sm text-sm">
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         Como funciona esta tela?
       </button>
       {open && (
-        <section id={panelId} aria-label={`Ajuda: ${help.title}`}>
-          <h2>{help.title}</h2>
+        <section id={panelId} aria-label={`Ajuda: ${help.title}`} className="mt-3 rounded border border-zinc-200 bg-zinc-50 p-4">
+          <h2 className="mt-0">{help.title}</h2>
           <p>{help.purpose}</p>
           {help.steps && (
-            <ol>
+            <ol className="my-3 list-decimal space-y-1 pl-5">
               {help.steps.map((s) => <li key={s}>{s}</li>)}
             </ol>
           )}
           {help.glossary && (
-            <dl>
+            <dl className="space-y-2">
               {Object.entries(help.glossary).map(([term, meaning]) => (
                 <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{meaning}</dd>
+                  <dt className="font-semibold">{term}</dt>
+                  <dd className="text-zinc-600">{meaning}</dd>
                 </div>
               ))}
             </dl>

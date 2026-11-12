@@ -1,4 +1,5 @@
 import { schema } from "@sm/db";
+import type { MandateRole } from "@sm/shared";
 import { and, eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { db } from "./db";
@@ -36,6 +37,14 @@ export function requireMandate(resolveUserId: ResolveUserId) {
 
     c.set("orgId", orgId);
     c.set("mandate", mandate);
+    await next();
+  });
+}
+
+// Restringe a rota a alguns cargos da diretoria. Usar depois de requireMandate.
+export function requireRole(...roles: MandateRole[]) {
+  return createMiddleware<TenantEnv>(async (c, next) => {
+    if (!roles.includes(c.var.mandate.role)) return c.json({ error: "forbidden_role", allowed: roles }, 403);
     await next();
   });
 }

@@ -38,7 +38,7 @@ Cada ano usou um formato diferente: formulário com planilha em 2023, documento 
 ## Stack
 
 - Monorepo com workspaces do **Bun**, em **TypeScript**.
-- `apps/web`: **React** com TanStack Router, Query, Table e Form.
+- `apps/web`: **React** com TanStack Router, Query e Table, estilizado com **Tailwind CSS** (v4, plugin do Vite).
 - `apps/api`: **Hono** no Bun, com cliente tipado (`hc`).
 - `packages/db`: **Drizzle** sobre **Postgres**.
 - `packages/shared`: regras de negócio puras, com testes.

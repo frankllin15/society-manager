@@ -1,6 +1,14 @@
-body { margin: 0; font-family: system-ui, sans-serif; background: #fff; color: #1a1a1a; }
-.layout { display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: 1rem; }
-.help { max-width: 22rem; }
-.help dt { font-weight: 600; }
-.help dd { margin: 0 0 0.5rem; }
-@media (max-width: 640px) { .layout { grid-template-columns: 1fr; } }
+@import "tailwindcss";
+
+/* Estilo padrão dos elementos nativos, para as telas usarem utilitários só no layout. */
+@layer base {
+  body { @apply bg-white text-zinc-900 antialiased; }
+  h1 { @apply mb-4 text-2xl font-bold; }
+  h2 { @apply mt-6 mb-2 text-lg font-semibold; }
+  a { @apply text-blue-700 underline-offset-2 hover:underline; }
+  label { @apply mt-2 text-sm font-semibold; }
+  input, select { @apply rounded border border-zinc-300 px-2 py-1 focus:outline-2 focus:outline-blue-600; }
+  button { @apply cursor-pointer rounded border border-zinc-300 bg-zinc-50 px-3 py-1 text-sm hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60; }
+  [role="alert"] { @apply text-red-700; }
+  [role="status"] { @apply text-green-700; }
+}

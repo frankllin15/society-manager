@@ -12,6 +12,7 @@
     "grant-mandate": "bun src/scripts/grant-mandate.ts"
   },
   "dependencies": {
+    "@sm/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^4.1.1"
   },

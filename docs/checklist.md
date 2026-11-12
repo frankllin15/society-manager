@@ -20,16 +20,18 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Login com Better Auth (link no e-mail; por enquanto o link sai no console da API)
 - [ ] Envio real do e-mail com o link de acesso
 - [x] Organizações e mandatos (cargo + ano), com script `grant-mandate` para o primeiro acesso
-- [ ] Permissões por cargo (ex.: só o presidente reabre um mês)
+- [x] Permissões por cargo: middleware `requireRole` (já usado nos parâmetros do ano)
 - [ ] Tela para o presidente gerenciar os mandatos da diretoria
 - [x] Middleware que filtra os dados por sociedade, com teste que impede uma sociedade de ler dados de outra
-- [ ] Histórico de alterações (quem, o quê, valor anterior e novo, quando)
-- [ ] Layout com menu e navegação
-- [ ] Tratamento de erros e validação com Zod compartilhada entre API e web
+- [x] Histórico de alterações (quem, o quê, valor anterior e novo, quando), gravado na mesma transação
+- [ ] Tela para consultar o histórico de alterações
+- [x] Layout com menu e navegação
+- [x] Tratamento de erros e validação com Zod compartilhada entre API e web
+- [x] Tailwind CSS no front
 
 ### Parâmetros do ano
-- [ ] Cadastro do ano social: valor da mensalidade, salário mínimo, % do repasse, saldo inicial
-- [ ] Tela de ajuda explicando cada parâmetro e onde ele é decidido (plenária)
+- [x] Cadastro do ano social: valor da mensalidade, salário mínimo, % do repasse, saldo inicial (só presidente e tesoureiro)
+- [x] Tela de ajuda explicando cada parâmetro e onde ele é decidido (plenária)
 
 ### Pessoas e sócios
 - [ ] CRUD de pessoas
@@ -39,7 +41,8 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Importação do rol de 2026, com conferência de nomes duplicados
 
 ### Caixa
-- [ ] Contas (banco e espécie) e transferência entre contas
+- [x] Contas (banco e espécie): cadastro e renomear
+- [ ] Transferência entre contas
 - [ ] Categorias fixas de lançamento
 - [ ] Tabela estilo planilha: edição na célula, teclado, linha nova no fim, salvamento por célula
 - [ ] Filtros (mês, categoria, atividade), linha de totais e saldo acumulado
@@ -100,6 +103,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 ## Infra e qualidade (contínuo)
 
 - [ ] CI rodando testes e typecheck
-- [ ] Dockerfile do web
+- [x] Dockerfiles com etapa de build separada (API em bundle, web com nginx)
+- [x] Instância local sempre ativa com `docker compose --profile full watch` (porta 8080, migrations automáticas)
 - [ ] Deploy e backup do banco
 - [ ] Política de privacidade (LGPD)

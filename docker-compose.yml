@@ -9,16 +9,45 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sm -d society_manager"]
+      interval: 2s
+      retries: 15
+
+  # Instância completa: docker compose --profile full watch (reconstrói sozinha quando o código muda).
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
       DATABASE_URL: postgres://sm:sm@postgres:5432/society_manager
-    ports:
-      - "3000:3000"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
+      BETTER_AUTH_URL: http://localhost:8080
+      WEB_URL: http://localhost:8080
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
     profiles: ["full"]
+    develop:
+      watch:
+        - { action: rebuild, path: apps/api }
+        - { action: rebuild, path: packages }
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+    profiles: ["full"]
+    develop:
+      watch:
+        - { action: rebuild, path: apps/web, ignore: [node_modules/, dist/] }
+        - { action: rebuild, path: packages/shared }
+
 volumes:
   pgdata:

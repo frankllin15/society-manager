@@ -3,6 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { auth } from "./auth";
 import { db } from "./db";
+import { accountRoutes } from "./routes/accounts";
+import { socialYearRoutes } from "./routes/social-years";
 import { requireMandate, type ResolveUserId, type TenantEnv } from "./tenancy";
 
 const sessionUserId: ResolveUserId = async (req) =>
@@ -12,13 +14,9 @@ const sessionUserId: ResolveUserId = async (req) =>
 export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
   const orgs = new Hono<TenantEnv>()
     .use(requireMandate(resolveUserId))
-    .get("/accounts", async (c) => {
-      const rows = await db
-        .select()
-        .from(schema.accounts)
-        .where(eq(schema.accounts.organizationId, c.var.orgId));
-      return c.json(rows);
-    });
+    .get("/", (c) => c.json({ organizationId: c.var.orgId, role: c.var.mandate.role, year: c.var.mandate.year }))
+    .route("/accounts", accountRoutes)
+    .route("/social-years", socialYearRoutes);
 
   return new Hono()
     .basePath("/api")

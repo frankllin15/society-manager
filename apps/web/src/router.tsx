@@ -3,17 +3,37 @@ import { authClient } from "./auth-client";
 import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
+import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
+import { AccountsPage } from "./routes/accounts";
 import { HomePage } from "./routes/home";
 import { LoginPage } from "./routes/login";
+import { OrgHomePage, OrgLayout } from "./routes/org-layout";
+import { YearPage } from "./routes/year";
 
-const rootRoute = createRootRoute({
-  component: () => (
-    <div className="layout">
-      <Outlet />
-      <HelpPanel />
-    </div>
-  ),
-});
+function Shell() {
+  const session = authClient.useSession();
+  return (
+    <>
+      <header className="flex items-center justify-between gap-4 border-b border-zinc-300 px-4 py-3">
+        <strong>Gestão da Sociedade</strong>
+        {session.data && (
+          <span className="flex items-center gap-2 text-sm">
+            {session.data.user.email}{" "}
+            <button type="button" onClick={() => authClient.signOut().then(() => window.location.assign("/login"))}>
+              Sair
+            </button>
+          </span>
+        )}
+      </header>
+      <div className="grid gap-6 p-4 md:grid-cols-[1fr_auto]">
+        <Outlet />
+        <HelpPanel />
+      </div>
+    </>
+  );
+}
+
+const rootRoute = createRootRoute({ component: Shell });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -39,8 +59,34 @@ const homeRoute = createRoute({
   staticData: { help: homeHelp },
 });
 
+const orgRoute = createRoute({ getParentRoute: () => authedRoute, path: "/orgs/$orgId", component: OrgLayout });
+
+const orgHomeRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/",
+  component: OrgHomePage,
+  staticData: { help: orgHomeHelp },
+});
+
+const yearRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/year",
+  component: YearPage,
+  staticData: { help: yearHelp },
+});
+
+const accountsRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/accounts",
+  component: AccountsPage,
+  staticData: { help: accountsHelp },
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([loginRoute, authedRoute.addChildren([homeRoute])]),
+  routeTree: rootRoute.addChildren([
+    loginRoute,
+    authedRoute.addChildren([homeRoute, orgRoute.addChildren([orgHomeRoute, yearRoute, accountsRoute])]),
+  ]),
 });
 
 declare module "@tanstack/react-router" {

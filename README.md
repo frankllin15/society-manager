@@ -8,7 +8,7 @@ Documentos do projeto ficam em [`docs/`](docs): [plano de desenvolvimento](docs/
 
 ```
 apps/api         Hono no Bun (exporta AppType para o cliente tipado)
-apps/web         React + TanStack Router/Query (Vite)
+apps/web         React + TanStack Router/Query + Tailwind CSS (Vite)
 packages/db      Drizzle: schema e migrations do Postgres
 packages/shared  Regras de negócio puras (ex.: cálculo do repasse) com testes
 ```
@@ -28,6 +28,22 @@ bun run dev          # api :3000 e web :5173
 ```bash
 cd packages/db && bun --env-file=../../.env run grant-mandate voce@email.com president 2026 "UMP IPN"
 ```
+
+### Instância sempre ativa (Docker)
+
+```bash
+docker compose --profile full watch
+```
+
+Sobe Postgres, API e front em **http://localhost:8080**. As migrations rodam sozinhas quando a API sobe, e a instância é reconstruída automaticamente a cada mudança em `apps/` ou `packages/` (alguns segundos por mudança). O link de acesso aparece no log da API:
+
+```bash
+docker compose logs -f api
+```
+
+As imagens têm duas etapas: a de build instala as dependências e gera o bundle (API) ou os arquivos estáticos (front). A final leva só o resultado: Bun com o bundle para a API, e nginx servindo o front e repassando `/api` para a API.
+
+Para mudanças instantâneas enquanto programa, use `bun run dev` (porta 5173, com hot reload). As duas formas usam o mesmo banco.
 
 `bun test` roda os testes (os de integração precisam do Postgres rodando), `bun run typecheck` checa os tipos de todos os pacotes.
 Depois de mudar `packages/db/src/schema.ts`, rode `bun run db:generate` para criar a migration.
