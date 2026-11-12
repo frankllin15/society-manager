@@ -31,7 +31,8 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-}
     volumes:
-      - storage:/app/storage
+      # Mesma pasta de comprovantes do modo dev (bun run dev): um lugar só para os arquivos e para o backup.
+      - ./.storage:/app/storage
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,4 +50,3 @@ services:
 
 volumes:
   pgdata:
-  storage:

@@ -13,7 +13,9 @@
     "db:up": "docker compose up -d postgres",
     "db:generate": "bun run --filter @sm/db generate",
     "db:migrate": "bun run --filter @sm/db migrate",
-    "instance": "docker compose --profile full up -d --build --remove-orphans"
+    "instance": "docker compose --profile full up -d --build --remove-orphans",
+    "backup": "bun scripts/backup.ts",
+    "restore": "bun scripts/restore.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.4",

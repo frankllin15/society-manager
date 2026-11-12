@@ -69,7 +69,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Campo na tela para colar um link externo (comprovantes antigos do Drive)
 - [ ] Adaptador Google Drive (OAuth por sociedade, escopo `drive.file`, token criptografado) — precisa de credenciais do Google Cloud
 - [ ] Tela de configuração do provedor por sociedade
-- [ ] Backup da pasta de comprovantes junto com o banco
+- [x] Backup da pasta de comprovantes junto com o banco (`bun run backup`); dev e instância usam a mesma pasta `.storage/`
 
 ### Mensalidades / contribuições
 - [x] Modelo de contribuição por ano nos Parâmetros: mensalidade, anuidade (% do salário mínimo) ou sem cobrança; a tela Contribuições se adapta
@@ -134,5 +134,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] CI rodando testes e typecheck
 - [x] Dockerfiles com etapa de build separada (API em bundle, web com nginx)
 - [x] Instância local no Docker com `bun run instance` (porta 8080, migrations automáticas) e `bun run dev` para tempo real
-- [ ] Deploy e backup do banco
+- [x] Backup do banco e comprovantes com conferência do arquivo, rotação (14) e restauração com modo de teste
+- [ ] Agendar o backup diário (Agendador de Tarefas; comando no README) e apontar BACKUP_DIR para uma pasta fora do computador
+- [ ] Deploy em servidor (definir onde hospedar)
 - [ ] Política de privacidade (LGPD)

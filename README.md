@@ -49,6 +49,30 @@ As imagens têm duas etapas: a de build instala as dependências e gera o bundle
 
 Não usamos `docker compose watch`: no Windows ele dispara reconstruções duplicadas que deixam containers presos. Para acompanhar em tempo real, use `bun run dev`. As duas formas usam o mesmo banco.
 
+### Backup
+
+```bash
+bun run backup
+```
+
+Cria `backups/AAAAMMDD_HHMMSS/` com o banco (`db.dump`) e os comprovantes (`storage/`). Logo depois de gerado, o arquivo do banco é conferido. Ficam os 14 backups mais recentes (`BACKUP_KEEP`). Para ter cópia fora do computador, defina `BACKUP_DIR` no `.env` com uma pasta sincronizada (por exemplo, a do Google Drive).
+
+Para rodar todo dia às 22h no Windows (Agendador de Tarefas):
+
+```bash
+schtasks /create /tn "Backup Gestao Sociedade" /sc daily /st 22:00 /tr "cmd /c cd /d C:\Users\frank\source\repos\society-manager && bun run backup >> backups\backup.log 2>&1"
+```
+
+Restaurar:
+
+```bash
+bun run restore backups/AAAAMMDD_HHMMSS --test
+```
+
+Com `--test`, restaura num banco separado (`restore_check`) e compara as contagens com o atual, sem mexer em nada. Com `--yes`, **substitui** o banco e os comprovantes atuais pelos do backup, depois de fazer um backup de segurança do estado atual. Pare a API antes e reinicie depois.
+
+O modo dev e a instância usam a mesma pasta de comprovantes (`.storage/`) e o mesmo banco, então um backup cobre os dois.
+
 `bun test` roda os testes (os de integração precisam do Postgres rodando), `bun run typecheck` checa os tipos de todos os pacotes.
 Depois de mudar `packages/db/src/schema.ts`, rode `bun run db:generate` para criar a migration.
 
