@@ -1,4 +1,14 @@
-import { feeEngagementLabels, feePaymentSchema, formatBRL, parseBRL, today, type FeeEngagement, type FeePaymentInput } from "@sm/shared";
+import {
+  ANNUAL_PERIOD,
+  feeEngagementLabels,
+  feePaymentSchema,
+  formatBRL,
+  parseBRL,
+  today,
+  type FeeEngagement,
+  type FeeModel,
+  type FeePaymentInput,
+} from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -7,6 +17,7 @@ import { api, apiError } from "../api";
 const monthShort = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const allMonths = monthShort.map((_, i) => i + 1);
 const engagementOrder: FeeEngagement[] = ["full", "regular", "partial", "none"];
+const titles: Record<FeeModel, string> = { monthly: "Mensalidades", annual: "Anuidades", none: "Contribuições" };
 
 export function MonthlyFeesPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/monthly-fees" });
@@ -26,7 +37,7 @@ export function MonthlyFeesPage() {
   return (
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">Mensalidades</h1>
+        <h1 className="mb-0">{titles[grid.data?.feeModel ?? "monthly"]}</h1>
         <label htmlFor="fees-year" className="mt-0">Ano</label>
         <select id="fees-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
@@ -35,9 +46,15 @@ export function MonthlyFeesPage() {
 
       {grid.isPending && <p>Carregando…</p>}
       {grid.isError && <p role="alert">{grid.error.message}</p>}
-      {grid.data && (
+      {grid.data?.feeModel === "none" && (
+        <p className="mt-4 max-w-xl">
+          Em {year}, a sociedade não cobra contribuição dos sócios. Para mudar, ajuste a contribuição em{" "}
+          <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link>.
+        </p>
+      )}
+      {grid.data && grid.data.feeModel !== "none" && (
         <>
-          {grid.data.monthlyFee === null && (
+          {grid.data.feeModel === "monthly" && grid.data.monthlyFee === null && (
             <p className="mt-2 text-amber-800">
               O valor da mensalidade de {year} não foi cadastrado. Cadastre em{" "}
               <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link> para o valor ser sugerido.
@@ -68,7 +85,9 @@ export function MonthlyFeesPage() {
                 <thead>
                   <tr>
                     <th scope="col" className="border-b border-zinc-300 px-2 py-2 text-left">Sócio</th>
-                    {monthShort.map((m) => <th key={m} scope="col" className="border-b border-zinc-300 px-1 py-2 text-center">{m}</th>)}
+                    {periodsOf(grid.data.feeModel).map((m) => (
+                      <th key={m} scope="col" className="border-b border-zinc-300 px-1 py-2 text-center">{periodName(m, year)}</th>
+                    ))}
                     <th scope="col" className="border-b border-zinc-300 px-2 py-2 text-left">Pagos</th>
                     <th scope="col" className="border-b border-zinc-300 px-2 py-2"><span className="sr-only">Ações</span></th>
                   </tr>
@@ -77,18 +96,18 @@ export function MonthlyFeesPage() {
                   {grid.data.rows.map((r) => (
                     <tr key={r.personId}>
                       <th scope="row" className="border-b border-zinc-200 px-2 py-1 text-left font-normal">{r.fullName}</th>
-                      {allMonths.map((m) => {
+                      {periodsOf(grid.data.feeModel).map((m) => {
                         const state = r.paid[m]
                           ? { mark: "✓", text: "pago", cls: "text-green-700" }
-                          : !r.activeMonths.includes(m)
+                          : !r.payable.includes(m)
                             ? { mark: "–", text: "não era sócio ativo", cls: "text-zinc-400" }
-                            : m <= grid.data.cutoffMonth
+                            : r.due > r.paidDue && (m === ANNUAL_PERIOD || m <= grid.data.cutoffMonth)
                               ? { mark: "✗", text: "vencido sem pagamento", cls: "font-bold text-red-700" }
                               : { mark: "", text: "a vencer", cls: "" };
                         return (
                           <td key={m} className={`border-b border-zinc-200 px-1 py-1 text-center ${state.cls}`}>
                             <span aria-hidden="true">{state.mark}</span>
-                            <span className="sr-only">{`${monthShort[m - 1]}: ${state.text}`}</span>
+                            <span className="sr-only">{`${periodName(m, year)}: ${state.text}`}</span>
                           </td>
                         );
                       })}
@@ -125,13 +144,19 @@ export function MonthlyFeesPage() {
 
 type GridData = {
   cutoffMonth: number;
+  feeModel: FeeModel;
   monthlyFee: number | null;
-  rows: { personId: string; fullName: string; activeMonths: number[]; paid: Record<string, string> }[];
+  annualFee: number | null;
+  rows: { personId: string; fullName: string; payable: number[]; paid: Record<string, string> }[];
 };
 
+const periodsOf = (model: FeeModel) => (model === "annual" ? [ANNUAL_PERIOD] : allMonths);
+const periodName = (period: number, year: number) => (period === ANNUAL_PERIOD ? `Anuidade ${year}` : monthShort[period - 1]!);
+
 const feeErrors: Record<string, string> = {
-  fee_already_paid: "Estes meses já estão pagos",
-  fee_not_active: "A pessoa não era sócia ativa nestes meses (de cooperador, lance como doação no Caixa)",
+  fee_already_paid: "Já está pago",
+  fee_not_active: "A pessoa não era sócia ativa neste período (de cooperador, lance como doação no Caixa)",
+  fees_disabled: "A sociedade não cobra contribuição dos sócios neste ano",
 };
 
 function PaymentForm(props: { orgId: string; year: number; personId: string; grid: GridData; onDone: () => void }) {
@@ -139,10 +164,11 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   const queryClient = useQueryClient();
   const rowOf = (id: string) => grid.rows.find((r) => r.personId === id);
   const person = rowOf(personId)!;
-  const open = (id: string) => (rowOf(id)?.activeMonths ?? []).filter((m) => !rowOf(id)?.paid[m]);
+  const open = (id: string) => (rowOf(id)?.payable ?? []).filter((m) => !rowOf(id)?.paid[m]);
+  const annual = grid.feeModel === "annual";
 
   const [partner, setPartner] = useState("");
-  const [months, setMonths] = useState<number[]>(() => open(personId).filter((m) => m <= grid.cutoffMonth));
+  const [months, setMonths] = useState<number[]>(() => (annual ? [ANNUAL_PERIOD] : open(personId).filter((m) => m <= grid.cutoffMonth)));
   const [date, setDate] = useState(today());
   const [accountId, setAccountId] = useState("");
   const [amountText, setAmountText] = useState<string | null>(null);
@@ -161,7 +187,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   // Mês só pode ser marcado se estiver em aberto para todos os pagantes.
   const selectable = (m: number) => payers.every((id) => open(id).includes(m));
   const chosen = months.filter(selectable);
-  const suggested = (grid.monthlyFee ?? 0) * chosen.length * payers.length;
+  const suggested = ((annual ? grid.annualFee : grid.monthlyFee) ?? 0) * chosen.length * payers.length;
   const amountShown = amountText ?? (suggested ? formatBRL(suggested).replace(/R\$\s?/, "") : "");
 
   const pay = useMutation({
@@ -210,6 +236,9 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
           {grid.rows.filter((r) => r.personId !== personId).map((r) => <option key={r.personId} value={r.personId}>{r.fullName}</option>)}
         </select>
 
+        {annual ? (
+          <p className="mt-2 text-sm">Anuidade de {year}{chosen.length === 0 ? " (já paga por alguém escolhido)" : ""}.</p>
+        ) : (
         <fieldset className="mt-2">
           <legend className="text-sm font-semibold">Meses pagos</legend>
           <div className="mt-1 grid grid-cols-6 gap-1">
@@ -226,6 +255,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
             ))}
           </div>
         </fieldset>
+        )}
 
         <label htmlFor="payment-date">Data do pagamento</label>
         <input id="payment-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -238,7 +268,9 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
         <label htmlFor="payment-amount">Valor pago (R$)</label>
         <input id="payment-amount" inputMode="decimal" value={amountShown} onChange={(e) => setAmountText(e.target.value)} aria-describedby="payment-amount-hint" />
         <p id="payment-amount-hint" className="text-xs text-zinc-600">
-          Sugerido: mensalidade × meses × pessoas{grid.monthlyFee === null ? " (mensalidade do ano não cadastrada)" : ""}.
+          {annual
+            ? "Sugerido: anuidade × pessoas."
+            : `Sugerido: mensalidade × meses × pessoas${grid.monthlyFee === null ? " (mensalidade do ano não cadastrada)" : ""}.`}
         </p>
 
         <div className="mt-3 flex gap-2">

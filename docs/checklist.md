@@ -10,7 +10,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Postgres no Docker Compose e migration inicial (`42f41ad`)
 - [x] API Hono com `/api/health` e cliente tipado (`42f41ad`)
 - [x] Web com TanStack Router e Query e painel de ajuda por rota (`42f41ad`)
-- [x] Cálculo do repasse em `shared`, com testes (`42f41ad`)
+- [x] Cálculo da ACI em `shared`, com testes (`42f41ad`)
 - [x] Quebras de linha LF fixadas com `.gitattributes` (`e4e54e0`)
 - [x] Pasta `docs` com o plano e esta checklist
 
@@ -32,7 +32,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Tailwind CSS no front
 
 ### Parâmetros do ano
-- [x] Cadastro do ano social: valor da mensalidade, salário mínimo, % do repasse, saldo inicial
+- [x] Cadastro do ano social: valor da mensalidade, salário mínimo, % da ACI, saldo inicial
 - [x] Tela de ajuda explicando cada parâmetro e onde ele é decidido (plenária)
 
 ### Pessoas e sócios
@@ -57,7 +57,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Marcação de dinheiro de terceiros fora do resultado
 - [x] Exclusão lógica (com registro no histórico)
 - [x] Caixa de anos anteriores (escolha do ano: atual e dois anteriores)
-- [ ] Fechamento e reabertura de mês (qualquer membro da diretoria, com registro no histórico)
+- [x] Fechamento e reabertura de mês (qualquer membro da diretoria, com registro no histórico): bloqueia criar, alterar, mover data, excluir, transferir e pagar mensalidade no mês; comprovantes ainda podem ser anexados
 
 ### Comprovantes
 - [x] Interface `StorageProvider` em `apps/api/src/storage.ts` (só a API usa, então não virou pacote)
@@ -70,7 +70,9 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Tela de configuração do provedor por sociedade
 - [ ] Backup da pasta de comprovantes junto com o banco
 
-### Mensalidades
+### Mensalidades / contribuições
+- [x] Modelo de contribuição por ano nos Parâmetros: mensalidade, anuidade (% do salário mínimo) ou sem cobrança; a tela Contribuições se adapta
+- [ ] Trocar o modelo de um ano que já tem pagamentos: hoje os pagamentos antigos continuam no Caixa, mas somem da grade do novo modelo
 - [x] Lançamento de pagamento ligado aos meses cobertos (1 pagamento cobre N meses e pode ser de um casal)
 - [x] Bloqueio de mensalidade para quem não era sócio ativo no mês, com sugestão de lançar como doação
 - [x] Bloqueio de mês pago duas vezes
@@ -94,11 +96,11 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Verba do Conselho: aprovado, recebido, gasto, devolvido
 - [ ] Lançamentos ligados à verba
 
-### Repasse
-- [ ] Simulação das duas bases lado a lado, com saldo depois do repasse
+### ACI (Anuidade por Contribuição Individual)
+- [ ] Simulação das duas bases lado a lado, com saldo depois da ACI
 - [ ] Confirmação: grava os valores usados e gera o lançamento de saída
 - [ ] Estorno com lançamento inverso
-- [ ] Auxílio do Conselho ligado ao repasse
+- [ ] Auxílio do Conselho ligado à ACI
 
 ### Relatórios
 - [ ] Estatística calculada (faixa etária pela data de nascimento, sexo, estado civil, escolaridade, tipo de sócio)

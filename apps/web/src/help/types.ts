@@ -5,7 +5,7 @@ export interface HelpTopic {
   purpose: string;
   /** Passo a passo das tarefas mais comuns. */
   steps?: string[];
-  /** Termos do processo explicados (ex.: "repasse", "sócio cooperador"). */
+  /** Termos do processo explicados (ex.: "ACI", "sócio cooperador"). */
   glossary?: Record<string, string>;
 }
 

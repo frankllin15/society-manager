@@ -1,17 +1,28 @@
-import { formatBRL, formatPercent, parseBRL, parsePercent, socialYearSchema, type SocialYearInput } from "@sm/shared";
+import {
+  calculateFederationDues,
+  feeModelLabels,
+  feeModels,
+  formatBRL,
+  formatPercent,
+  parseBRL,
+  parsePercent,
+  socialYearSchema,
+  type FeeModel,
+  type SocialYearInput,
+} from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
 
 const currentYear = new Date().getFullYear();
-const empty = { monthlyFee: "", minimumWage: "", duesRate: "", openingBalance: "0,00" };
+const empty = { feeModel: "monthly" as FeeModel, monthlyFee: "", minimumWage: "", duesRate: "", openingBalance: "0,00" };
 const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 
 const fieldLabels: Record<string, string> = {
   monthlyFee: "Valor da mensalidade",
   minimumWage: "Salário mínimo",
-  duesRateBps: "% do repasse",
+  duesRateBps: "% da ACI",
   openingBalance: "Saldo inicial",
 };
 
@@ -36,6 +47,7 @@ export function YearPage() {
     setForm(
       saved
         ? {
+            feeModel: saved.feeModel,
             monthlyFee: toText(saved.monthlyFee),
             minimumWage: toText(saved.minimumWage),
             duesRate: formatPercent(saved.duesRateBps),
@@ -58,7 +70,9 @@ export function YearPage() {
   function submit(e: FormEvent) {
     e.preventDefault();
     const parsed = socialYearSchema.safeParse({
-      monthlyFee: parseBRL(form.monthlyFee),
+      feeModel: form.feeModel,
+      // Só a mensalidade usa este valor; nos outros modelos ele fica zerado.
+      monthlyFee: form.feeModel === "monthly" ? parseBRL(form.monthlyFee) : 0,
       minimumWage: parseBRL(form.minimumWage),
       duesRateBps: parsePercent(form.duesRate),
       openingBalance: parseBRL(form.openingBalance),
@@ -76,7 +90,12 @@ export function YearPage() {
     save.mutate(parsed.data);
   }
 
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  const wage = parseBRL(form.minimumWage);
+  const rate = parsePercent(form.duesRate);
+  const annualFee =
+    wage && rate !== null ? calculateFederationDues({ basis: "allActive", activeMembers: 1, contributingMembers: 1, minimumWage: wage, rateBps: rate }).perMember : null;
+
+  const set = (key: Exclude<keyof typeof form, "feeModel">) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
 
   return (
     <main>
@@ -89,14 +108,30 @@ export function YearPage() {
           ))}
         </select>
 
-        <label htmlFor="monthlyFee">{fieldLabels.monthlyFee} (R$)</label>
-        <input id="monthlyFee" inputMode="decimal" value={form.monthlyFee} onChange={set("monthlyFee")} placeholder="10,00" />
+        <label htmlFor="feeModel">Contribuição dos sócios ativos</label>
+        <select id="feeModel" value={form.feeModel} onChange={(e) => setForm({ ...form, feeModel: e.target.value as FeeModel })}>
+          {feeModels.map((m) => <option key={m} value={m}>{feeModelLabels[m]}</option>)}
+        </select>
+
+        {form.feeModel === "monthly" && (
+          <>
+            <label htmlFor="monthlyFee">{fieldLabels.monthlyFee} (R$)</label>
+            <input id="monthlyFee" inputMode="decimal" value={form.monthlyFee} onChange={set("monthlyFee")} placeholder="10,00" />
+          </>
+        )}
 
         <label htmlFor="minimumWage">{fieldLabels.minimumWage} (R$)</label>
         <input id="minimumWage" inputMode="decimal" value={form.minimumWage} onChange={set("minimumWage")} placeholder="1.621,00" />
 
         <label htmlFor="duesRate">{fieldLabels.duesRateBps}</label>
         <input id="duesRate" inputMode="decimal" value={form.duesRate} onChange={set("duesRate")} placeholder="2" />
+
+        {form.feeModel === "annual" && (
+          <p className="text-sm text-zinc-600">
+            Anuidade por sócio:{" "}
+            {annualFee === null ? "preencha o salário mínimo e o % da ACI" : <strong>{formatBRL(annualFee)}</strong>} (o mesmo valor por sócio da ACI paga à Federação).
+          </p>
+        )}
 
         <label htmlFor="openingBalance">{fieldLabels.openingBalance} (R$)</label>
         <input id="openingBalance" inputMode="decimal" value={form.openingBalance} onChange={set("openingBalance")} />

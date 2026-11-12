@@ -5,7 +5,10 @@ export const api = hc<AppType>("/").api;
 
 // Mensagens das respostas de erro da API para a interface.
 export async function apiError(res: Response): Promise<Error> {
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  const body = (await res.json().catch(() => ({}))) as { error?: string; month?: string };
+  if (body.error === "month_closed") {
+    return new Error(`O mês ${body.month ?? ""} está fechado. Para lançar ou corrigir, reabra o mês no Caixa.`);
+  }
   const messages: Record<string, string> = {
     unauthenticated: "Sua sessão expirou. Entre novamente.",
     forbidden: "Você não tem acesso a esta sociedade neste ano.",

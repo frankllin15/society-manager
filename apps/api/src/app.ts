@@ -6,6 +6,7 @@ import { db } from "./db";
 import { accountRoutes } from "./routes/accounts";
 import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
+import { closingRoutes } from "./routes/closings";
 import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
 import { publicRoutes } from "./routes/public";
@@ -25,6 +26,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/accounts", accountRoutes)
     .route("/attachments", attachmentRoutes)
     .route("/board", boardRoutes)
+    .route("/closings", closingRoutes)
     .route("/people", peopleRoutes)
     .route("/registrations", registrationRoutes)
     .route("/transactions", transactionRoutes)

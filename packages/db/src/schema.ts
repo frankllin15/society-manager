@@ -1,6 +1,7 @@
 import {
   accountKinds,
   educationLevels,
+  feeModels,
   mandateRoles,
   maritalStatuses,
   membershipTypes,
@@ -28,6 +29,8 @@ export const organizations = pgTable("organizations", {
   ...timestamps,
 });
 
+export const feeModel = pgEnum("fee_model", feeModels);
+
 // Parâmetros decididos em plenária a cada ano.
 export const socialYears = pgTable(
   "social_years",
@@ -35,6 +38,7 @@ export const socialYears = pgTable(
     id: id(),
     organizationId: orgId(),
     year: integer("year").notNull(),
+    feeModel: feeModel("fee_model").notNull().default("monthly"),
     monthlyFee: bigint("monthly_fee_cents", { mode: "number" }).notNull(),
     minimumWage: bigint("minimum_wage_cents", { mode: "number" }).notNull(),
     duesRateBps: integer("dues_rate_bps").notNull(),
@@ -214,4 +218,18 @@ export const registrationRequests = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("registration_requests_org_status_idx").on(t.organizationId, t.status)],
+);
+
+// Mês fechado no caixa: lançamentos com data nesse mês não podem ser criados, alterados nem excluídos.
+export const monthClosings = pgTable(
+  "month_closings",
+  {
+    id: id(),
+    organizationId: orgId(),
+    year: integer("year").notNull(),
+    month: smallint("month").notNull(),
+    closedBy: text("closed_by").notNull().references(() => authUsers.id),
+    closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.organizationId, t.year, t.month)],
 );

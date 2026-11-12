@@ -15,7 +15,17 @@ export const roleLabels: Record<MandateRole, string> = {
 
 const cents = z.number().int("Valor em centavos deve ser inteiro");
 
+/** Como os sócios ativos contribuem no ano (decidido em plenária). */
+export const feeModels = ["monthly", "annual", "none"] as const;
+export type FeeModel = (typeof feeModels)[number];
+export const feeModelLabels: Record<FeeModel, string> = {
+  monthly: "Mensalidade",
+  annual: "Anuidade (% do salário mínimo)",
+  none: "Sem cobrança",
+};
+
 export const socialYearSchema = z.object({
+  feeModel: z.enum(feeModels).default("monthly"),
   monthlyFee: cents.min(0, "A mensalidade não pode ser negativa"),
   minimumWage: cents.positive("Informe o salário mínimo do ano"),
   duesRateBps: z.number().int().min(0).max(10_000, "O percentual deve ficar entre 0% e 100%"),
@@ -88,7 +98,7 @@ export const membershipLeaveSchema = z.object({ date: isoDate });
 
 // Categorias fixas do caixa. A categoria define se é entrada ou saída.
 export const transactionCategories = {
-  monthly_fee: { direction: "in", label: "Mensalidade" },
+  monthly_fee: { direction: "in", label: "Mensalidade / anuidade" },
   registration: { direction: "in", label: "Inscrição de evento" },
   donation: { direction: "in", label: "Doação / oferta" },
   council_grant: { direction: "in", label: "Verba do Conselho" },
@@ -98,7 +108,7 @@ export const transactionCategories = {
   event_expense: { direction: "out", label: "Despesa de evento" },
   purchase: { direction: "out", label: "Compra" },
   reimbursement: { direction: "out", label: "Reembolso" },
-  federation_dues: { direction: "out", label: "Repasse à Federação" },
+  federation_dues: { direction: "out", label: "ACI (Federação)" },
   council_refund: { direction: "out", label: "Devolução ao Conselho" },
   third_party_payout: { direction: "out", label: "Repasse a terceiros" },
   other_out: { direction: "out", label: "Outra saída" },
@@ -132,7 +142,8 @@ export const feePaymentSchema = z.object({
     .array(
       z.object({
         personId: z.uuid(),
-        months: z.array(z.number().int().min(1).max(12)).min(1, "Marque pelo menos um mês"),
+        // 1 a 12 na mensalidade; 0 (ANNUAL_PERIOD) na anuidade.
+        months: z.array(z.number().int().min(0).max(12)).min(1, "Marque pelo menos um mês"),
       }),
     )
     .min(1, "Escolha quem está pagando"),

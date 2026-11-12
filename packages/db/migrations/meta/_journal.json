@@ -64,6 +64,20 @@
       "when": 1794457513994,
       "tag": "0008_fixed_energizer",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794482258726,
+      "tag": "0009_quiet_rage",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794484310804,
+      "tag": "0010_low_layla_miller",
+      "breakpoints": true
     }
   ]
 }

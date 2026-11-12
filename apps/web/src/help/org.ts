@@ -12,15 +12,17 @@ export const orgHomeHelp: HelpTopic = {
 
 export const yearHelp: HelpTopic = {
   title: "Parâmetros do ano",
-  purpose: "Valores decididos em plenária que valem para o ano inteiro. Eles alimentam mensalidades, repasse e relatórios.",
+  purpose: "Valores decididos em plenária que valem para o ano inteiro. Eles alimentam as contribuições dos sócios, a ACI e os relatórios.",
   steps: [
     "Escolha o ano e preencha os valores. Use vírgula para os centavos (ex.: 1.621,00).",
     "Clique em \"Salvar\". Toda alteração fica registrada no histórico, com quem alterou e quando.",
   ],
   glossary: {
-    "Valor da mensalidade": "Quanto cada sócio ativo paga por mês. Definido em plenária.",
-    "Salário mínimo": "Salário mínimo nacional do ano. É a base do cálculo do repasse à Federação.",
-    "% do repasse": "Percentual do salário mínimo repassado por sócio (ex.: 2% em 2026).",
+    "Contribuição dos sócios": "Mensalidade (valor fixo por mês), anuidade (um pagamento por ano igual ao valor da ACI por sócio) ou sem cobrança. Pode mudar a cada ano.",
+    "Valor da mensalidade": "Quanto cada sócio ativo paga por mês, quando a contribuição é mensalidade. Definido em plenária.",
+    "Salário mínimo": "Salário mínimo nacional do ano. É a base do cálculo da ACI.",
+    "% da ACI": "Percentual do salário mínimo pago à Federação por sócio na ACI (ex.: 2% em 2026).",
+    ACI: "Anuidade por Contribuição Individual: valor enviado à Federação por sócio, calculado sobre o salário mínimo do ano.",
     "Saldo inicial": "Dinheiro em caixa no começo do ano (saldo final do ano anterior). Não conta como receita.",
   },
 };

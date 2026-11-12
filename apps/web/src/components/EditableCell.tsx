@@ -9,8 +9,10 @@ export function EditableCell(props: {
   input?: "text" | "date";
   options?: { value: string; label: string }[];
   align?: "left" | "right";
+  /** Só exibe o valor (ex.: lançamento de mês fechado). */
+  readOnly?: boolean;
 }) {
-  const { label, display, initial, onSave, input = "text", options, align = "left" } = props;
+  const { label, display, initial, onSave, input = "text", options, align = "left", readOnly = false } = props;
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(initial);
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
@@ -47,6 +49,10 @@ export function EditableCell(props: {
     if (e.key === "Enter") commit();
     else cancel();
   };
+
+  if (readOnly) {
+    return <span className={`block px-2 py-1 ${align === "right" ? "text-right" : ""}`}>{display}</span>;
+  }
 
   if (!editing) {
     return (

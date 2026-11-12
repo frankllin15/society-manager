@@ -69,6 +69,28 @@ export function CashPage() {
 
   const [error, setError] = useState<string | null>(null);
   const onError = (e: Error) => setError(e.message);
+  const closings = useQuery({
+    queryKey: ["orgs", orgId, "closings", year],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].closings.$get({ param: { orgId }, query: { year: String(year) } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const closedMonths = new Map((closings.data ?? []).map((c) => [c.month, c]));
+
+  const setClosed = useMutation({
+    mutationFn: async (close: boolean) => {
+      const m = month + 1;
+      const res = close
+        ? await api.orgs[":orgId"].closings.$post({ param: { orgId }, json: { year, month: m } })
+        : await api.orgs[":orgId"].closings[":year"][":month"].$delete({ param: { orgId, year: String(year), month: String(m) } });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "closings", year] }),
+    onError: (e: Error) => setError(e.message),
+  });
+
   const refresh = () => {
     setError(null);
     return queryClient.invalidateQueries({ queryKey });
@@ -164,6 +186,15 @@ export function CashPage() {
 
       {error && <p role="alert" className="mb-2">{error}</p>}
 
+      {month !== -1 && (
+        <MonthStatus
+          label={`${months[month]}/${year}`}
+          closing={closedMonths.get(month + 1)}
+          pending={setClosed.isPending}
+          onToggle={(close) => setClosed.mutate(close)}
+        />
+      )}
+
       {accountOptions.length > 1 && <TransferForm orgId={orgId} accountOptions={accountOptions} onDone={refresh} onError={setError} />}
 
       <div className="overflow-x-auto">
@@ -186,8 +217,10 @@ export function CashPage() {
           <tbody>
             {indexes.map((i) => {
               const t = all[i]!;
+              const locked = closedMonths.has(Number(t.date.slice(5, 7)));
               const amountCell = (
                 <EditableCell
+                      readOnly={locked}
                   label={`Valor de ${t.description}`}
                   display={<span className="tabular-nums">{toText(t.amount)}</span>}
                   initial={toText(t.amount)}
@@ -202,16 +235,17 @@ export function CashPage() {
               return (
                 <tr key={t.id} className={t.thirdParty ? "bg-zinc-50 text-zinc-600" : undefined}>
                   <td className={cellClass}>
-                    <EditableCell label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
+                    <EditableCell readOnly={locked} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
                   </td>
                   <td className={cellClass}>
-                    <EditableCell label={`Descrição de ${t.description}`} display={t.description} initial={t.description} onSave={(description) => saveField(t.id, { description })} />
+                    <EditableCell readOnly={locked} label={`Descrição de ${t.description}`} display={t.description} initial={t.description} onSave={(description) => saveField(t.id, { description })} />
                   </td>
                   <td className={cellClass}>
                     {t.transferId ? (
                       <span className="block px-2 py-1">{transactionCategories[t.category].label}</span>
                     ) : (
                       <EditableCell
+                      readOnly={locked}
                         label={`Categoria de ${t.description}`}
                         display={transactionCategories[t.category].label}
                         initial={t.category}
@@ -223,10 +257,11 @@ export function CashPage() {
                   <td className={cellClass}>{t.direction === "in" ? amountCell : null}</td>
                   <td className={cellClass}>{t.direction === "out" ? amountCell : null}</td>
                   <td className={cellClass}>
-                    <EditableCell label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
+                    <EditableCell readOnly={locked} label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
                   </td>
                   <td className={cellClass}>
                     {t.transferId ? <span className="block px-2 py-1">—</span> : <EditableCell
+                      readOnly={locked}
                       label={`Pessoa de ${t.description}`}
                       display={personName.get(t.personId ?? "") ?? "—"}
                       initial={t.personId ?? ""}
@@ -239,7 +274,7 @@ export function CashPage() {
                       type="checkbox"
                       aria-label={`Dinheiro de terceiros: ${t.description}`}
                       checked={t.thirdParty}
-                      disabled={!!t.transferId}
+                      disabled={!!t.transferId || locked}
                       onChange={(e) => saveField(t.id, { thirdParty: e.target.checked })}
                     />
                   </td>
@@ -248,7 +283,7 @@ export function CashPage() {
                     <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
                   </td>
                   <td className={`${cellClass} px-2`}>
-                    <button
+                    {locked ? <span className="text-xs text-zinc-500">Mês fechado</span> : <button
                       type="button"
                       aria-label={`Excluir ${t.description}`}
                       onClick={() =>
@@ -260,12 +295,12 @@ export function CashPage() {
                       }
                     >
                       Excluir
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               );
             })}
-            <NewRow
+            {!(month !== -1 && closedMonths.has(month + 1)) && <NewRow
               orgId={orgId}
               accountOptions={accountOptions}
               personOptions={personOptions}
@@ -276,13 +311,13 @@ export function CashPage() {
               }
               onCreated={refresh}
               onError={setError}
-            />
+            />}
           </tbody>
         </table>
       </div>
       {indexes.length === 0 && <p className="mt-2 text-sm text-zinc-600">Nenhum lançamento neste período. Use a linha em branco para lançar.</p>}
       <p className="mt-2 text-sm text-zinc-600">
-        Mensalidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Mensalidades</Link> e aparecem aqui automaticamente.
+        Mensalidades e anuidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
       </p>
     </main>
   );
@@ -442,5 +477,36 @@ function TransferForm(props: {
         <button type="submit" disabled={transfer.isPending}>{transfer.isPending ? "Transferindo…" : "Transferir"}</button>
       </form>
     </details>
+  );
+}
+
+function MonthStatus(props: {
+  label: string;
+  closing: { closedAt: string; closedBy: string } | undefined;
+  pending: boolean;
+  onToggle: (close: boolean) => void;
+}) {
+  const { label, closing, pending, onToggle } = props;
+  return closing ? (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+      <span>
+        <strong>{label} está fechado</strong> desde {new Date(closing.closedAt).toLocaleDateString("pt-BR")} ({closing.closedBy}). Os lançamentos deste mês
+        não podem ser criados, alterados nem excluídos.
+      </span>
+      <button type="button" disabled={pending} onClick={() => window.confirm(`Reabrir ${label}? A reabertura fica registrada no histórico.`) && onToggle(false)}>
+        Reabrir mês
+      </button>
+    </div>
+  ) : (
+    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+      <span className="text-zinc-600">Conferiu {label} com o extrato?</span>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => window.confirm(`Fechar ${label}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`) && onToggle(true)}
+      >
+        Fechar mês
+      </button>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
+import { closedMonthAmong } from "../closings";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 
@@ -85,6 +86,8 @@ export const transactionRoutes = new Hono<TenantEnv>()
     // Mensalidade precisa dos meses e pessoas cobertos: é lançada pela rota de mensalidades.
     if (input.category === "monthly_fee") return c.json({ error: "use_monthly_fees" }, 400);
     if (isTransfer(input.category)) return c.json({ error: "use_transfer" }, 400);
+    const closed = await closedMonthAmong(db, orgId, [input.date]);
+    if (closed) return c.json({ error: "month_closed", month: closed }, 409);
     const row = await db.transaction(async (tx) => {
       if (!(await referencesBelongToOrg(tx, orgId, input))) return null;
       const [row] = await tx
@@ -101,6 +104,8 @@ export const transactionRoutes = new Hono<TenantEnv>()
   .post("/transfer", zValidator("json", transferSchema), async (c) => {
     const { orgId, mandate } = c.var;
     const { date, fromAccountId, toAccountId, amount, description } = c.req.valid("json");
+    const closed = await closedMonthAmong(db, orgId, [date]);
+    if (closed) return c.json({ error: "month_closed", month: closed }, 409);
     const legs = await db.transaction(async (tx) => {
       const accounts = await tx
         .select({ id: schema.accounts.id, name: schema.accounts.name })
@@ -132,6 +137,9 @@ export const transactionRoutes = new Hono<TenantEnv>()
     const result = await db.transaction(async (tx) => {
       const [before] = await tx.select().from(schema.transactions).where(where);
       if (!before) return { error: "not_found" as const };
+      // Vale para a data atual e para a nova: não dá para tirar nem colocar lançamento num mês fechado.
+      const closed = await closedMonthAmong(tx, orgId, [before.date, input.date]);
+      if (closed) return { error: "month_closed" as const, month: closed };
       if (!(await referencesBelongToOrg(tx, orgId, input))) return { error: "invalid_reference" as const };
       // Trocar de/para mensalidade deixaria meses pagos sem lançamento (ou o contrário).
       if (input.category && input.category !== before.category && (input.category === "monthly_fee" || before.category === "monthly_fee")) {
@@ -167,7 +175,10 @@ export const transactionRoutes = new Hono<TenantEnv>()
       }
       return { row: row! };
     });
-    if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 400);
+    if ("error" in result) {
+      if (result.error === "month_closed") return c.json({ error: result.error, month: result.month }, 409);
+      return c.json({ error: result.error }, result.error === "not_found" ? 404 : 400);
+    }
     return c.json(result.row);
   })
 
@@ -178,6 +189,8 @@ export const transactionRoutes = new Hono<TenantEnv>()
     const deleted = await db.transaction(async (tx) => {
       const [before] = await tx.select().from(schema.transactions).where(where);
       if (!before) return false;
+      const closed = await closedMonthAmong(tx, orgId, [before.date]);
+      if (closed) return closed;
       // Apagar uma perna da transferência apaga a outra junto, para o saldo não ficar torto.
       if (before.transferId) {
         const legs = await tx
@@ -204,5 +217,6 @@ export const transactionRoutes = new Hono<TenantEnv>()
       });
       return true;
     });
+    if (typeof deleted === "string") return c.json({ error: "month_closed", month: deleted }, 409);
     return deleted ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });

@@ -8,8 +8,8 @@ export const homeHelp: HelpTopic = {
     "Em qualquer tela, clique em \"Como funciona esta tela?\" para ver esta ajuda.",
   ],
   glossary: {
-    "Sócio ativo": "Sócio que paga mensalidade e entra na base do repasse.",
+    "Sócio ativo": "Sócio que contribui (mensalidade ou anuidade) e entra na base da ACI.",
     "Sócio cooperador": "Sócio que não paga mensalidade.",
-    Repasse: "Anuidade enviada à Federação, calculada sobre o salário mínimo do ano.",
+    ACI: "Anuidade por Contribuição Individual: valor enviado à Federação por sócio, calculado sobre o salário mínimo do ano.",
   },
 };

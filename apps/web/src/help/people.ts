@@ -1,8 +1,8 @@
 import type { HelpTopic } from "./types";
 
 const membershipGlossary = {
-  "Sócio ativo": "Paga mensalidade e entra na base do repasse à Federação.",
-  "Sócio cooperador": "Participa da sociedade, mas não paga mensalidade.",
+  "Sócio ativo": "Contribui (mensalidade ou anuidade) e entra na base da ACI paga à Federação.",
+  "Sócio cooperador": "Participa da sociedade, mas não contribui (mensalidade ou anuidade) nem entra na base da ACI.",
   Arrolar: "Registrar a entrada de alguém como sócio, a partir de uma data.",
   Desarrolar: "Registrar a saída de um sócio. O histórico continua guardado.",
   "Não sócio": "Pessoa cadastrada só para participar de atividades (visitantes, convidados).",

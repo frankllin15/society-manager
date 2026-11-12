@@ -1,4 +1,8 @@
 import type { MembershipPeriod } from "./membership";
+import type { FeeModel } from "./schemas";
+
+/** Na anuidade, o pagamento do ano fica registrado como período 0 (em vez de um mês de 1 a 12). */
+export const ANNUAL_PERIOD = 0;
 
 export interface TypedMembership extends MembershipPeriod {
   type: "active" | "cooperating";
@@ -36,3 +40,20 @@ export function feeEngagement(dueMonths: number, paidMonths: number): FeeEngagem
   if (paidMonths === 0) return "none";
   return paidMonths * 2 >= dueMonths ? "regular" : "partial";
 }
+
+/** Períodos que a pessoa pode pagar no ano: os meses em que foi ativa, ou a anuidade se foi ativa em algum mês. */
+export function payablePeriods(model: FeeModel, active: number[]): number[] {
+  if (model === "monthly") return active;
+  if (model === "annual") return active.length ? [ANNUAL_PERIOD] : [];
+  return [];
+}
+
+/** Períodos já vencidos até o mês de corte (a anuidade vence no primeiro mês ativo). */
+export function duePeriods(model: FeeModel, active: number[], cutoffMonth: number): number[] {
+  if (model === "monthly") return active.filter((m) => m <= cutoffMonth);
+  if (model === "annual") return active.some((m) => m <= cutoffMonth) ? [ANNUAL_PERIOD] : [];
+  return [];
+}
+
+const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export const periodLabel = (period: number) => (period === ANNUAL_PERIOD ? "anuidade" : monthNames[period - 1]!);

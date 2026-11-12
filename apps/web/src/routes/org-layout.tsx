@@ -9,7 +9,7 @@ export function OrgLayout() {
       <nav aria-label="Menu da sociedade" className="mb-4 flex flex-wrap gap-4">
         <Link to="/orgs/$orgId" params={{ orgId }} activeOptions={{ exact: true }} activeProps={active}>Painel</Link>
         <Link to="/orgs/$orgId/cash" params={{ orgId }} activeProps={active}>Caixa</Link>
-        <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} activeProps={active}>Mensalidades</Link>
+        <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} activeProps={active}>Contribuições</Link>
         <Link to="/orgs/$orgId/people" params={{ orgId }} activeProps={active}>Pessoas</Link>
         <Link to="/orgs/$orgId/registrations" params={{ orgId }} activeProps={active}>Fichas</Link>
         <Link to="/orgs/$orgId/board" params={{ orgId }} activeProps={active}>Diretoria</Link>

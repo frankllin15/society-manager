@@ -1,6 +1,7 @@
 import type { Cents } from "./money";
 
-// Base do repasse: só sócios ativos que pagaram mensalidade, ou todos os sócios ativos.
+// ACI (Anuidade por Contribuição Individual) paga à Federação.
+// Base: só sócios ativos que contribuíram, ou todos os sócios ativos.
 export type DuesBasis = "contributors" | "allActive";
 
 export interface DuesInput {

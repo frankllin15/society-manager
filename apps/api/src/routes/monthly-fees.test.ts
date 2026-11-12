@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { db } from "../db";
 import { createFixture } from "../test-fixture";
 
@@ -102,4 +102,36 @@ test("deleting the payment in the cash book frees its months", async () => {
   const row = (await grid()).rows.find((r) => r.personId === israel)!;
   expect(row.paid["11"]).toBeUndefined();
   expect((await pay({ amount: 1_000, coverages: [{ personId: israel, months: [11] }] })).status).toBe(201);
+});
+
+describe("fee models", () => {
+  const setModel = (year: number, feeModel: string) =>
+    f.request(`/api/orgs/${org}/social-years/${year}`, treasurer, {
+      method: "PUT",
+      body: { feeModel, monthlyFee: 1_000, minimumWage: 162_100, duesRateBps: 200, openingBalance: 0 },
+    });
+  const grid2024 = async () => (await (await f.request(`${url()}?year=2024`, treasurer)).json()) as Grid & { feeModel: string; annualFee: number };
+  const pay2024 = (body: object) => f.request(url(), treasurer, { method: "POST", body: { date: "2024-04-10", accountId: account, year: 2024, ...body } });
+
+  test("annual: one payment per member per year, suggested at the dues per member", async () => {
+    expect((await setModel(2024, "annual")).status).toBe(200);
+    const g = await grid2024();
+    expect(g.feeModel).toBe("annual");
+    expect(g.annualFee).toBe(3_242);
+    expect(g.rows.find((r) => r.personId === israel)).toMatchObject({ due: 1, paidDue: 0, engagement: "none" });
+
+    expect((await pay2024({ amount: 3_242, coverages: [{ personId: israel, months: [4] }] })).status).toBe(409);
+    expect((await pay2024({ amount: 3_242, coverages: [{ personId: israel, months: [0] }] })).status).toBe(201);
+    expect((await pay2024({ amount: 3_242, coverages: [{ personId: israel, months: [0] }] })).status).toBe(409);
+    expect((await grid2024()).rows.find((r) => r.personId === israel)).toMatchObject({ due: 1, paidDue: 1, engagement: "full" });
+  });
+
+  test("none: no one owes anything and payments are refused", async () => {
+    await setModel(2024, "none");
+    const g = await grid2024();
+    expect(g.rows.filter((r) => r.personId !== israel)).toEqual([]);
+    const res = await pay2024({ amount: 1_000, coverages: [{ personId: ingrid, months: [0] }] });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("fees_disabled");
+  });
 });

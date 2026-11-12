@@ -1,6 +1,6 @@
 # Society Manager
 
-Plataforma de gestão para sociedades internas (UMP, UPH, SAF…): sócios, caixa, mensalidades, repasse à Federação, atividades e relatórios.
+Plataforma de gestão para sociedades internas (UMP, UPH, SAF…): sócios, caixa, contribuições, ACI (Anuidade por Contribuição Individual) paga à Federação, atividades e relatórios.
 
 Documentos do projeto ficam em [`docs/`](docs): [plano de desenvolvimento](docs/plano-de-desenvolvimento.md) e [checklist](docs/checklist.md).
 
@@ -10,7 +10,7 @@ Documentos do projeto ficam em [`docs/`](docs): [plano de desenvolvimento](docs/
 apps/api         Hono no Bun (exporta AppType para o cliente tipado)
 apps/web         React + TanStack Router/Query + Tailwind CSS (Vite)
 packages/db      Drizzle: schema e migrations do Postgres
-packages/shared  Regras de negócio puras (ex.: cálculo do repasse) com testes
+packages/shared  Regras de negócio puras (ex.: cálculo da ACI) com testes
 ```
 
 ## Rodando
