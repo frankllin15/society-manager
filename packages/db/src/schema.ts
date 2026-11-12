@@ -1,4 +1,7 @@
-import { bigint, boolean, date, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { authUsers } from "./auth-schema";
+
+export * from "./auth-schema";
 
 // Toda tabela de dados de uma sociedade tem organizationId: é a base do isolamento entre sociedades.
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -73,3 +76,24 @@ export const transactions = pgTable("transactions", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   ...timestamps,
 });
+
+export const mandateRole = pgEnum("mandate_role", [
+  "president",
+  "vice_president",
+  "first_secretary",
+  "second_secretary",
+  "treasurer",
+]);
+
+// Mandato: cargo de um usuário na diretoria de uma sociedade, válido para um ano.
+export const mandates = pgTable(
+  "mandates",
+  {
+    id: id(),
+    organizationId: orgId(),
+    userId: text("user_id").notNull().references(() => authUsers.id),
+    role: mandateRole("role").notNull(),
+    year: integer("year").notNull(),
+  },
+  (t) => [unique().on(t.organizationId, t.userId, t.year)],
+);

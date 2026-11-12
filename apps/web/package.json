@@ -12,6 +12,7 @@
     "@sm/shared": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
     "@tanstack/react-router": "^1.170.46",
+    "better-auth": "^1.7.21",
     "hono": "^4.13.18",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

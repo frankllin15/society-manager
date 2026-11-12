@@ -8,6 +8,13 @@
       "when": 1794449146278,
       "tag": "0000_nifty_maelstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794450098261,
+      "tag": "0001_wise_doctor_faustus",
+      "breakpoints": true
     }
   ]
 }

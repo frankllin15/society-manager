@@ -17,9 +17,12 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 ## Fase 1: MVP (meta: janeiro de 2027)
 
 ### Base
-- [ ] Login com Better Auth (link no e-mail)
-- [ ] Organizações e mandatos (cargo + ano) com permissões
-- [ ] Middleware que filtra os dados por sociedade, com teste que impede uma sociedade de ler dados de outra
+- [x] Login com Better Auth (link no e-mail; por enquanto o link sai no console da API)
+- [ ] Envio real do e-mail com o link de acesso
+- [x] Organizações e mandatos (cargo + ano), com script `grant-mandate` para o primeiro acesso
+- [ ] Permissões por cargo (ex.: só o presidente reabre um mês)
+- [ ] Tela para o presidente gerenciar os mandatos da diretoria
+- [x] Middleware que filtra os dados por sociedade, com teste que impede uma sociedade de ler dados de outra
 - [ ] Histórico de alterações (quem, o quê, valor anterior e novo, quando)
 - [ ] Layout com menu e navegação
 - [ ] Tratamento de erros e validação com Zod compartilhada entre API e web

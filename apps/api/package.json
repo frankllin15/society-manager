@@ -6,12 +6,13 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "bun --env-file=../../.env --watch src/index.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@sm/db": "workspace:*",
     "@sm/shared": "workspace:*",
+    "better-auth": "^1.7.21",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.18"
   }

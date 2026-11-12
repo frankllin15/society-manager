@@ -1,19 +1,55 @@
-import { createDb } from "@sm/db";
-import { sql } from "drizzle-orm";
+import { schema } from "@sm/db";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { auth } from "./auth";
+import { db } from "./db";
+import { requireMandate, type ResolveUserId, type TenantEnv } from "./tenancy";
 
-const db = createDb();
+const sessionUserId: ResolveUserId = async (req) =>
+  (await auth.api.getSession({ headers: req.headers }))?.user.id ?? null;
 
-export const app = new Hono()
-  .basePath("/api")
-  .get("/health", async (c) => {
-    try {
-      await db.execute(sql`select 1`);
-      return c.json({ status: "ok" as const, database: "up" as const });
-    } catch {
-      return c.json({ status: "degraded" as const, database: "down" as const }, 503);
-    }
-  });
+// resolveUserId é injetável para os testes não precisarem passar pelo fluxo de login.
+export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
+  const orgs = new Hono<TenantEnv>()
+    .use(requireMandate(resolveUserId))
+    .get("/accounts", async (c) => {
+      const rows = await db
+        .select()
+        .from(schema.accounts)
+        .where(eq(schema.accounts.organizationId, c.var.orgId));
+      return c.json(rows);
+    });
+
+  return new Hono()
+    .basePath("/api")
+    .on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw))
+    .get("/health", async (c) => {
+      try {
+        await db.execute(sql`select 1`);
+        return c.json({ status: "ok" as const, database: "up" as const });
+      } catch {
+        return c.json({ status: "degraded" as const, database: "down" as const }, 503);
+      }
+    })
+    .get("/me/mandates", async (c) => {
+      const userId = await resolveUserId(c.req.raw);
+      if (!userId) return c.json({ error: "unauthenticated" }, 401);
+      const rows = await db
+        .select({
+          organizationId: schema.organizations.id,
+          organizationName: schema.organizations.name,
+          role: schema.mandates.role,
+          year: schema.mandates.year,
+        })
+        .from(schema.mandates)
+        .innerJoin(schema.organizations, eq(schema.organizations.id, schema.mandates.organizationId))
+        .where(eq(schema.mandates.userId, userId));
+      return c.json(rows);
+    })
+    .route("/orgs/:orgId", orgs);
+}
+
+export const app = createApp();
 
 // Tipo exportado para o cliente tipado (hc) do front.
 export type AppType = typeof app;

@@ -23,7 +23,13 @@ bun run db:migrate
 bun run dev          # api :3000 e web :5173
 ```
 
-`bun test` roda os testes, `bun run typecheck` checa os tipos de todos os pacotes.
+**Primeiro acesso:** entre pelo `/login` com seu e-mail. Em desenvolvimento, o link de acesso aparece no console da API. Depois, conceda o mandato a você:
+
+```bash
+cd packages/db && bun --env-file=../../.env run grant-mandate voce@email.com president 2026 "UMP IPN"
+```
+
+`bun test` roda os testes (os de integração precisam do Postgres rodando), `bun run typecheck` checa os tipos de todos os pacotes.
 Depois de mudar `packages/db/src/schema.ts`, rode `bun run db:generate` para criar a migration.
 
 ## Convenções
