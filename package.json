@@ -1,0 +1,18 @@
+{
+  "name": "society-manager",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "bun run --filter '*' dev",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun test",
+    "db:up": "docker compose up -d postgres",
+    "db:generate": "bun run --filter @sm/db generate",
+    "db:migrate": "bun run --filter @sm/db migrate"
+  },
+  "devDependencies": {
+    "bun-types": "^1.4.4",
+    "typescript": "^7.0.2"
+  }
+}

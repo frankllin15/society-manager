@@ -1,0 +1,75 @@
+import { bigint, boolean, date, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+// Toda tabela de dados de uma sociedade tem organizationId: é a base do isolamento entre sociedades.
+const id = () => uuid("id").primaryKey().defaultRandom();
+const orgId = () => uuid("organization_id").notNull().references(() => organizations.id);
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
+export const organizations = pgTable("organizations", {
+  id: id(),
+  name: text("name").notNull(),
+  ...timestamps,
+});
+
+// Parâmetros decididos em plenária a cada ano.
+export const socialYears = pgTable("social_years", {
+  id: id(),
+  organizationId: orgId(),
+  year: integer("year").notNull(),
+  monthlyFee: bigint("monthly_fee_cents", { mode: "number" }).notNull(),
+  minimumWage: bigint("minimum_wage_cents", { mode: "number" }).notNull(),
+  duesRateBps: integer("dues_rate_bps").notNull(),
+  openingBalance: bigint("opening_balance_cents", { mode: "number" }).notNull().default(0),
+});
+
+// Pessoa pode ou não ser sócia: não sócios também participam de atividades.
+export const people = pgTable("people", {
+  id: id(),
+  organizationId: orgId(),
+  fullName: text("full_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  birthDate: date("birth_date"),
+  ...timestamps,
+});
+
+export const membershipType = pgEnum("membership_type", ["active", "cooperating"]);
+
+// Vínculo de sócio com período: permite saber quem era sócio em qualquer data.
+export const memberships = pgTable("memberships", {
+  id: id(),
+  organizationId: orgId(),
+  personId: uuid("person_id").notNull().references(() => people.id),
+  type: membershipType("type").notNull(),
+  enrolledAt: date("enrolled_at").notNull(),
+  leftAt: date("left_at"),
+});
+
+export const accountKind = pgEnum("account_kind", ["bank", "cash"]);
+
+export const accounts = pgTable("accounts", {
+  id: id(),
+  organizationId: orgId(),
+  name: text("name").notNull(),
+  kind: accountKind("kind").notNull(),
+});
+
+export const transactionDirection = pgEnum("transaction_direction", ["in", "out"]);
+
+export const transactions = pgTable("transactions", {
+  id: id(),
+  organizationId: orgId(),
+  accountId: uuid("account_id").notNull().references(() => accounts.id),
+  date: date("date").notNull(),
+  direction: transactionDirection("direction").notNull(),
+  amount: bigint("amount_cents", { mode: "number" }).notNull(),
+  description: text("description").notNull(),
+  personId: uuid("person_id").references(() => people.id),
+  // Dinheiro de terceiros (ex.: doações repassadas ao LAE) não entra no resultado.
+  thirdParty: boolean("third_party").notNull().default(false),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  ...timestamps,
+});

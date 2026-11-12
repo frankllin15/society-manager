@@ -1,0 +1,6 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #fff; color: #1a1a1a; }
+.layout { display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: 1rem; }
+.help { max-width: 22rem; }
+.help dt { font-weight: 600; }
+.help dd { margin: 0 0 0.5rem; }
+@media (max-width: 640px) { .layout { grid-template-columns: 1fr; } }
