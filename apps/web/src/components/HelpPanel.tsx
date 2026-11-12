@@ -10,7 +10,7 @@ export function HelpPanel() {
   if (!help) return null;
 
   return (
-    <aside className="max-w-sm text-sm">
+    <aside className="max-w-sm text-sm print:hidden">
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         Como funciona esta tela?
       </button>

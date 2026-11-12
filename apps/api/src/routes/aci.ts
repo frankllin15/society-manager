@@ -22,10 +22,10 @@ const confirmSchema = z.object({
 const idParam = z.object({ id: z.uuid() });
 
 // Data de referência padrão: hoje no ano atual; 31/12 nos anos anteriores.
-const defaultDate = (year: number) => (year === new Date().getFullYear() ? today() : `${year}-12-31`);
+export const defaultDate = (year: number) => (year === new Date().getFullYear() ? today() : `${year}-12-31`);
 
 /** Sócios ativos na data e, entre eles, os que contribuíram com algum período no ano. */
-async function aciBase(orgId: string, year: number, date: string) {
+export async function aciBase(orgId: string, year: number, date: string) {
   const [socialYear] = await db
     .select()
     .from(schema.socialYears)

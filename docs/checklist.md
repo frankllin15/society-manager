@@ -106,10 +106,11 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Auxílio do Conselho ligado à ACI (hoje é lançado no Caixa como "Verba do Conselho", sem vínculo)
 
 ### Relatórios
-- [ ] Estatística calculada (faixa etária pela data de nascimento, sexo, estado civil, escolaridade, tipo de sócio)
-- [ ] Relatório financeiro com data de corte
-- [ ] Relatório de atividades no formato de 2026 (com campos de texto livre para alvos e considerações)
-- [ ] Exportação em PDF e DOCX
+- [x] Estatística calculada na data de corte (tipo de sócio, sexo, faixa etária pela data de nascimento, estado civil, escolaridade, filhos; "não informado" quando falta)
+- [x] Relatório financeiro com data de corte: saldo inicial, receitas e despesas por categoria, resultado, terceiros à parte, saldo, resumo mensal, contribuições, ACI e lançamentos detalhados (opcional)
+- [x] Relatório anual no formato de 2026 (diretoria, atividades recorrentes e por mês, alvo, estatística, finanças, diretoria eleita, considerações), com textos livres salvos por ano
+- [x] Exportação em PDF (impressão do navegador, com página limpa e espaço para assinaturas)
+- [ ] Exportação em DOCX (para editar no Word)
 
 ## Fase 3: Área do sócio
 

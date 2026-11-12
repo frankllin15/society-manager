@@ -300,3 +300,17 @@ export const activityAttendance = pgTable(
   },
   (t) => [unique().on(t.activityId, t.personId)],
 );
+
+// Partes de texto livre do relatório anual (o resto é calculado a partir dos dados).
+export const annualReportTexts = pgTable(
+  "annual_report_texts",
+  {
+    id: id(),
+    organizationId: orgId(),
+    year: integer("year").notNull(),
+    goals: text("goals"),
+    closing: text("closing"),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.organizationId, t.year)],
+);

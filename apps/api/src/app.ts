@@ -13,6 +13,7 @@ import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
 import { publicRoutes } from "./routes/public";
 import { registrationRoutes } from "./routes/registrations";
+import { reportRoutes } from "./routes/reports";
 import { socialYearRoutes } from "./routes/social-years";
 import { transactionRoutes } from "./routes/transactions";
 import { requireMandate, type ResolveUserId, type TenantEnv } from "./tenancy";
@@ -33,6 +34,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/closings", closingRoutes)
     .route("/people", peopleRoutes)
     .route("/registrations", registrationRoutes)
+    .route("/reports", reportRoutes)
     .route("/transactions", transactionRoutes)
     .route("/monthly-fees", monthlyFeeRoutes)
     .route("/social-years", socialYearRoutes);

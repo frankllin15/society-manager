@@ -227,3 +227,9 @@ export const attendanceSchema = z.object({
   guestsCount: z.number().int().min(0, "Não pode ser negativo").max(10_000),
 });
 export type AttendanceInput = z.infer<typeof attendanceSchema>;
+
+/** Textos livres do relatório anual. */
+export const reportTextsSchema = z.object({
+  goals: optionalLongText(20_000),
+  closing: optionalLongText(20_000),
+});

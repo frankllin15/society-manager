@@ -4,6 +4,7 @@ import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { aciHelp } from "./help/aci";
+import { reportHelp } from "./help/report";
 import { activitiesHelp, activityHelp } from "./help/activities";
 import { boardHelp } from "./help/board";
 import { cashHelp } from "./help/cash";
@@ -13,6 +14,7 @@ import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
 import { publicFormHelp, registrationsHelp } from "./help/registrations";
 import { AccountsPage } from "./routes/accounts";
 import { AciPage } from "./routes/aci";
+import { ReportPage } from "./routes/report";
 import { ActivitiesPage } from "./routes/activities";
 import { ActivityPage, NewActivityPage } from "./routes/activity";
 import { BoardPage } from "./routes/board";
@@ -32,7 +34,7 @@ function Shell() {
   const session = authClient.useSession();
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b border-zinc-300 px-4 py-3">
+      <header className="flex items-center justify-between gap-4 border-b border-zinc-300 px-4 py-3 print:hidden">
         <strong>Gestão da Sociedade</strong>
         {session.data && (
           <span className="flex items-center gap-2 text-sm">
@@ -166,6 +168,13 @@ const activityRoute = createRoute({
   staticData: { help: activityHelp },
 });
 
+const reportRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/report",
+  component: ReportPage,
+  staticData: { help: reportHelp },
+});
+
 const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
 
 const peopleIndexRoute = createRoute({
@@ -209,6 +218,7 @@ export const router = createRouter({
         cashRoute,
         monthlyFeesRoute,
         aciRoute,
+        reportRoute,
         activitiesRoute.addChildren([activitiesIndexRoute, newActivityRoute, activityRoute]),
         boardRoute,
         registrationsRoute,

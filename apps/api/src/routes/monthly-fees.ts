@@ -49,59 +49,63 @@ async function loadYear(orgId: string, year: number) {
   return { people, membershipsByPerson: Map.groupBy(memberships, (m) => m.personId), coverages };
 }
 
+/** Grade de contribuições do ano e resumo de adimplência; usada pela tela e pelo relatório anual. */
+export async function feeOverview(orgId: string, year: number, cutoff = cutoffMonth(year)) {
+  const [{ people, membershipsByPerson, coverages }, params, [collected]] = await Promise.all([
+    loadYear(orgId, year),
+    yearParams(orgId, year),
+    // Cada lançamento entra uma vez só, mesmo cobrindo vários meses ou pessoas.
+    db
+      .select({ total: sum(schema.transactions.amount).mapWith(Number) })
+      .from(schema.transactions)
+      .where(
+        and(
+          eq(schema.transactions.organizationId, orgId),
+          isNull(schema.transactions.deletedAt),
+          inArray(
+            schema.transactions.id,
+            db
+              .selectDistinct({ id: schema.feeCoverages.transactionId })
+              .from(schema.feeCoverages)
+              .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
+          ),
+        ),
+      ),
+  ]);
+  const coveragesByPerson = Map.groupBy(coverages, (cv) => cv.personId);
+
+  const rows = people
+    .map((p) => {
+      const active = activeMonths(membershipsByPerson.get(p.id) ?? [], year);
+      const paid = Object.fromEntries((coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.transactionId]));
+      const payable = payablePeriods(params.model, active);
+      const due = duePeriods(params.model, active, cutoff);
+      const paidDue = due.filter((m) => paid[m]).length;
+      return { personId: p.id, fullName: p.fullName, activeMonths: active, payable, paid, due: due.length, paidDue, engagement: feeEngagement(due.length, paidDue) };
+    })
+    .filter((r) => r.payable.length > 0 || Object.keys(r.paid).length > 0)
+    .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
+
+  const summary: Record<FeeEngagement, number> = { full: 0, regular: 0, partial: 0, none: 0 };
+  for (const r of rows) if (r.engagement) summary[r.engagement]++;
+
+  return {
+    year,
+    cutoffMonth: cutoff,
+    feeModel: params.model,
+    monthlyFee: params.row?.monthlyFee ?? null,
+    annualFee: params.annualFee,
+    rows,
+    summary,
+    collected: collected?.total ?? 0,
+  };
+}
+
 export const monthlyFeeRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", yearQuery), async (c) => {
     const { orgId } = c.var;
     const { year } = c.req.valid("query");
-    const cutoff = cutoffMonth(year);
-    const [{ people, membershipsByPerson, coverages }, params, [collected]] = await Promise.all([
-      loadYear(orgId, year),
-      yearParams(orgId, year),
-      // Cada lançamento entra uma vez só, mesmo cobrindo vários meses ou pessoas.
-      db
-        .select({ total: sum(schema.transactions.amount).mapWith(Number) })
-        .from(schema.transactions)
-        .where(
-          and(
-            eq(schema.transactions.organizationId, orgId),
-            isNull(schema.transactions.deletedAt),
-            inArray(
-              schema.transactions.id,
-              db
-                .selectDistinct({ id: schema.feeCoverages.transactionId })
-                .from(schema.feeCoverages)
-                .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
-            ),
-          ),
-        ),
-    ]);
-    const coveragesByPerson = Map.groupBy(coverages, (cv) => cv.personId);
-
-    const rows = people
-      .map((p) => {
-        const active = activeMonths(membershipsByPerson.get(p.id) ?? [], year);
-        const paid = Object.fromEntries((coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.transactionId]));
-        const payable = payablePeriods(params.model, active);
-        const due = duePeriods(params.model, active, cutoff);
-        const paidDue = due.filter((m) => paid[m]).length;
-        return { personId: p.id, fullName: p.fullName, activeMonths: active, payable, paid, due: due.length, paidDue, engagement: feeEngagement(due.length, paidDue) };
-      })
-      .filter((r) => r.payable.length > 0 || Object.keys(r.paid).length > 0)
-      .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
-
-    const summary: Record<FeeEngagement, number> = { full: 0, regular: 0, partial: 0, none: 0 };
-    for (const r of rows) if (r.engagement) summary[r.engagement]++;
-
-    return c.json({
-      year,
-      cutoffMonth: cutoff,
-      feeModel: params.model,
-      monthlyFee: params.row?.monthlyFee ?? null,
-      annualFee: params.annualFee,
-      rows,
-      summary,
-      collected: collected?.total ?? 0,
-    });
+    return c.json(await feeOverview(orgId, year));
   })
 
   .post("/", zValidator("json", feePaymentSchema), async (c) => {
