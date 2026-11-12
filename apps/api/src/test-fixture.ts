@@ -13,6 +13,7 @@ export function createFixture() {
   const orgIds: string[] = [];
 
   return {
+    app,
     async org(name: string) {
       const [org] = await db.insert(schema.organizations).values({ name }).returning();
       orgIds.push(org!.id);
@@ -36,7 +37,7 @@ export function createFixture() {
     },
     async cleanup() {
       if (orgIds.length) {
-        for (const t of [schema.auditLogs, schema.feeCoverages, schema.transactions, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
+        for (const t of [schema.auditLogs, schema.attachments, schema.feeCoverages, schema.transactions, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
           await db.delete(t).where(inArray(t.organizationId, orgIds));
         }
         await db.delete(schema.organizations).where(inArray(schema.organizations.id, orgIds));

@@ -56,11 +56,15 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Fechamento e reabertura de mês (qualquer membro da diretoria, com registro no histórico)
 
 ### Comprovantes
-- [ ] Interface `StorageProvider` em `packages/storage`
-- [ ] Adaptador local/MinIO para desenvolvimento
-- [ ] Adaptador Google Drive (OAuth por sociedade, escopo `drive.file`, token criptografado)
+- [x] Interface `StorageProvider` em `apps/api/src/storage.ts` (só a API usa, então não virou pacote)
+- [x] Adaptador de disco local (desenvolvimento em `.storage/`, instância com volume Docker)
+- [x] Anexar foto ou PDF (até 10 MB) por lançamento no Caixa, abrir e remover, com histórico
+- [x] Arquivo servido com `nosniff` e CSP `sandbox` (arquivo enviado nunca executa script)
+- [x] Comprovante como link externo https (API pronta; falta o campo na tela)
+- [ ] Campo na tela para colar um link externo (comprovantes antigos do Drive)
+- [ ] Adaptador Google Drive (OAuth por sociedade, escopo `drive.file`, token criptografado) — precisa de credenciais do Google Cloud
 - [ ] Tela de configuração do provedor por sociedade
-- [ ] Comprovante como link externo (para os dados antigos)
+- [ ] Backup da pasta de comprovantes junto com o banco
 
 ### Mensalidades
 - [x] Lançamento de pagamento ligado aos meses cobertos (1 pagamento cobre N meses e pode ser de um casal)

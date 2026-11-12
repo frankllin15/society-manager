@@ -17,7 +17,9 @@ FROM oven/bun:1.3-alpine
 WORKDIR /app
 COPY --from=build /repo/dist ./
 COPY packages/db/migrations ./migrations
-ENV MIGRATIONS_DIR=/app/migrations NODE_ENV=production
+ENV MIGRATIONS_DIR=/app/migrations STORAGE_DIR=/app/storage NODE_ENV=production
+# Pasta dos comprovantes (montada como volume), gravável pelo usuário sem privilégios.
+RUN mkdir -p /app/storage && chown bun:bun /app/storage
 USER bun
 EXPOSE 3000
 CMD ["sh", "-c", "bun migrate.js && bun index.js"]

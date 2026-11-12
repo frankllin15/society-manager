@@ -144,3 +144,14 @@ export const boardMemberSchema = z.object({
   year: z.number().int().min(2000).max(2100),
 });
 export type BoardMemberInput = z.infer<typeof boardMemberSchema>;
+
+/** Tipos de comprovante aceitos e tamanho máximo do arquivo. */
+export const attachmentTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] as const;
+export const attachmentMaxBytes = 10 * 1024 * 1024;
+
+/** Comprovante que já está em outro lugar (ex.: link do Drive dos anos anteriores). */
+export const attachmentLinkSchema = z.object({
+  transactionId: z.uuid(),
+  url: z.url({ protocol: /^https$/, error: "Use um link https" }),
+  fileName: z.string().trim().min(1, "Dê um nome ao comprovante").max(120),
+});

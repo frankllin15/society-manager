@@ -1,7 +1,7 @@
 import { schema } from "@sm/db";
 import { transactionCategories, transactionSchema, type TransactionInput } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, gte, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
@@ -60,7 +60,23 @@ export const transactionRoutes = new Hono<TenantEnv>()
         .from(schema.socialYears)
         .where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year))),
     ]);
-    return c.json({ year, openingBalance: socialYear?.openingBalance ?? null, rows });
+    const attachments = rows.length
+      ? await db
+          .select({
+            id: schema.attachments.id,
+            transactionId: schema.attachments.transactionId,
+            fileName: schema.attachments.fileName,
+            provider: schema.attachments.provider,
+          })
+          .from(schema.attachments)
+          .where(and(eq(schema.attachments.organizationId, orgId), inArray(schema.attachments.transactionId, rows.map((r) => r.id))))
+      : [];
+    const byTransaction = Map.groupBy(attachments, (a) => a.transactionId);
+    return c.json({
+      year,
+      openingBalance: socialYear?.openingBalance ?? null,
+      rows: rows.map((r) => ({ ...r, attachments: byTransaction.get(r.id) ?? [] })),
+    });
   })
 
   .post("/", zValidator("json", transactionSchema), async (c) => {

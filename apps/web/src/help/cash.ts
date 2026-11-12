@@ -10,6 +10,7 @@ export const cashHelp: HelpTopic = {
     "A categoria define se o valor é entrada ou saída.",
     "Mensalidades são registradas na tela Mensalidades (para ficarem ligadas aos meses pagos) e aparecem aqui sozinhas.",
     "Marque \"Terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição.",
+    "Para anexar o comprovante (foto ou PDF, até 10 MB), clique em \"Anexar\" na linha do lançamento. No celular, dá para tirar a foto na hora.",
     "Toda alteração e exclusão fica registrada no histórico, com quem fez e quando.",
   ],
   glossary: {

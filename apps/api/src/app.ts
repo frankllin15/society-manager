@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { auth } from "./auth";
 import { db } from "./db";
 import { accountRoutes } from "./routes/accounts";
+import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
 import { monthlyFeeRoutes } from "./routes/monthly-fees";
 import { peopleRoutes } from "./routes/people";
@@ -20,6 +21,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .use(requireMandate(resolveUserId))
     .get("/", (c) => c.json({ organizationId: c.var.orgId, role: c.var.mandate.role, year: c.var.mandate.year }))
     .route("/accounts", accountRoutes)
+    .route("/attachments", attachmentRoutes)
     .route("/board", boardRoutes)
     .route("/people", peopleRoutes)
     .route("/transactions", transactionRoutes)

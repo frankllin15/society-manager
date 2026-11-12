@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { api, apiError } from "../api";
+import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EditableCell } from "../components/EditableCell";
 import { formatDate } from "./people";
 
@@ -156,7 +157,7 @@ export function CashPage() {
       {error && <p role="alert" className="mb-2">{error}</p>}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[60rem] border-collapse text-sm">
+        <table className="w-full min-w-[68rem] border-collapse text-sm">
           <thead>
             <tr>
               <th scope="col" className={headClass}>Data</th>
@@ -168,6 +169,7 @@ export function CashPage() {
               <th scope="col" className={headClass}>Pessoa</th>
               <th scope="col" className={headClass}>Terceiros</th>
               <th scope="col" className={`${headClass} text-right`}>Saldo</th>
+              <th scope="col" className={headClass}>Comprovantes</th>
               <th scope="col" className={headClass}><span className="sr-only">Ações</span></th>
             </tr>
           </thead>
@@ -227,6 +229,9 @@ export function CashPage() {
                     />
                   </td>
                   <td className={`${cellClass} px-2 text-right tabular-nums`}>{toText(balances[i]!)}</td>
+                  <td className={cellClass}>
+                    <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
+                  </td>
                   <td className={`${cellClass} px-2`}>
                     <button
                       type="button"
@@ -346,6 +351,7 @@ function NewRow(props: {
         <input type="checkbox" aria-label="Novo lançamento é dinheiro de terceiros" checked={draft.thirdParty} onChange={(e) => set("thirdParty")(e.target.checked)} />
       </td>
       <td className={cellClass} />
+      <td className={`${cellClass} px-2 text-xs text-zinc-500`}>Anexe depois de lançar</td>
       <td className={`${cellClass} p-1`}>
         <button type="button" onClick={submit} disabled={create.isPending}>Lançar</button>
       </td>

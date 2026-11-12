@@ -1,0 +1,85 @@
+import { attachmentMaxBytes, attachmentTypes } from "@sm/shared";
+import { useMutation } from "@tanstack/react-query";
+import { useId } from "react";
+import { api, apiError } from "../api";
+
+type Attachment = { id: string; fileName: string; provider: string };
+
+const uploadErrors: Record<string, string> = {
+  attachment_type: "Envie uma foto (JPG, PNG, WEBP, HEIC) ou um PDF.",
+  attachment_too_large: "O arquivo passa de 10 MB.",
+};
+
+// Comprovantes de um lançamento: abrir, anexar (no celular abre a câmera) e remover.
+export function AttachmentsCell(props: {
+  orgId: string;
+  transactionId: string;
+  description: string;
+  attachments: Attachment[];
+  onChange: () => Promise<unknown>;
+  onError: (message: string) => void;
+}) {
+  const { orgId, transactionId, description, attachments, onChange, onError } = props;
+  const inputId = useId();
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      if (file.size > attachmentMaxBytes) throw new Error(uploadErrors.attachment_too_large);
+      const form = new FormData();
+      form.set("transactionId", transactionId);
+      form.set("file", file);
+      const res = await fetch(`/api/orgs/${orgId}/attachments`, { method: "POST", body: form });
+      if (!res.ok) {
+        const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
+        throw body.error && uploadErrors[body.error] ? new Error(uploadErrors[body.error]) : await apiError(res);
+      }
+    },
+    onSuccess: onChange,
+    onError: (e: Error) => onError(e.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.orgs[":orgId"].attachments[":id"].$delete({ param: { orgId, id } });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: onChange,
+    onError: (e: Error) => onError(e.message),
+  });
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1">
+      {attachments.map((a) => (
+        <span key={a.id} className="inline-flex items-center gap-1">
+          <a href={`/api/orgs/${orgId}/attachments/${a.id}`} target="_blank" rel="noopener noreferrer" title={a.fileName} className="max-w-32 truncate">
+            {a.fileName}
+          </a>
+          <button
+            type="button"
+            className="border-0 bg-transparent px-1 py-0 text-zinc-500"
+            aria-label={`Remover comprovante ${a.fileName} de ${description}`}
+            onClick={() => window.confirm(`Remover o comprovante "${a.fileName}"?`) && remove.mutate(a.id)}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <label htmlFor={inputId} className="mt-0 cursor-pointer text-sm font-normal text-blue-700 underline-offset-2 hover:underline">
+        {upload.isPending ? "Enviando…" : "Anexar"}
+        <span className="sr-only"> comprovante de {description}</span>
+      </label>
+      <input
+        id={inputId}
+        type="file"
+        accept={attachmentTypes.join(",")}
+        className="sr-only"
+        disabled={upload.isPending}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload.mutate(file);
+        }}
+      />
+    </div>
+  );
+}

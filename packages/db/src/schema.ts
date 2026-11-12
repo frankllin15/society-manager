@@ -173,3 +173,23 @@ export const feeCoverages = pgTable(
     index("fee_coverages_transaction_idx").on(t.transactionId),
   ],
 );
+
+export const attachmentProvider = pgEnum("attachment_provider", ["local", "drive", "link"]);
+
+// Comprovantes de um lançamento. "link" guarda só o endereço (ex.: comprovantes antigos já no Drive).
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: id(),
+    organizationId: orgId(),
+    transactionId: uuid("transaction_id").notNull().references(() => transactions.id),
+    provider: attachmentProvider("provider").notNull(),
+    ref: text("ref").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type"),
+    size: integer("size"),
+    createdBy: text("created_by").notNull().references(() => authUsers.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("attachments_transaction_idx").on(t.transactionId)],
+);
