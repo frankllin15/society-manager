@@ -4,10 +4,13 @@ import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
+import { peopleHelp, personHelp } from "./help/people";
 import { AccountsPage } from "./routes/accounts";
 import { HomePage } from "./routes/home";
 import { LoginPage } from "./routes/login";
 import { OrgHomePage, OrgLayout } from "./routes/org-layout";
+import { PeoplePage } from "./routes/people";
+import { NewPersonPage, PersonPage } from "./routes/person";
 import { YearPage } from "./routes/year";
 
 function Shell() {
@@ -82,10 +85,41 @@ const accountsRoute = createRoute({
   staticData: { help: accountsHelp },
 });
 
+const peopleRoute = createRoute({ getParentRoute: () => orgRoute, path: "/people" });
+
+const peopleIndexRoute = createRoute({
+  getParentRoute: () => peopleRoute,
+  path: "/",
+  component: PeoplePage,
+  staticData: { help: peopleHelp },
+});
+
+const newPersonRoute = createRoute({
+  getParentRoute: () => peopleRoute,
+  path: "/new",
+  component: NewPersonPage,
+  staticData: { help: personHelp },
+});
+
+const personRoute = createRoute({
+  getParentRoute: () => peopleRoute,
+  path: "/$personId",
+  component: PersonPage,
+  staticData: { help: personHelp },
+});
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
-    authedRoute.addChildren([homeRoute, orgRoute.addChildren([orgHomeRoute, yearRoute, accountsRoute])]),
+    authedRoute.addChildren([
+      homeRoute,
+      orgRoute.addChildren([
+        orgHomeRoute,
+        yearRoute,
+        accountsRoute,
+        peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, personRoute]),
+      ]),
+    ]),
   ]),
 });
 

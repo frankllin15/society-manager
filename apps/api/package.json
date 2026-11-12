@@ -6,7 +6,7 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "dev": "cd ../.. && bun --env-file=.env --watch apps/api/src/index.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

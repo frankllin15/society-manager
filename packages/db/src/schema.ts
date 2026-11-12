@@ -1,4 +1,4 @@
-import { accountKinds, mandateRoles } from "@sm/shared";
+import { accountKinds, educationLevels, mandateRoles, maritalStatuses, membershipTypes, sexes } from "@sm/shared";
 import { bigint, boolean, date, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
@@ -35,6 +35,10 @@ export const socialYears = pgTable(
 );
 
 // Pessoa pode ou não ser sócia: não sócios também participam de atividades.
+export const sex = pgEnum("sex", sexes);
+export const maritalStatus = pgEnum("marital_status", maritalStatuses);
+export const educationLevel = pgEnum("education_level", educationLevels);
+
 export const people = pgTable("people", {
   id: id(),
   organizationId: orgId(),
@@ -42,10 +46,16 @@ export const people = pgTable("people", {
   email: text("email"),
   phone: text("phone"),
   birthDate: date("birth_date"),
+  sex: sex("sex"),
+  maritalStatus: maritalStatus("marital_status"),
+  education: educationLevel("education"),
+  hasChildren: boolean("has_children"),
+  // Dado sensível (LGPD): só a diretoria vê.
+  disability: text("disability"),
   ...timestamps,
 });
 
-export const membershipType = pgEnum("membership_type", ["active", "cooperating"]);
+export const membershipType = pgEnum("membership_type", membershipTypes);
 
 // Vínculo de sócio com período: permite saber quem era sócio em qualquer data.
 export const memberships = pgTable("memberships", {
@@ -54,7 +64,9 @@ export const memberships = pgTable("memberships", {
   personId: uuid("person_id").notNull().references(() => people.id),
   type: membershipType("type").notNull(),
   enrolledAt: date("enrolled_at").notNull(),
+  // Exclusivo: no dia leftAt a pessoa já não tem este vínculo.
   leftAt: date("left_at"),
+  ...timestamps,
 });
 
 export const accountKind = pgEnum("account_kind", accountKinds);

@@ -34,10 +34,11 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Tela de ajuda explicando cada parâmetro e onde ele é decidido (plenária)
 
 ### Pessoas e sócios
-- [ ] CRUD de pessoas
-- [ ] Vínculo de sócio com tipo (ativo ou cooperador) e período
+- [x] Cadastro de pessoas (sócias ou não) com perfil para a estatística: nascimento, sexo, estado civil, escolaridade, filhos
+- [x] Vínculo de sócio com tipo e período: arrolar, mudar tipo (mantém histórico) e desarrolar
+- [x] Lista com filtro por situação (ativo, cooperador, desligado, não sócio)
 - [ ] Ficha cadastral por link público, com fila de aprovação pela diretoria
-- [ ] Restringir dados sensíveis (deficiência, contato) à diretoria
+- [ ] Restringir dados sensíveis (deficiência, contato) à diretoria quando houver acesso de sócio (hoje só a diretoria entra)
 - [ ] Importação do rol de 2026, com conferência de nomes duplicados
 
 ### Caixa
@@ -104,6 +105,6 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 - [ ] CI rodando testes e typecheck
 - [x] Dockerfiles com etapa de build separada (API em bundle, web com nginx)
-- [x] Instância local sempre ativa com `docker compose --profile full watch` (porta 8080, migrations automáticas)
+- [x] Instância local no Docker com `bun run instance` (porta 8080, migrations automáticas) e `bun run dev` para tempo real
 - [ ] Deploy e backup do banco
 - [ ] Política de privacidade (LGPD)

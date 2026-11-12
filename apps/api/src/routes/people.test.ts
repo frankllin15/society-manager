@@ -1,0 +1,104 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createFixture } from "../test-fixture";
+
+const f = createFixture();
+let org = "";
+let otherOrg = "";
+let secretary = "";
+let outsider = "";
+
+type Person = { id: string; fullName: string; email: string | null };
+type Membership = { id: string; type: string; enrolledAt: string; leftAt: string | null };
+
+beforeAll(async () => {
+  org = await f.org("Org");
+  otherOrg = await f.org("Other");
+  secretary = await f.user(org, "first_secretary");
+  outsider = await f.user(otherOrg, "president");
+});
+afterAll(() => f.cleanup());
+
+const createPerson = async (body: object) => {
+  const res = await f.request(`/api/orgs/${org}/people`, secretary, { method: "POST", body });
+  expect(res.status).toBe(201);
+  return (await res.json()) as Person;
+};
+const detail = async (id: string) =>
+  (await (await f.request(`/api/orgs/${org}/people/${id}`, secretary)).json()) as Person & { memberships: Membership[] };
+
+test("creates a member with an initial membership and lists the current one", async () => {
+  const p = await createPerson({
+    fullName: "Débora Silva de Santana",
+    email: "",
+    sex: "female",
+    education: "high_school",
+    membership: { type: "active", date: "2022-06-19" },
+  });
+  expect(p.email).toBeNull();
+
+  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & {
+    currentMembership: Membership | null;
+  })[];
+  expect(list.find((x) => x.id === p.id)?.currentMembership?.type).toBe("active");
+});
+
+test("changing type closes the old membership on the change date and keeps the history", async () => {
+  const p = await createPerson({ fullName: "Hércules Teixeira", membership: { type: "active", date: "2021-02-20" } });
+  const change = await f.request(`/api/orgs/${org}/people/${p.id}/memberships`, secretary, {
+    method: "POST",
+    body: { type: "cooperating", date: "2025-11-01" },
+  });
+  expect(change.status).toBe(201);
+
+  const { memberships } = await detail(p.id);
+  expect(memberships.map((m) => [m.type, m.enrolledAt, m.leftAt])).toEqual([
+    ["active", "2021-02-20", "2025-11-01"],
+    ["cooperating", "2025-11-01", null],
+  ]);
+});
+
+test("a change on the start day corrects the type instead of creating a zero-day period", async () => {
+  const p = await createPerson({ fullName: "Correção de Tipo", membership: { type: "active", date: "2026-02-28" } });
+  await f.request(`/api/orgs/${org}/people/${p.id}/memberships`, secretary, {
+    method: "POST",
+    body: { type: "cooperating", date: "2026-02-28" },
+  });
+  const { memberships } = await detail(p.id);
+  expect(memberships.map((m) => [m.type, m.enrolledAt, m.leftAt])).toEqual([["cooperating", "2026-02-28", null]]);
+});
+
+test("rejects a change to the same type and a date before the current membership", async () => {
+  const p = await createPerson({ fullName: "Lucas Gomes", membership: { type: "active", date: "2024-03-09" } });
+  const url = `/api/orgs/${org}/people/${p.id}/memberships`;
+  expect((await f.request(url, secretary, { method: "POST", body: { type: "active", date: "2025-01-01" } })).status).toBe(409);
+  expect((await f.request(url, secretary, { method: "POST", body: { type: "cooperating", date: "2024-01-01" } })).status).toBe(409);
+});
+
+test("leaving closes the open membership; a non-member can join later", async () => {
+  const p = await createPerson({ fullName: "Guilherme Branco", membership: { type: "active", date: "2023-01-01" } });
+  const leave = await f.request(`/api/orgs/${org}/people/${p.id}/memberships/leave`, secretary, {
+    method: "POST",
+    body: { date: "2026-08-07" },
+  });
+  expect(leave.status).toBe(200);
+  expect(((await leave.json()) as Membership).leftAt).toBe("2026-08-07");
+
+  const again = await f.request(`/api/orgs/${org}/people/${p.id}/memberships/leave`, secretary, {
+    method: "POST",
+    body: { date: "2026-09-01" },
+  });
+  expect(again.status).toBe(404);
+});
+
+test("non-members can be registered for activities", async () => {
+  const p = await createPerson({ fullName: "Visitante da Igreja" });
+  expect((await detail(p.id)).memberships).toEqual([]);
+});
+
+test("another organization's board cannot read or edit these people", async () => {
+  const p = await createPerson({ fullName: "Sócio Protegido" });
+  expect((await f.request(`/api/orgs/${org}/people/${p.id}`, outsider)).status).toBe(403);
+  const viaOwnOrg = await f.request(`/api/orgs/${otherOrg}/people/${p.id}`, outsider, { method: "PATCH", body: { fullName: "Hackeado" } });
+  expect(viaOwnOrg.status).toBe(404);
+  expect((await detail(p.id)).fullName).toBe("Sócio Protegido");
+});

@@ -1,0 +1,149 @@
+import { schema } from "@sm/db";
+import { membershipChangeSchema, membershipLeaveSchema, openMembership, personSchema } from "@sm/shared";
+import { zValidator } from "@hono/zod-validator";
+import { and, asc, eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { audit } from "../audit";
+import { db } from "../db";
+import type { TenantEnv } from "../tenancy";
+
+type Membership = typeof schema.memberships.$inferSelect;
+
+const idParam = z.object({ id: z.uuid() });
+const createSchema = personSchema.extend({ membership: membershipChangeSchema.optional() });
+
+const personWhere = (orgId: string, id: string) =>
+  and(eq(schema.people.organizationId, orgId), eq(schema.people.id, id));
+
+async function membershipsOf(orgId: string, personId: string) {
+  return db
+    .select()
+    .from(schema.memberships)
+    .where(and(eq(schema.memberships.organizationId, orgId), eq(schema.memberships.personId, personId)))
+    .orderBy(asc(schema.memberships.enrolledAt));
+}
+
+export const peopleRoutes = new Hono<TenantEnv>()
+  .get("/", async (c) => {
+    const { orgId } = c.var;
+    const [people, memberships] = await Promise.all([
+      db.select().from(schema.people).where(eq(schema.people.organizationId, orgId)).orderBy(asc(schema.people.fullName)),
+      db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
+    ]);
+    const byPerson = Map.groupBy(memberships, (m) => m.personId);
+    return c.json(
+      people.map((p) => {
+        const history = byPerson.get(p.id) ?? [];
+        return { ...p, currentMembership: openMembership(history) ?? null, everMember: history.length > 0 };
+      }),
+    );
+  })
+
+  .get("/:id", zValidator("param", idParam), async (c) => {
+    const { orgId } = c.var;
+    const { id } = c.req.valid("param");
+    const [person] = await db.select().from(schema.people).where(personWhere(orgId, id));
+    if (!person) return c.json({ error: "not_found" }, 404);
+    return c.json({ ...person, memberships: await membershipsOf(orgId, id) });
+  })
+
+  .post("/", zValidator("json", createSchema), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { membership, ...input } = c.req.valid("json");
+    const person = await db.transaction(async (tx) => {
+      const [person] = await tx.insert(schema.people).values({ ...input, organizationId: orgId }).returning();
+      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: person!.id, action: "create", after: person });
+      if (membership) {
+        const [m] = await tx
+          .insert(schema.memberships)
+          .values({ organizationId: orgId, personId: person!.id, type: membership.type, enrolledAt: membership.date })
+          .returning();
+        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: m!.id, action: "create", after: m });
+      }
+      return person!;
+    });
+    return c.json(person, 201);
+  })
+
+  .patch("/:id", zValidator("param", idParam), zValidator("json", personSchema.partial()), async (c) => {
+    const { orgId, mandate } = c.var;
+    const where = personWhere(orgId, c.req.valid("param").id);
+    const person = await db.transaction(async (tx) => {
+      const [before] = await tx.select().from(schema.people).where(where);
+      if (!before) return null;
+      const [row] = await tx.update(schema.people).set({ ...c.req.valid("json"), updatedAt: new Date() }).where(where).returning();
+      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: row!.id, action: "update", before, after: row });
+      return row!;
+    });
+    return person ? c.json(person) : c.json({ error: "not_found" }, 404);
+  })
+
+  // Arrolar ou mudar de tipo: encerra o vínculo aberto na data e abre um novo, mantendo o histórico.
+  .post("/:id/memberships", zValidator("param", idParam), zValidator("json", membershipChangeSchema), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { id } = c.req.valid("param");
+    const { type, date } = c.req.valid("json");
+    const result = await db.transaction(async (tx) => {
+      const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
+      if (!person) return { error: "not_found" as const };
+      const history = await tx
+        .select()
+        .from(schema.memberships)
+        .where(and(eq(schema.memberships.organizationId, orgId), eq(schema.memberships.personId, id)));
+      const open = openMembership(history);
+      if (open?.type === type) return { error: "membership_unchanged" as const };
+      if (history.some((m) => m.enrolledAt > date || (m.leftAt !== null && m.leftAt > date))) {
+        return { error: "membership_date_conflict" as const };
+      }
+      // Mesmo dia do início: é correção do tipo, não um novo período (evitaria um vínculo de zero dias).
+      if (open && open.enrolledAt === date) {
+        const [fixed] = await tx
+          .update(schema.memberships)
+          .set({ type, updatedAt: new Date() })
+          .where(eq(schema.memberships.id, open.id))
+          .returning();
+        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: open.id, action: "update", before: open, after: fixed });
+        return { membership: fixed! };
+      }
+      if (open) await closeMembership(tx, open, date, orgId, mandate.userId);
+      const [created] = await tx
+        .insert(schema.memberships)
+        .values({ organizationId: orgId, personId: id, type, enrolledAt: date })
+        .returning();
+      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: created!.id, action: "create", after: created });
+      return { membership: created! };
+    });
+    if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
+    return c.json(result.membership, 201);
+  })
+
+  .post("/:id/memberships/leave", zValidator("param", idParam), zValidator("json", membershipLeaveSchema), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { id } = c.req.valid("param");
+    const { date } = c.req.valid("json");
+    const result = await db.transaction(async (tx) => {
+      const history = await tx
+        .select()
+        .from(schema.memberships)
+        .where(and(eq(schema.memberships.organizationId, orgId), eq(schema.memberships.personId, id)));
+      const open = openMembership(history);
+      if (!open) return { error: "not_found" as const };
+      if (date <= open.enrolledAt) return { error: "membership_date_conflict" as const };
+      return { membership: await closeMembership(tx, open, date, orgId, mandate.userId) };
+    });
+    if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
+    return c.json(result.membership);
+  });
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function closeMembership(tx: Tx, open: Membership, date: string, orgId: string, userId: string) {
+  const [closed] = await tx
+    .update(schema.memberships)
+    .set({ leftAt: date, updatedAt: new Date() })
+    .where(eq(schema.memberships.id, open.id))
+    .returning();
+  await audit(tx, { organizationId: orgId, userId, entity: "membership", entityId: open.id, action: "update", before: open, after: closed });
+  return closed!;
+}

@@ -34,3 +34,54 @@ export const accountSchema = z.object({
   kind: z.enum(accountKinds),
 });
 export type AccountInput = z.infer<typeof accountSchema>;
+
+// Opções iguais às colunas da estatística do rol, para o relatório sair sem conversão.
+export const sexes = ["female", "male"] as const;
+export const sexLabels: Record<(typeof sexes)[number], string> = { female: "Feminino", male: "Masculino" };
+
+export const maritalStatuses = ["single", "married", "divorced", "widowed"] as const;
+export const maritalStatusLabels: Record<(typeof maritalStatuses)[number], string> = {
+  single: "Solteiro(a)",
+  married: "Casado(a)",
+  divorced: "Divorciado(a)",
+  widowed: "Viúvo(a)",
+};
+
+export const educationLevels = ["elementary", "high_school", "technical", "undergraduate", "postgraduate"] as const;
+export const educationLabels: Record<(typeof educationLevels)[number], string> = {
+  elementary: "Fundamental",
+  high_school: "Médio",
+  technical: "Técnico",
+  undergraduate: "Graduação",
+  postgraduate: "Pós-graduação",
+};
+
+export const membershipTypes = ["active", "cooperating"] as const;
+export type MembershipType = (typeof membershipTypes)[number];
+export const membershipTypeLabels: Record<MembershipType, string> = {
+  active: "Sócio ativo",
+  cooperating: "Sócio cooperador",
+};
+
+const isoDate = z.iso.date("Data inválida");
+const optionalText = (max: number) =>
+  z.string().trim().max(max).transform((v) => v || null).nullable().optional();
+
+export const personSchema = z.object({
+  fullName: z.string().trim().min(3, "Informe o nome completo").max(120),
+  email: z.email("E-mail inválido").nullable().optional().or(z.literal("").transform(() => null)),
+  phone: optionalText(30),
+  birthDate: isoDate.nullable().optional(),
+  sex: z.enum(sexes).nullable().optional(),
+  maritalStatus: z.enum(maritalStatuses).nullable().optional(),
+  education: z.enum(educationLevels).nullable().optional(),
+  hasChildren: z.boolean().nullable().optional(),
+  /** Dado sensível (LGPD): visível só para a diretoria. */
+  disability: optionalText(200),
+});
+export type PersonInput = z.infer<typeof personSchema>;
+
+/** Arrolar ou mudar o tipo de sócio a partir de uma data. */
+export const membershipChangeSchema = z.object({ type: z.enum(membershipTypes), date: isoDate });
+/** Desarrolar a partir de uma data. */
+export const membershipLeaveSchema = z.object({ date: isoDate });

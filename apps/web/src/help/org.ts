@@ -6,6 +6,7 @@ export const orgHomeHelp: HelpTopic = {
   steps: [
     "No início do ano, registre os parâmetros decididos em plenária em \"Parâmetros do ano\".",
     "Cadastre as contas onde o dinheiro fica (banco e espécie) em \"Contas\".",
+    "Cadastre os sócios e demais participantes em \"Pessoas\".",
   ],
 };
 

@@ -36,7 +36,7 @@ export function createFixture() {
     },
     async cleanup() {
       if (orgIds.length) {
-        for (const t of [schema.auditLogs, schema.accounts, schema.socialYears, schema.mandates]) {
+        for (const t of [schema.auditLogs, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
           await db.delete(t).where(inArray(t.organizationId, orgIds));
         }
         await db.delete(schema.organizations).where(inArray(schema.organizations.id, orgIds));

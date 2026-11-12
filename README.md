@@ -29,13 +29,15 @@ bun run dev          # api :3000 e web :5173
 cd packages/db && bun --env-file=../../.env run grant-mandate voce@email.com president 2026 "UMP IPN"
 ```
 
-### Instância sempre ativa (Docker)
+Em `bun run dev`, a API reinicia sozinha quando muda algo em `apps/api` ou `packages/`, e o front atualiza na hora (hot reload).
+
+### Instância no Docker (versão de produção)
 
 ```bash
-docker compose --profile full watch
+bun run instance
 ```
 
-Sobe Postgres, API e front em **http://localhost:8080**. As migrations rodam sozinhas quando a API sobe, e a instância é reconstruída automaticamente a cada mudança em `apps/` ou `packages/` (alguns segundos por mudança). O link de acesso aparece no log da API:
+Sobe Postgres, API e front em **http://localhost:8080** e continua rodando em segundo plano, inclusive depois de reiniciar o Docker. As migrations rodam sozinhas quando a API sobe. Para atualizar a instância com o código novo, rode o mesmo comando de novo. O link de acesso aparece no log da API:
 
 ```bash
 docker compose logs -f api
@@ -43,7 +45,7 @@ docker compose logs -f api
 
 As imagens têm duas etapas: a de build instala as dependências e gera o bundle (API) ou os arquivos estáticos (front). A final leva só o resultado: Bun com o bundle para a API, e nginx servindo o front e repassando `/api` para a API.
 
-Para mudanças instantâneas enquanto programa, use `bun run dev` (porta 5173, com hot reload). As duas formas usam o mesmo banco.
+Não usamos `docker compose watch`: no Windows ele dispara reconstruções duplicadas que deixam containers presos. Para acompanhar em tempo real, use `bun run dev`. As duas formas usam o mesmo banco.
 
 `bun test` roda os testes (os de integração precisam do Postgres rodando), `bun run typecheck` checa os tipos de todos os pacotes.
 Depois de mudar `packages/db/src/schema.ts`, rode `bun run db:generate` para criar a migration.

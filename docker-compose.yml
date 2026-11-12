@@ -14,7 +14,8 @@ services:
       interval: 2s
       retries: 15
 
-  # Instância completa: docker compose --profile full watch (reconstrói sozinha quando o código muda).
+  # Instância completa (bun run instance). Sem "compose watch": no Windows ele dispara reconstruções
+  # duplicadas que deixam containers presos; para tempo real use bun run dev.
   api:
     build:
       context: .
@@ -29,10 +30,6 @@ services:
         condition: service_healthy
     restart: unless-stopped
     profiles: ["full"]
-    develop:
-      watch:
-        - { action: rebuild, path: apps/api }
-        - { action: rebuild, path: packages }
 
   web:
     build:
@@ -40,14 +37,8 @@ services:
       dockerfile: apps/web/Dockerfile
     ports:
       - "8080:80"
-    depends_on:
-      - api
     restart: unless-stopped
     profiles: ["full"]
-    develop:
-      watch:
-        - { action: rebuild, path: apps/web, ignore: [node_modules/, dist/] }
-        - { action: rebuild, path: packages/shared }
 
 volumes:
   pgdata:
