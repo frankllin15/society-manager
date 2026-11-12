@@ -1,5 +1,6 @@
 import {
   accountKinds,
+  duesBases,
   educationLevels,
   feeModels,
   mandateRoles,
@@ -8,7 +9,8 @@ import {
   sexes,
   transactionCategoryKeys,
 } from "@sm/shared";
-import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -232,4 +234,32 @@ export const monthClosings = pgTable(
     closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.organizationId, t.year, t.month)],
+);
+
+export const duesBasis = pgEnum("dues_basis", duesBases);
+export const aciStatus = pgEnum("aci_status", ["confirmed", "undone"]);
+
+// Pagamento da ACI à Federação: guarda os números usados no cálculo, que não mudam se o rol mudar depois.
+export const aciPayments = pgTable(
+  "aci_payments",
+  {
+    id: id(),
+    organizationId: orgId(),
+    year: integer("year").notNull(),
+    basis: duesBasis("basis").notNull(),
+    referenceDate: date("reference_date").notNull(),
+    memberCount: integer("member_count").notNull(),
+    minimumWage: bigint("minimum_wage_cents", { mode: "number" }).notNull(),
+    rateBps: integer("rate_bps").notNull(),
+    perMember: bigint("per_member_cents", { mode: "number" }).notNull(),
+    total: bigint("total_cents", { mode: "number" }).notNull(),
+    transactionId: uuid("transaction_id").notNull().references(() => transactions.id),
+    status: aciStatus("status").notNull().default("confirmed"),
+    createdBy: text("created_by").notNull().references(() => authUsers.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    undoneBy: text("undone_by").references(() => authUsers.id),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+  },
+  // Uma ACI confirmada por ano; desfeita, pode ser confirmada de novo.
+  (t) => [uniqueIndex("aci_payments_one_confirmed_idx").on(t.organizationId, t.year).where(sql`status = 'confirmed'`)],
 );

@@ -2,7 +2,12 @@ import type { Cents } from "./money";
 
 // ACI (Anuidade por Contribuição Individual) paga à Federação.
 // Base: só sócios ativos que contribuíram, ou todos os sócios ativos.
-export type DuesBasis = "contributors" | "allActive";
+export const duesBases = ["contributors", "allActive"] as const;
+export type DuesBasis = (typeof duesBases)[number];
+export const duesBasisLabels: Record<DuesBasis, string> = {
+  contributors: "Só sócios ativos que contribuíram",
+  allActive: "Todos os sócios ativos",
+};
 
 export interface DuesInput {
   basis: DuesBasis;
@@ -15,13 +20,16 @@ export interface DuesInput {
 
 export interface DuesResult {
   memberCount: number;
+  /** Valor por sócio antes do arredondamento (em centavos), só para exibição. */
+  exactPerMember: Cents;
   perMember: Cents;
   total: Cents;
 }
 
 export function calculateFederationDues(input: DuesInput): DuesResult {
   const memberCount = input.basis === "contributors" ? input.contributingMembers : input.activeMembers;
-  // Arredonda por sócio e depois multiplica, como a diretoria calcula na mão.
-  const perMember = Math.round((input.minimumWage * input.rateBps) / 10_000);
-  return { memberCount, perMember, total: perMember * memberCount };
+  const exact = (input.minimumWage * input.rateBps) / 10_000;
+  // Regra da ACI: arredonda o valor por sócio ao real mais próximo (R$ 32,42 → R$ 32,00; R$ 32,50 → R$ 33,00) e depois multiplica.
+  const perMember = Math.round(exact / 100) * 100;
+  return { memberCount, exactPerMember: Math.round(exact), perMember, total: perMember * memberCount };
 }

@@ -97,10 +97,12 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Lançamentos ligados à verba
 
 ### ACI (Anuidade por Contribuição Individual)
-- [ ] Simulação das duas bases lado a lado, com saldo depois da ACI
-- [ ] Confirmação: grava os valores usados e gera o lançamento de saída
-- [ ] Estorno com lançamento inverso
-- [ ] Auxílio do Conselho ligado à ACI
+- [x] Simulação das duas bases lado a lado, com saldo depois da ACI e aviso quando falta dinheiro (data de referência escolhida)
+- [x] Confirmação: grava os valores usados e gera o lançamento de saída; uma por ano
+- [x] Arredondamento automático do valor por sócio ao real mais próximo (antes de multiplicar)
+- [x] Valor informado diferente do calculado (ex.: ajuste cobrado pela Federação), com alerta recomendando o calculado e, para diferença no número de sócios, corrigir o cadastro; o calculado fica guardado ao lado
+- [x] Desfazer confirmação (tira o lançamento do Caixa; o lançamento não pode ser alterado nem excluído pelo Caixa)
+- [ ] Auxílio do Conselho ligado à ACI (hoje é lançado no Caixa como "Verba do Conselho", sem vínculo)
 
 ### Relatórios
 - [ ] Estatística calculada (faixa etária pela data de nascimento, sexo, estado civil, escolaridade, tipo de sócio)

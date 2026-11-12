@@ -16,6 +16,7 @@ export async function apiError(res: Response): Promise<Error> {
     invalid_reference: "Conta ou pessoa inválida para esta sociedade.",
     use_transfer: "Transferências entre contas são lançadas em \"Transferir entre contas\" e só mudam apagando e lançando de novo.",
     transfer_same_account: "As duas pernas da transferência não podem ficar na mesma conta.",
+    use_aci: "Este lançamento é o pagamento da ACI. Para mudar, use \"Desfazer confirmação\" na tela ACI.",
     use_monthly_fees: "Mensalidades são registradas na tela Mensalidades, para ficarem ligadas aos meses pagos.",
   };
   return new Error(messages[body.error ?? ""] ?? "Não foi possível concluir. Confira os dados e tente novamente.");

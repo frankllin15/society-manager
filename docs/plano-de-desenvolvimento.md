@@ -30,8 +30,8 @@ Cada ano usou um formato diferente: formulário com planilha em 2023, documento 
 |---|---|
 | Contribuição dos sócios | Escolhida por ano, nos Parâmetros: **mensalidade** (valor fixo por mês; um pagamento pode cobrir vários meses), **anuidade** (um pagamento por ano, igual ao valor da ACI por sócio) ou **sem cobrança**. Só o sócio ativo contribui. |
 | Cooperador | Não paga mensalidade. Se pagar, o valor é lançado como doação. |
-| ACI (Anuidade por Contribuição Individual) | Valor pago à Federação: percentual do salário mínimo por sócio, definido a cada ano (3% em 2023, 2% em 2026). A diretoria escolhe a base: só os ativos que contribuíram, ou todos os ativos. Pode haver auxílio do Conselho. |
-| Confirmação da ACI | Simulado → confirmado (grava base, quantidade, % e salário mínimo e gera o lançamento de saída) → estornado (gera um lançamento inverso). |
+| ACI (Anuidade por Contribuição Individual) | Valor pago à Federação: percentual do salário mínimo por sócio, arredondado ao real mais próximo (R$ 32,42 → R$ 32,00) antes de multiplicar, definido a cada ano (3% em 2023, 2% em 2026). A diretoria escolhe a base: só os ativos que contribuíram, ou todos os ativos. Pode haver auxílio do Conselho. |
+| Confirmação da ACI | Simulado → confirmado (grava base, quantidade, % e salário mínimo e gera o lançamento de saída) → desfeito (o lançamento sai do Caixa; serve para confirmação feita por engano). Os sócios contados são os ativos na data de referência; "contribuíram" = pagaram algum período no ano. |
 | Contas | Somente conta bancária ou dinheiro em espécie. |
 | Dinheiro de terceiros | É marcado no lançamento e fica fora do resultado. |
 | Relatórios | São gerados com uma data de corte, porque o relatório é apresentado na 3ª Plenária, antes do fim do ano. |
@@ -56,7 +56,7 @@ Cada ano usou um formato diferente: formulário com planilha em 2023, documento 
 | Caixa | Visualização em tabela, estilo planilha, com edição na célula. Contas, transferências, comprovantes, filtros, totais e saldo acumulado. |
 | Mensalidades | Pagamento ligado aos meses que cobre e painel de adimplência. |
 | Verbas | Verba do Conselho com valor aprovado, recebido, gasto e devolvido. |
-| ACI | Simulação das duas bases, confirmação e estorno. |
+| ACI | Simulação das duas bases, confirmação e desfazer. |
 | Atividades | Calendário, registro do que aconteceu, presença (sócios e não sócios), quem ministrou e gastos ligados. |
 | Relatórios | Relatório de atividades, relatório financeiro e estatística, exportados em PDF e DOCX. |
 | Área do sócio | O sócio vê as próprias mensalidades, o calendário e atualiza o cadastro. Notificações ficam para o futuro. |

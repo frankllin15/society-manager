@@ -117,12 +117,12 @@ describe("fee models", () => {
     expect((await setModel(2024, "annual")).status).toBe(200);
     const g = await grid2024();
     expect(g.feeModel).toBe("annual");
-    expect(g.annualFee).toBe(3_242);
+    expect(g.annualFee).toBe(3_200);
     expect(g.rows.find((r) => r.personId === israel)).toMatchObject({ due: 1, paidDue: 0, engagement: "none" });
 
-    expect((await pay2024({ amount: 3_242, coverages: [{ personId: israel, months: [4] }] })).status).toBe(409);
-    expect((await pay2024({ amount: 3_242, coverages: [{ personId: israel, months: [0] }] })).status).toBe(201);
-    expect((await pay2024({ amount: 3_242, coverages: [{ personId: israel, months: [0] }] })).status).toBe(409);
+    expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [4] }] })).status).toBe(409);
+    expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [0] }] })).status).toBe(201);
+    expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [0] }] })).status).toBe(409);
     expect((await grid2024()).rows.find((r) => r.personId === israel)).toMatchObject({ due: 1, paidDue: 1, engagement: "full" });
   });
 

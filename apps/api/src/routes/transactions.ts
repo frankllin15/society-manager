@@ -36,6 +36,15 @@ async function referencesBelongToOrg(tx: Tx, orgId: string, input: Partial<Trans
   return true;
 }
 
+// Lançamento gerado por uma ACI confirmada: os números ficaram gravados na ACI, então só a tela da ACI pode desfazer.
+async function isConfirmedAci(tx: Tx, id: string) {
+  const [row] = await tx
+    .select({ id: schema.aciPayments.id })
+    .from(schema.aciPayments)
+    .where(and(eq(schema.aciPayments.transactionId, id), eq(schema.aciPayments.status, "confirmed")));
+  return !!row;
+}
+
 const withDirection = <T extends Partial<TransactionInput>>(input: T) =>
   input.category ? { ...input, direction: transactionCategories[input.category].direction } : input;
 
@@ -140,6 +149,7 @@ export const transactionRoutes = new Hono<TenantEnv>()
       // Vale para a data atual e para a nova: não dá para tirar nem colocar lançamento num mês fechado.
       const closed = await closedMonthAmong(tx, orgId, [before.date, input.date]);
       if (closed) return { error: "month_closed" as const, month: closed };
+      if (await isConfirmedAci(tx, before.id)) return { error: "use_aci" as const };
       if (!(await referencesBelongToOrg(tx, orgId, input))) return { error: "invalid_reference" as const };
       // Trocar de/para mensalidade deixaria meses pagos sem lançamento (ou o contrário).
       if (input.category && input.category !== before.category && (input.category === "monthly_fee" || before.category === "monthly_fee")) {
@@ -191,6 +201,7 @@ export const transactionRoutes = new Hono<TenantEnv>()
       if (!before) return false;
       const closed = await closedMonthAmong(tx, orgId, [before.date]);
       if (closed) return closed;
+      if (await isConfirmedAci(tx, before.id)) return "use_aci" as const;
       // Apagar uma perna da transferência apaga a outra junto, para o saldo não ficar torto.
       if (before.transferId) {
         const legs = await tx
@@ -217,6 +228,7 @@ export const transactionRoutes = new Hono<TenantEnv>()
       });
       return true;
     });
+    if (deleted === "use_aci") return c.json({ error: "use_aci" }, 400);
     if (typeof deleted === "string") return c.json({ error: "month_closed", month: deleted }, 409);
     return deleted ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });

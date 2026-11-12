@@ -92,8 +92,7 @@ export function YearPage() {
 
   const wage = parseBRL(form.minimumWage);
   const rate = parsePercent(form.duesRate);
-  const annualFee =
-    wage && rate !== null ? calculateFederationDues({ basis: "allActive", activeMembers: 1, contributingMembers: 1, minimumWage: wage, rateBps: rate }).perMember : null;
+  const aci = wage && rate !== null ? calculateFederationDues({ basis: "allActive", activeMembers: 1, contributingMembers: 1, minimumWage: wage, rateBps: rate }) : null;
 
   const set = (key: Exclude<keyof typeof form, "feeModel">) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
 
@@ -129,7 +128,14 @@ export function YearPage() {
         {form.feeModel === "annual" && (
           <p className="text-sm text-zinc-600">
             Anuidade por sócio:{" "}
-            {annualFee === null ? "preencha o salário mínimo e o % da ACI" : <strong>{formatBRL(annualFee)}</strong>} (o mesmo valor por sócio da ACI paga à Federação).
+            {aci === null ? (
+              "preencha o salário mínimo e o % da ACI"
+            ) : (
+              <>
+                <strong>{formatBRL(aci.perMember)}</strong> ({formatBRL(aci.exactPerMember)} arredondado ao real mais próximo)
+              </>
+            )}{" "}
+            — o mesmo valor por sócio da ACI paga à Federação.
           </p>
         )}
 
