@@ -2,6 +2,8 @@
 
 Plataforma de gestão para sociedades internas (UMP, UPH, SAF…): sócios, caixa, mensalidades, repasse à Federação, atividades e relatórios.
 
+Documentos do projeto ficam em [`docs/`](docs): [plano de desenvolvimento](docs/plano-de-desenvolvimento.md) e [checklist](docs/checklist.md).
+
 ## Estrutura
 
 ```

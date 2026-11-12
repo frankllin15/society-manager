@@ -1,0 +1,102 @@
+# Checklist de desenvolvimento
+
+Marque com `[x]` o que estiver concluído, e anote o commit ou PR ao lado quando fizer sentido. O contexto de cada fase está no [plano de desenvolvimento](plano-de-desenvolvimento.md).
+
+Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`staticData.help` com objetivo, passo a passo e glossário).
+
+## Fase 0: Esqueleto
+
+- [x] Monorepo com workspaces do Bun e TypeScript (`42f41ad`)
+- [x] Postgres no Docker Compose e migration inicial (`42f41ad`)
+- [x] API Hono com `/api/health` e cliente tipado (`42f41ad`)
+- [x] Web com TanStack Router e Query e painel de ajuda por rota (`42f41ad`)
+- [x] Cálculo do repasse em `shared`, com testes (`42f41ad`)
+- [x] Quebras de linha LF fixadas com `.gitattributes` (`e4e54e0`)
+- [x] Pasta `docs` com o plano e esta checklist
+
+## Fase 1: MVP (meta: janeiro de 2027)
+
+### Base
+- [ ] Login com Better Auth (link no e-mail)
+- [ ] Organizações e mandatos (cargo + ano) com permissões
+- [ ] Middleware que filtra os dados por sociedade, com teste que impede uma sociedade de ler dados de outra
+- [ ] Histórico de alterações (quem, o quê, valor anterior e novo, quando)
+- [ ] Layout com menu e navegação
+- [ ] Tratamento de erros e validação com Zod compartilhada entre API e web
+
+### Parâmetros do ano
+- [ ] Cadastro do ano social: valor da mensalidade, salário mínimo, % do repasse, saldo inicial
+- [ ] Tela de ajuda explicando cada parâmetro e onde ele é decidido (plenária)
+
+### Pessoas e sócios
+- [ ] CRUD de pessoas
+- [ ] Vínculo de sócio com tipo (ativo ou cooperador) e período
+- [ ] Ficha cadastral por link público, com fila de aprovação pela diretoria
+- [ ] Restringir dados sensíveis (deficiência, contato) à diretoria
+- [ ] Importação do rol de 2026, com conferência de nomes duplicados
+
+### Caixa
+- [ ] Contas (banco e espécie) e transferência entre contas
+- [ ] Categorias fixas de lançamento
+- [ ] Tabela estilo planilha: edição na célula, teclado, linha nova no fim, salvamento por célula
+- [ ] Filtros (mês, categoria, atividade), linha de totais e saldo acumulado
+- [ ] Marcação de dinheiro de terceiros fora do resultado
+- [ ] Exclusão lógica
+- [ ] Fechamento e reabertura de mês (reabertura só pelo presidente, com registro)
+
+### Comprovantes
+- [ ] Interface `StorageProvider` em `packages/storage`
+- [ ] Adaptador local/MinIO para desenvolvimento
+- [ ] Adaptador Google Drive (OAuth por sociedade, escopo `drive.file`, token criptografado)
+- [ ] Tela de configuração do provedor por sociedade
+- [ ] Comprovante como link externo (para os dados antigos)
+
+### Mensalidades
+- [ ] Lançamento de pagamento ligado aos meses cobertos (1 pagamento cobre N meses)
+- [ ] Bloqueio de mensalidade para quem não era sócio ativo no mês, com sugestão de lançar como doação
+- [ ] Painel de adimplência: pagou tudo, mais da metade, menos da metade, nada
+
+## Fase 2: Gestão completa
+
+### Atividades
+- [ ] Cadastro de atividade (data, local, descrição, ênfase, parceiros, recorrente)
+- [ ] Presença de sócios e não sócios, com papel (participante, ministrante, organizador)
+- [ ] Gastos ligados à atividade
+- [ ] Calendário
+
+### Verbas
+- [ ] Verba do Conselho: aprovado, recebido, gasto, devolvido
+- [ ] Lançamentos ligados à verba
+
+### Repasse
+- [ ] Simulação das duas bases lado a lado, com saldo depois do repasse
+- [ ] Confirmação: grava os valores usados e gera o lançamento de saída
+- [ ] Estorno com lançamento inverso
+- [ ] Auxílio do Conselho ligado ao repasse
+
+### Relatórios
+- [ ] Estatística calculada (faixa etária pela data de nascimento, sexo, estado civil, escolaridade, tipo de sócio)
+- [ ] Relatório financeiro com data de corte
+- [ ] Relatório de atividades no formato de 2026 (com campos de texto livre para alvos e considerações)
+- [ ] Exportação em PDF e DOCX
+
+## Fase 3: Área do sócio
+
+- [ ] Login do sócio
+- [ ] Minhas mensalidades
+- [ ] Calendário de atividades
+- [ ] Atualização do próprio cadastro
+
+## Fase 4: Outras sociedades
+
+- [ ] Cadastro de nova sociedade (onboarding)
+- [ ] Publicação do app OAuth do Google (verificação da marca)
+- [ ] Notificações de atividades
+- [ ] Visão consolidada da Federação (avaliar)
+
+## Infra e qualidade (contínuo)
+
+- [ ] CI rodando testes e typecheck
+- [ ] Dockerfile do web
+- [ ] Deploy e backup do banco
+- [ ] Política de privacidade (LGPD)
