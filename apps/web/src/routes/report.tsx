@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, apiError } from "../api";
+import { useOrgYear } from "../org-year";
 import { dateRange } from "./activities";
 import { formatDate } from "./people";
 
@@ -63,9 +64,10 @@ const boardSentence = (list: { role: MandateRole; name: string; email: string }[
 export function ReportPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/report" });
   const queryClient = useQueryClient();
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
+  // Trocar o ano no topo volta a data de corte para o padrão do ano.
+  useEffect(() => setDate(null), [year]);
   const [showDetail, setShowDetail] = useState(false);
   const [texts, setTexts] = useState({ goals: "", closing: "" });
 
@@ -118,19 +120,6 @@ export function ReportPage() {
     <main className="min-w-0 max-w-4xl">
       <div className="flex flex-wrap items-end gap-3 print:hidden">
         <h1 className="mb-0 w-full">Relatório anual</h1>
-        <div className="grid gap-1">
-          <label htmlFor="report-year" className="mt-0">Ano</label>
-          <select
-            id="report-year"
-            value={year}
-            onChange={(e) => {
-              setYear(Number(e.target.value));
-              setDate(null);
-            }}
-          >
-            {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-        </div>
         <div className="grid gap-1">
           <label htmlFor="report-date" className="mt-0">Dados até</label>
           <input id="report-date" type="date" value={r?.date ?? ""} onChange={(e) => e.target.value && setDate(e.target.value)} />

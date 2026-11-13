@@ -1,5 +1,6 @@
-import { createRootRoute, createRoute, createRouter, Outlet, redirect } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
 import { authClient } from "./auth-client";
+import { FeedbackProvider } from "./components/Feedback";
 import { HelpPanel } from "./components/HelpPanel";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
@@ -39,23 +40,25 @@ import { YearPage } from "./routes/year";
 function Shell() {
   const session = authClient.useSession();
   return (
-    <>
-      <header className="flex items-center justify-between gap-4 border-b border-zinc-300 px-4 py-3 print:hidden">
-        <strong>Gestão da Sociedade</strong>
+    <FeedbackProvider>
+      <header className="navbar gap-4 border-b border-base-300 bg-base-100 px-4 print:hidden">
+        <Link to="/" className="text-lg font-bold text-base-content no-underline hover:no-underline">Gestão da Sociedade</Link>
         {session.data && (
-          <span className="flex items-center gap-2 text-sm">
-            {session.data.user.email}{" "}
-            <button type="button" onClick={() => authClient.signOut().then(() => window.location.assign("/login"))}>
+          <span className="ml-auto flex items-center gap-2 text-sm">
+            <span className="hidden sm:inline">{session.data.user.email}</span>
+            <button type="button" className="btn-ghost" onClick={() => authClient.signOut().then(() => window.location.assign("/login"))}>
               Sair
             </button>
           </span>
         )}
       </header>
-      <div className="grid gap-6 p-4 md:grid-cols-[1fr_auto]">
-        <Outlet />
+      <div className="mx-auto grid max-w-screen-2xl grid-cols-[minmax(0,1fr)] gap-6 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0">
+          <Outlet />
+        </div>
         <HelpPanel />
       </div>
-    </>
+    </FeedbackProvider>
   );
 }
 

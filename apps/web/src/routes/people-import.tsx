@@ -93,7 +93,7 @@ export function PeopleImportPage() {
           {parsed.ignoredColumns.length > 0 && (
             <p className="text-sm text-zinc-600">Colunas ignoradas: {parsed.ignoredColumns.join(", ")}.</p>
           )}
-          <div className="my-3 overflow-x-auto">
+          <div className="relative my-3 overflow-x-auto">
             <table className="w-full min-w-[48rem] border-collapse text-left text-sm [&_td]:border-b [&_td]:border-zinc-200 [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_th]:border-b [&_th]:border-zinc-300 [&_th]:px-2 [&_th]:py-1">
               <thead>
                 <tr>

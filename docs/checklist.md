@@ -130,6 +130,30 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [ ] Notificações de atividades
 - [ ] Visão consolidada da Federação (avaliar)
 
+## Visual e UX
+
+Premissa: quem usa pode ter pouca intimidade com tecnologia. Interface amigável e didática, menus à vista e atalhos entre as funções.
+
+### Base
+- [x] DaisyUI 5 com tema próprio (cores com sentido fixo: verde entrada/pago, vermelho saída/atraso, âmbar aviso)
+- [x] Botões e caixas de marcação no visual do daisyUI por padrão; o botão de envio do formulário é o principal; `data-bare` para célula ou ícone
+- [x] Menu agrupado no topo por assunto (Início, Dinheiro, Pessoas, Atividades, Relatório anual, Configurações), com as telas do assunto logo abaixo, sem menu escondido
+- [x] Ano único no topo, valendo para todas as telas; aviso destacado com "Voltar para o ano atual" quando outro ano está escolhido; guardado só na aba
+- [x] Diretoria de anos anteriores só para consulta (incluir e remover só no ano atual e no eleito)
+- [x] Confirmação na própria página (no lugar da janela do navegador), com Cancelar em foco e botão que diz a ação
+- [x] Avisos de sucesso (pagamento registrado, pagamento desfeito)
+- [x] Página sem rolagem lateral no celular (tabelas largas rolam dentro do quadro)
+
+### Próximos passos
+- [ ] Início com pendências (fichas, atrasos, mês não fechado, lançamentos sem comprovante, ACI, parâmetros do próximo ano), números do momento e ações rápidas
+- [ ] Guia de primeiro uso para sociedade nova
+- [ ] Atalhos entre funções (pessoa ↔ contribuições e atividades; Caixa ↔ Contribuições; atividade → lançar gasto)
+- [ ] Explicação de uma frase abaixo do título de cada tela
+- [ ] Avisos de sucesso nas demais ações (lançamentos, cadastros, verbas, atividades)
+- [ ] Revisar os textos dos botões (verbo + objeto) e siglas com explicação
+- [ ] Caixa em cartões no celular
+- [ ] Teste com 2 ou 3 pessoas da diretoria (registrar mensalidade, lançar despesa com comprovante, gerar relatório)
+
 ## Infra e qualidade (contínuo)
 
 - [ ] CI rodando testes e typecheck

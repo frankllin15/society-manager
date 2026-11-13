@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
 import { formatDate } from "./people";
 
 type Payload = Record<string, unknown>;
@@ -34,6 +35,7 @@ function Fields({ payload }: { payload: Payload }) {
 }
 
 export function RegistrationsPage() {
+  const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/registrations" });
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "registrations"];
@@ -105,10 +107,10 @@ export function RegistrationsPage() {
               </button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => window.confirm("Gerar um link novo? O link atual deixa de funcionar.") && link.mutate("create")}>
+              <button type="button" onClick={() => void ask({ message: "Gerar um link novo? O link atual deixa de funcionar.", confirmLabel: "Gerar novo link" }).then((ok) => ok && link.mutate("create"))}>
                 Gerar novo link
               </button>
-              <button type="button" onClick={() => window.confirm("Desativar a ficha? O link atual deixa de funcionar.") && link.mutate("disable")}>
+              <button type="button" onClick={() => void ask({ message: "Desativar a ficha? O link atual deixa de funcionar.", confirmLabel: "Desativar", danger: true }).then((ok) => ok && link.mutate("disable"))}>
                 Desativar
               </button>
             </div>
@@ -145,7 +147,7 @@ export function RegistrationsPage() {
                 <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, action: "approve" })}>
                   {r.suggestedPerson ? "Criar como pessoa nova" : "Aprovar e cadastrar"}
                 </button>
-                <button type="button" disabled={decide.isPending} onClick={() => window.confirm(`Descartar a ficha de ${name}?`) && decide.mutate({ id: r.id, action: "reject" })}>
+                <button type="button" disabled={decide.isPending} onClick={() => void ask({ message: `Descartar a ficha de ${name}?`, confirmLabel: "Descartar", danger: true }).then((ok) => ok && decide.mutate({ id: r.id, action: "reject" }))}>
                   Descartar
                 </button>
               </div>

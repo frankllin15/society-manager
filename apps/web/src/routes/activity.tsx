@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
 import { formatDate } from "./people";
 
 type FormState = { title: string; startDate: string; endDate: string; location: string; emphasis: string; partners: string; description: string; recurring: boolean };
@@ -118,6 +119,7 @@ export function NewActivityPage() {
 }
 
 export function ActivityPage() {
+  const { confirm: ask } = useFeedback();
   const { orgId, activityId } = useParams({ from: "/authed/orgs/$orgId/activities/$activityId" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -269,7 +271,7 @@ export function ActivityPage() {
         type="button"
         className="mt-8"
         disabled={remove.isPending}
-        onClick={() => window.confirm(`Excluir "${a.title}"? A presença é apagada e os lançamentos continuam no Caixa, sem a ligação.`) && remove.mutate()}
+        onClick={() => void ask({ message: `Excluir "${a.title}"? A presença é apagada e os lançamentos continuam no Caixa, sem a ligação.`, confirmLabel: "Excluir atividade", danger: true }).then((ok) => ok && remove.mutate())}
       >
         Excluir atividade
       </button>

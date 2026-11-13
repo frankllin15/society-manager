@@ -2,6 +2,7 @@ import { attachmentMaxBytes, attachmentTypes } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useId } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "./Feedback";
 
 type Attachment = { id: string; fileName: string; provider: string };
 
@@ -20,6 +21,7 @@ export function AttachmentsCell(props: {
   onError: (message: string) => void;
 }) {
   const { orgId, transactionId, description, attachments, onChange, onError } = props;
+  const { confirm: ask } = useFeedback();
   const inputId = useId();
 
   const upload = useMutation({
@@ -56,9 +58,10 @@ export function AttachmentsCell(props: {
           </a>
           <button
             type="button"
-            className="border-0 bg-transparent px-1 py-0 text-zinc-500"
+            data-bare
+            className="cursor-pointer border-0 bg-transparent px-1 py-0 text-zinc-500"
             aria-label={`Remover comprovante ${a.fileName} de ${description}`}
-            onClick={() => window.confirm(`Remover o comprovante "${a.fileName}"?`) && remove.mutate(a.id)}
+            onClick={() => void ask({ message: `Remover o comprovante "${a.fileName}"?`, confirmLabel: "Remover comprovante", danger: true }).then((ok) => ok && remove.mutate(a.id))}
           >
             ×
           </button>

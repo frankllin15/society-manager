@@ -13,6 +13,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
+import { useOrgYear } from "../org-year";
 import { formatDate } from "./people";
 
 const monthShort = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -22,8 +24,7 @@ const titles: Record<FeeModel, string> = { monthly: "Mensalidades", annual: "Anu
 
 export function MonthlyFeesPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/monthly-fees" });
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
   const [payingFor, setPayingFor] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
 
@@ -33,10 +34,6 @@ export function MonthlyFeesPage() {
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="mb-0">{titles[grid.data?.feeModel ?? "monthly"]}</h1>
-        <label htmlFor="fees-year" className="mt-0">Ano</label>
-        <select id="fees-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
       </div>
 
       {grid.isPending && <p>Carregando…</p>}
@@ -75,7 +72,7 @@ export function MonthlyFeesPage() {
               <Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link>.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[56rem] border-collapse text-sm">
                 <thead>
                   <tr>
@@ -106,7 +103,8 @@ export function MonthlyFeesPage() {
                               // O ✓ abre o pagamento, para conferir ou desfazer.
                               <button
                                 type="button"
-                                className="border-0 bg-transparent px-1 text-green-700 hover:underline"
+                                data-bare
+                                className="cursor-pointer border-0 bg-transparent px-1 text-green-700 hover:underline"
                                 onClick={() => { setPayingFor(null); setViewing(paidBy); }}
                                 aria-label={`${r.fullName}, ${periodName(m, year)}: pago. Ver pagamento`}
                               >
@@ -168,6 +166,7 @@ function useFeeGrid(orgId: string, year: number, enabled = true) {
 const periodText = (month: number, year: number) => (month === ANNUAL_PERIOD ? `anuidade ${year}` : `${monthShort[month - 1]}/${year}`);
 
 function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transactionId: string; onDone: () => void }) {
+  const { confirm: ask, toast } = useFeedback();
   const queryClient = useQueryClient();
   const payment = useQuery({
     queryKey: ["orgs", orgId, "monthly-fees", "payment", transactionId],
@@ -186,6 +185,7 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
     onSuccess: () => {
       // Fecha antes de atualizar: o pagamento não existe mais e a consulta dele daria 404.
       onDone();
+      toast("Pagamento desfeito. Os meses voltaram a ficar em aberto.");
       queryClient.removeQueries({ queryKey: ["orgs", orgId, "monthly-fees", "payment", transactionId] });
       void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "monthly-fees"] });
       void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] });
@@ -226,7 +226,7 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
             <button
               type="button"
               disabled={undo.isPending}
-              onClick={() => window.confirm(`Desfazer o pagamento de ${formatBRL(p.amount)} de ${formatDate(p.date)}? O lançamento sai do Caixa e os meses voltam a ficar em aberto.`) && undo.mutate()}
+              onClick={() => void ask({ message: `Desfazer o pagamento de ${formatBRL(p.amount)} de ${formatDate(p.date)}? O lançamento sai do Caixa e os meses voltam a ficar em aberto.`, confirmLabel: "Desfazer pagamento", danger: true }).then((ok) => ok && undo.mutate())}
             >
               {undo.isPending ? "Desfazendo…" : "Desfazer pagamento"}
             </button>
@@ -265,6 +265,7 @@ const feeErrors: Record<string, string> = {
 function PaymentForm(props: { orgId: string; year: number; personId: string; grid: GridData; onDone: () => void }) {
   const { orgId, year, personId, grid, onDone } = props;
   const queryClient = useQueryClient();
+  const { toast } = useFeedback();
   const person = grid.rows.find((r) => r.personId === personId)!;
   const open = (id: string) => openPeriods(grid, id);
   const annual = grid.feeModel === "annual";
@@ -314,6 +315,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
         queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] }),
       ]);
       onDone();
+      toast(`Pagamento de ${person.fullName} registrado. Ele já aparece no Caixa.`);
     },
     onError: (e: Error) => setError(e.message),
   });

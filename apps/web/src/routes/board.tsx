@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
+import { useOrgYear } from "../org-year";
 import { authClient } from "../auth-client";
 
 const boardErrors: Record<string, string> = {
@@ -17,11 +19,14 @@ async function boardError(res: Response) {
 }
 
 export function BoardPage() {
+  const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/board" });
   const queryClient = useQueryClient();
   const session = authClient.useSession();
   const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
+  // Só a diretoria atual e a eleita podem ser alteradas; as anteriores ficam para consulta.
+  const editable = year === currentYear || year === currentYear + 1;
   const [draft, setDraft] = useState<{ email: string; role: MandateRole }>({ email: "", role: "vice_president" });
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const queryKey = ["orgs", orgId, "board", year];
@@ -75,12 +80,7 @@ export function BoardPage() {
   return (
     <main>
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">Diretoria</h1>
-        <label htmlFor="board-year" className="mt-0">Ano</label>
-        <select id="board-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          <option value={currentYear}>{currentYear} (atual)</option>
-          <option value={currentYear + 1}>{currentYear + 1} (eleita)</option>
-        </select>
+        <h1 className="mb-0">Diretoria {year}{year === currentYear + 1 ? " (eleita)" : ""}</h1>
       </div>
 
       {board.isPending && <p>Carregando…</p>}
@@ -103,11 +103,11 @@ export function BoardPage() {
                   <td>{roleLabels[m.role]}</td>
                   <td>{m.email}</td>
                   <td>
-                    {m.userId !== session.data?.user.id && (
+                    {editable && m.userId !== session.data?.user.id && (
                       <button
                         type="button"
                         aria-label={`Remover ${m.email} da diretoria ${year}`}
-                        onClick={() => window.confirm(`Remover ${m.email} da diretoria ${year}?`) && remove.mutate(m.id)}
+                        onClick={() => void ask({ message: `Remover ${m.email} da diretoria ${year}?`, confirmLabel: "Remover", danger: true }).then((ok) => ok && remove.mutate(m.id))}
                       >
                         Remover
                       </button>
@@ -119,6 +119,8 @@ export function BoardPage() {
         </table>
       )}
 
+      {!editable && <p className="mt-4">A diretoria de {year} fica só para consulta. Para incluir alguém, escolha {currentYear} ou {currentYear + 1} no topo.</p>}
+      {editable && (
       <section aria-labelledby="board-add-title">
         <h2 id="board-add-title">Incluir na diretoria {year}</h2>
         <form onSubmit={submit} className="grid max-w-sm gap-1 [&>button]:mt-4 [&>button]:justify-self-start">
@@ -131,6 +133,7 @@ export function BoardPage() {
           <button type="submit" disabled={add.isPending}>{add.isPending ? "Incluindo…" : "Incluir e enviar convite"}</button>
         </form>
       </section>
+      )}
       {message && <p role={message.kind === "error" ? "alert" : "status"} className="mt-2">{message.text}</p>}
     </main>
   );

@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { useOrgYear } from "../org-year";
 
 const currentYear = new Date().getFullYear();
 const empty = { feeModel: "monthly" as FeeModel, monthlyFee: "", minimumWage: "", duesRate: "", openingBalance: "0,00" };
@@ -29,7 +30,7 @@ const fieldLabels: Record<string, string> = {
 export function YearPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/year" });
   const queryClient = useQueryClient();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -98,14 +99,8 @@ export function YearPage() {
 
   return (
     <main>
-      <h1>Parâmetros do ano</h1>
+      <h1>Parâmetros de {year}</h1>
       <form onSubmit={submit} className="grid max-w-sm gap-1 [&>button]:mt-4 [&>button]:justify-self-start">
-        <label htmlFor="year">Ano</label>
-        <select id="year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {[currentYear + 1, currentYear, currentYear - 1].map((y) => (
-            <option key={y} value={y}>{y}</option>
-          ))}
-        </select>
 
         <label htmlFor="feeModel">Contribuição dos sócios ativos</label>
         <select id="feeModel" value={form.feeModel} onChange={(e) => setForm({ ...form, feeModel: e.target.value as FeeModel })}>

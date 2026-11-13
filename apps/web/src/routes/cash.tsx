@@ -16,6 +16,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
+import { useOrgYear } from "../org-year";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EditableCell } from "../components/EditableCell";
 import { formatDate } from "./people";
@@ -36,10 +38,11 @@ const headClass = "border-b border-zinc-300 px-2 py-2 text-left text-sm font-sem
 type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string; thirdParty: boolean };
 
 export function CashPage() {
+  const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash" });
   const queryClient = useQueryClient();
   const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
   const [month, setMonth] = useState(new Date().getMonth()); // 0-11, ou -1 para o ano todo
   const queryKey = ["orgs", orgId, "transactions", year];
 
@@ -173,10 +176,6 @@ export function CashPage() {
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="mb-0">Caixa</h1>
-        <label htmlFor="cash-year" className="mt-0">Ano</label>
-        <select id="cash-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {[currentYear, currentYear - 1, currentYear - 2].map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
         <label htmlFor="cash-month" className="mt-0">Período</label>
         <select id="cash-month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
           <option value={-1}>Ano todo</option>
@@ -219,7 +218,7 @@ export function CashPage() {
 
       {accountOptions.length > 1 && <TransferForm orgId={orgId} accountOptions={accountOptions} onDone={refresh} onError={setError} />}
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[88rem] border-collapse text-sm">
           <thead>
             <tr>
@@ -338,11 +337,13 @@ export function CashPage() {
                       type="button"
                       aria-label={`Excluir ${t.description}`}
                       onClick={() =>
-                        window.confirm(
-                          t.transferId
+                        void ask({
+                          message: t.transferId
                             ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
                             : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
-                        ) && remove.mutate(t.id)
+                          confirmLabel: "Excluir",
+                          danger: true,
+                        }).then((ok) => ok && remove.mutate(t.id))
                       }
                     >
                       Excluir
@@ -575,13 +576,14 @@ function MonthStatus(props: {
   onToggle: (close: boolean) => void;
 }) {
   const { label, closing, pending, onToggle } = props;
+  const { confirm: ask } = useFeedback();
   return closing ? (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
       <span>
         <strong>{label} está fechado</strong> desde {new Date(closing.closedAt).toLocaleDateString("pt-BR")} ({closing.closedBy}). Os lançamentos deste mês
         não podem ser criados, alterados nem excluídos.
       </span>
-      <button type="button" disabled={pending} onClick={() => window.confirm(`Reabrir ${label}? A reabertura fica registrada no histórico.`) && onToggle(false)}>
+      <button type="button" disabled={pending} onClick={() => void ask({ message: `Reabrir ${label}? A reabertura fica registrada no histórico.`, confirmLabel: "Reabrir mês" }).then((ok) => ok && onToggle(false))}>
         Reabrir mês
       </button>
     </div>
@@ -591,7 +593,7 @@ function MonthStatus(props: {
       <button
         type="button"
         disabled={pending}
-        onClick={() => window.confirm(`Fechar ${label}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`) && onToggle(true)}
+        onClick={() => void ask({ message: `Fechar ${label}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`, confirmLabel: "Fechar mês" }).then((ok) => ok && onToggle(true))}
       >
         Fechar mês
       </button>

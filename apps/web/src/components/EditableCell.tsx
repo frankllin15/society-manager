@@ -65,7 +65,8 @@ export function EditableCell(props: {
           setValue(initial);
           setEditing(true);
         }}
-        className={`w-full min-h-8 rounded-none border-0 bg-transparent px-2 py-1 hover:bg-blue-50 ${align === "right" ? "text-right" : "text-left"}`}
+        data-bare
+        className={`w-full min-h-8 cursor-pointer rounded-none border-0 bg-transparent px-2 py-1 hover:bg-blue-50 ${align === "right" ? "text-right" : "text-left"}`}
       >
         {display}
       </button>

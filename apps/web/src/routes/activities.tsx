@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, apiError } from "../api";
+import { useOrgYear, yearOptions } from "../org-year";
 import { formatDate } from "./people";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -12,8 +13,7 @@ export const dateRange = (start: string, end: string | null) => (end && end !== 
 
 export function ActivitiesPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/activities/" });
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year, setYear } = useOrgYear();
   const [view, setView] = useState<"list" | "month">("list");
   const [month, setMonth] = useState(new Date().getMonth());
   // Navega mês a mês, passando de ano dentro dos anos que a tela oferece.
@@ -51,13 +51,9 @@ export function ActivitiesPage() {
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="mb-0">Atividades</h1>
-        <label htmlFor="activities-year" className="mt-0">Ano</label>
-        <select id="activities-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {[currentYear + 1, currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
         <div role="group" aria-label="Forma de ver" className="flex gap-1">
-          <button type="button" aria-pressed={view === "list"} className={view === "list" ? "bg-zinc-200 font-semibold" : ""} onClick={() => setView("list")}>Lista</button>
-          <button type="button" aria-pressed={view === "month"} className={view === "month" ? "bg-zinc-200 font-semibold" : ""} onClick={() => setView("month")}>Mês</button>
+          <button type="button" aria-pressed={view === "list"} className={view === "list" ? "btn-active btn-neutral" : ""} onClick={() => setView("list")}>Lista</button>
+          <button type="button" aria-pressed={view === "month"} className={view === "month" ? "btn-active btn-neutral" : ""} onClick={() => setView("month")}>Mês</button>
         </div>
         <Link to="/orgs/$orgId/activities/new" params={{ orgId }} className="ml-auto">Nova atividade</Link>
       </div>
@@ -67,9 +63,9 @@ export function ActivitiesPage() {
       {view === "month" && list.data && (
         <section aria-labelledby="month-title" className="mt-4 max-w-5xl">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => goMonth(-1)} disabled={year === currentYear - 1 && month === 0} aria-label="Mês anterior">←</button>
+            <button type="button" onClick={() => goMonth(-1)} disabled={year === yearOptions.at(-1) && month === 0} aria-label="Mês anterior">←</button>
             <h2 id="month-title" className="my-0 min-w-44 text-center">{months[month]} de {year}</h2>
-            <button type="button" onClick={() => goMonth(1)} disabled={year === currentYear + 1 && month === 11} aria-label="Próximo mês">→</button>
+            <button type="button" onClick={() => goMonth(1)} disabled={year === yearOptions[0] && month === 11} aria-label="Próximo mês">→</button>
           </div>
           <MonthGrid orgId={orgId} year={year} month={month} activities={list.data} />
         </section>

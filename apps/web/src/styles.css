@@ -1,14 +1,68 @@
 @import "tailwindcss";
+@plugin "daisyui" {
+  themes: false;
+}
 
-/* Estilo padrão dos elementos nativos, para as telas usarem utilitários só no layout. */
+/* Tema da sociedade: cores com sentido fixo (verde = entrada/pago, vermelho = saída/atraso, âmbar = aviso). */
+@plugin "daisyui/theme" {
+  name: "sociedade";
+  default: true;
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97.5% 0.004 260);
+  --color-base-300: oklch(91% 0.008 260);
+  --color-base-content: oklch(24% 0.02 260);
+  --color-primary: oklch(45% 0.16 262);
+  --color-primary-content: oklch(98% 0.01 262);
+  --color-secondary: oklch(52% 0.1 195);
+  --color-secondary-content: oklch(98% 0.01 195);
+  --color-accent: oklch(78% 0.15 75);
+  --color-accent-content: oklch(25% 0.05 75);
+  --color-neutral: oklch(32% 0.02 260);
+  --color-neutral-content: oklch(97% 0.005 260);
+  --color-info: oklch(55% 0.15 245);
+  --color-info-content: oklch(98% 0.01 245);
+  --color-success: oklch(52% 0.13 150);
+  --color-success-content: oklch(98% 0.01 150);
+  --color-warning: oklch(80% 0.15 80);
+  --color-warning-content: oklch(28% 0.06 70);
+  --color-error: oklch(52% 0.19 27);
+  --color-error-content: oklch(98% 0.01 27);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+/*
+ * Estilo padrão dos elementos nativos, para as telas usarem utilitários só no layout.
+ * Botões herdam o visual do daisyUI; o botão de envio do formulário é o principal da tela.
+ */
 @layer base {
-  body { @apply bg-white text-zinc-900 antialiased; }
+  html { @apply text-base; }
+  body { @apply bg-base-200 text-base-content antialiased; }
   h1 { @apply mb-4 text-2xl font-bold; }
   h2 { @apply mt-6 mb-2 text-lg font-semibold; }
-  a { @apply text-blue-700 underline-offset-2 hover:underline; }
+  a { @apply text-primary underline-offset-2 hover:underline; }
   label { @apply mt-2 text-sm font-semibold; }
-  input, select { @apply rounded border border-zinc-300 px-2 py-1 focus:outline-2 focus:outline-blue-600; }
-  button { @apply cursor-pointer rounded border border-zinc-300 bg-zinc-50 px-3 py-1 text-sm hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60; }
-  [role="alert"] { @apply text-red-700; }
-  [role="status"] { @apply text-green-700; }
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  select,
+  textarea {
+    @apply min-h-10 rounded-field border border-base-300 bg-base-100 px-3 py-1 focus:outline-2 focus:outline-offset-1 focus:outline-primary;
+  }
+  [role="alert"] { @apply text-error; }
+  [role="status"] { @apply text-success; }
+}
+
+/* Em components (e não em base) para vencer o reset do Tailwind, que zera botões e caixas de marcação. */
+@layer components {
+  input[type="checkbox"] { @apply checkbox checkbox-sm checkbox-primary; }
+  input[type="radio"] { @apply radio radio-sm radio-primary; }
+  /* data-bare: botão com cara de célula ou ícone (ex.: célula do Caixa), sem o visual de botão. */
+  button:not([data-bare]) { @apply btn btn-sm min-h-10 font-medium; }
+  button[type="submit"]:not([data-bare]) { @apply btn-primary; }
 }

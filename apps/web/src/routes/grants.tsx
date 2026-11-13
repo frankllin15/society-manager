@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
+import { useOrgYear } from "../org-year";
 import { formatDate } from "./people";
 
 type Draft = { purpose: string; approvedAmount: string; approvedOn: string; notes: string };
@@ -57,10 +59,10 @@ function GrantForm(props: { year: number; initial: Draft; submitLabel: string; p
 }
 
 export function GrantsPage() {
+  const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/grants" });
   const queryClient = useQueryClient();
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const queryKey = ["orgs", orgId, "grants", year];
@@ -111,10 +113,6 @@ export function GrantsPage() {
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="mb-0">Verbas do Conselho</h1>
-        <label htmlFor="grants-year" className="mt-0">Ano</label>
-        <select id="grants-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-          {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
       </div>
 
       {grants.isPending && <p>Carregando…</p>}
@@ -179,7 +177,7 @@ export function GrantsPage() {
                   <button
                     type="button"
                     disabled={remove.isPending}
-                    onClick={() => window.confirm(`Excluir a verba "${g.purpose}"? Os lançamentos continuam no Caixa, sem a ligação.`) && remove.mutate(g.id)}
+                    onClick={() => void ask({ message: `Excluir a verba "${g.purpose}"? Os lançamentos continuam no Caixa, sem a ligação.`, confirmLabel: "Excluir verba", danger: true }).then((ok) => ok && remove.mutate(g.id))}
                   >
                     Excluir
                   </button>

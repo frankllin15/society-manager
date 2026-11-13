@@ -1,8 +1,10 @@
 import { duesBases, duesBasisLabels, formatBRL, formatPercent, parseBRL, type DuesBasis } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, apiError } from "../api";
+import { useFeedback } from "../components/Feedback";
+import { useOrgYear } from "../org-year";
 import { formatDate } from "./people";
 
 const aciErrors: Record<string, string> = {
@@ -18,11 +20,13 @@ async function aciError(res: Response) {
 }
 
 export function AciPage() {
+  const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/aci" });
   const queryClient = useQueryClient();
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = useState(currentYear);
+  const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
+  // Trocar o ano no topo volta a data de referência para o padrão do ano.
+  useEffect(() => setDate(null), [year]);
   const [basis, setBasis] = useState<DuesBasis>("contributors");
   const [accountId, setAccountId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -85,17 +89,6 @@ export function AciPage() {
     <main className="min-w-0">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="mb-0">ACI</h1>
-        <label htmlFor="aci-year" className="mt-0">Ano</label>
-        <select
-          id="aci-year"
-          value={year}
-          onChange={(e) => {
-            setYear(Number(e.target.value));
-            setDate(null);
-          }}
-        >
-          {[currentYear, currentYear - 1].map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
       </div>
       <p className="mt-1 text-sm text-zinc-600">Anuidade por Contribuição Individual: valor pago à Federação por sócio, calculado sobre o salário mínimo do ano.</p>
 
@@ -137,7 +130,7 @@ export function AciPage() {
                 className="mt-2"
                 disabled={undo.isPending}
                 onClick={() =>
-                  window.confirm("Desfazer a confirmação? O lançamento sai do Caixa e a ACI pode ser confirmada de novo.") && undo.mutate(confirmed.id)
+                  void ask({ message: "Desfazer a confirmação? O lançamento sai do Caixa e a ACI pode ser confirmada de novo.", confirmLabel: "Desfazer confirmação", danger: true }).then((ok) => ok && undo.mutate(confirmed.id))
                 }
               >
                 Desfazer confirmação
@@ -230,9 +223,11 @@ export function AciPage() {
                     if (useCustom && !informed) return setError("Informe o valor pago (ex.: 162,00) ou desmarque \"Usar outro valor\".");
                     const value = informed ?? calculated;
                     const note = informed && informed !== calculated ? ` (valor informado; o calculado é ${formatBRL(calculated)})` : "";
-                    if (window.confirm(`Confirmar o pagamento da ACI ${year} de ${formatBRL(value)}${note}? Um lançamento de saída será criado no Caixa em ${formatDate(data.date)}.`)) {
-                      confirm.mutate();
-                    }
+                    void ask({
+                      title: "Confirmar o pagamento da ACI",
+                      message: `Pagamento da ACI ${year} de ${formatBRL(value)}${note}. Um lançamento de saída será criado no Caixa em ${formatDate(data.date)}.`,
+                      confirmLabel: "Confirmar pagamento",
+                    }).then((ok) => ok && confirm.mutate());
                   }}
                 >
                   {confirm.isPending ? "Confirmando…" : "Confirmar pagamento"}

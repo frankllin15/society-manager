@@ -15,7 +15,7 @@ export function HelpPanel() {
         Como funciona esta tela?
       </button>
       {open && (
-        <section id={panelId} aria-label={`Ajuda: ${help.title}`} className="mt-3 rounded border border-zinc-200 bg-zinc-50 p-4">
+        <section id={panelId} aria-label={`Ajuda: ${help.title}`} className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
           <h2 className="mt-0">{help.title}</h2>
           <p>{help.purpose}</p>
           {help.steps && (
@@ -28,7 +28,7 @@ export function HelpPanel() {
               {Object.entries(help.glossary).map(([term, meaning]) => (
                 <div key={term}>
                   <dt className="font-semibold">{term}</dt>
-                  <dd className="text-zinc-600">{meaning}</dd>
+                  <dd className="text-base-content/70">{meaning}</dd>
                 </div>
               ))}
             </dl>
