@@ -3,7 +3,7 @@ import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router"
 import { api, apiError } from "../api";
 import { currentYear, OrgYearProvider, useOrgYear, yearOptions } from "../org-year";
 
-type OrgPath =
+export type OrgPath =
   | "/orgs/$orgId"
   | "/orgs/$orgId/cash"
   | "/orgs/$orgId/monthly-fees"
@@ -143,14 +143,5 @@ function OrgHeader({ orgId }: { orgId: string }) {
         </div>
       )}
     </div>
-  );
-}
-
-export function OrgHomePage() {
-  return (
-    <main>
-      <h1>Início</h1>
-      <p>Comece pelos parâmetros do ano e pelas contas. As demais áreas aparecem aqui conforme forem liberadas.</p>
-    </main>
   );
 }

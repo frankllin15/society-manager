@@ -145,8 +145,8 @@ Premissa: quem usa pode ter pouca intimidade com tecnologia. Interface amigável
 - [x] Página sem rolagem lateral no celular (tabelas largas rolam dentro do quadro)
 
 ### Próximos passos
-- [ ] Início com pendências (fichas, atrasos, mês não fechado, lançamentos sem comprovante, ACI, parâmetros do próximo ano), números do momento e ações rápidas
-- [ ] Guia de primeiro uso para sociedade nova
+- [x] Início com pendências (fichas, atrasos, mês com lançamentos não fechado, saídas sem comprovante, ACI, parâmetros do próximo ano no último trimestre), cada uma com botão para resolver; ações rápidas; números do ano; próximas atividades
+- [x] Primeiros passos para sociedade nova (parâmetros, contas, pessoas, primeiro lançamento), com o próximo passo destacado; some quando tudo estiver feito
 - [ ] Atalhos entre funções (pessoa ↔ contribuições e atividades; Caixa ↔ Contribuições; atividade → lançar gasto)
 - [ ] Explicação de uma frase abaixo do título de cada tela
 - [ ] Avisos de sucesso nas demais ações (lançamentos, cadastros, verbas, atividades)

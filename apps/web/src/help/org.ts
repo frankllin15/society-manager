@@ -1,13 +1,19 @@
 import type { HelpTopic } from "./types";
 
 export const orgHomeHelp: HelpTopic = {
-  title: "Painel da sociedade",
-  purpose: "Ponto de partida da gestão da sociedade no ano do seu mandato.",
+  title: "Início",
+  purpose: "Ponto de partida do dia a dia: o que precisa de atenção, atalhos para as tarefas mais comuns e os números do ano.",
   steps: [
-    "No início do ano, registre os parâmetros decididos em plenária em \"Parâmetros do ano\".",
-    "Cadastre as contas onde o dinheiro fica (banco e espécie) em \"Contas\".",
-    "Cadastre os sócios e demais participantes em \"Pessoas\".",
+    "Sociedade nova? Siga os \"Primeiros passos\" na ordem. O quadro some quando todos estiverem feitos.",
+    "Em \"Precisa de atenção\", cada aviso tem um botão que leva direto à tela para resolver.",
+    "Os atalhos em \"O que você quer fazer?\" abrem as tarefas mais comuns.",
+    "Os números e avisos são do ano escolhido no topo da página.",
   ],
+  glossary: {
+    "Fechar o mês": "Conferir os lançamentos com o extrato do banco e travar o mês, para ninguém alterar sem querer. Fica no Caixa.",
+    "Saída sem comprovante": "Gasto sem nota, recibo ou print anexado. O comprovante protege a diretoria na prestação de contas.",
+    "Saldo hoje": "Saldo inicial do ano mais as entradas e menos as saídas até hoje, em todas as contas.",
+  },
 };
 
 export const yearHelp: HelpTopic = {
