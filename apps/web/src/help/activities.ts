@@ -13,6 +13,7 @@ export const activitiesHelp: HelpTopic = {
     "No início do ano, cadastre o calendário em \"Nova atividade\". As futuras aparecem em \"Próximas\".",
     "Depois de cada atividade, abra-a e registre o que aconteceu e quem participou.",
     "Os números de participantes já aparecem na lista.",
+    "Em \"Mês\", o calendário aparece em grade, um mês por vez; use as setas para passar de mês. Atividade de vários dias aparece em cada dia, e o dia de hoje fica destacado.",
   ],
   glossary,
 };

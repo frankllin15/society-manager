@@ -93,7 +93,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Gastos e entradas ligados à atividade pela coluna "Atividade" do Caixa, com resultado na atividade
 - [x] Quadro "De onde veio o dinheiro" na atividade: pago com verba, com inscrições e outras entradas, e o que saiu do caixa da sociedade
 - [x] Calendário como lista do ano (próximas e realizadas por mês)
-- [ ] Calendário em grade mensal (avaliar se a lista não basta)
+- [x] Calendário em grade mensal (botões Lista e Mês; setas passam de mês e de ano; atividade de vários dias aparece em cada dia; hoje destacado)
 
 ### Verbas
 - [x] Verba do Conselho: aprovado, recebido, a receber, gasto, devolvido e saldo (negativo avisa que o caixa cobriu)
