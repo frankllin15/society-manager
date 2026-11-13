@@ -136,3 +136,37 @@ test("import is all or nothing: one invalid row rejects the whole file", async (
   const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as Person[];
   expect(list.some((p) => p.fullName === "Válido Da Silva")).toBe(false);
 });
+
+test("keeps the form fields: address, profession, church data, children count and donor registries", async () => {
+  const p = await createPerson({
+    fullName: "Natália Pinheiro Barros",
+    address: "Rua das Flores, 10 - Natal",
+    profession: "Enfermeira",
+    hasChildren: true,
+    childrenCount: 2,
+    church: "Igreja Presbiteriana de Natal",
+    churchRole: "Professora da EBD",
+    umpRole: "Secretária de música",
+    churchOfficer: null,
+    registeredDonor: ["blood", "organs"],
+  });
+  const d = (await detail(p.id)) as unknown as Record<string, unknown>;
+  expect(d).toMatchObject({ address: "Rua das Flores, 10 - Natal", profession: "Enfermeira", childrenCount: 2, umpRole: "Secretária de música", registeredDonor: ["blood", "organs"] });
+  const bad = await f.request(`/api/orgs/${org}/people`, secretary, { method: "POST", body: { fullName: "Fulano de Tal", registeredDonor: ["kidney"] } });
+  expect(bad.status).toBe(400);
+});
+
+test("donations are kept per year, replaced on save and private to the society", async () => {
+  const p = await createPerson({ fullName: "Ítalo Reis Dantas" });
+  const url = (year: number, o = org) => `/api/orgs/${o}/people/${p.id}/donations/${year}`;
+  expect(await (await f.request(url(2026), secretary)).json()).toEqual({ year: 2026, items: [], other: null });
+
+  const save = (body: object) => f.request(url(2026), secretary, { method: "PUT", body });
+  expect((await save({ items: ["blood", "food", "blood"], other: "Brinquedos" })).status).toBe(200);
+  expect((await save({ items: ["hair"], other: "" })).status).toBe(200);
+  expect(await (await f.request(url(2026), secretary)).json()).toEqual({ year: 2026, items: ["hair"], other: null });
+  expect(await (await f.request(url(2025), secretary)).json()).toEqual({ year: 2025, items: [], other: null });
+
+  expect((await save({ items: ["gold"] })).status).toBe(400);
+  expect((await f.request(url(2026, otherOrg), outsider)).status).toBe(404);
+});

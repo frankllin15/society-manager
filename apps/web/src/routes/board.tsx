@@ -24,7 +24,7 @@ async function boardError(res: Response) {
 }
 
 export function BoardPage() {
-  const { confirm: ask } = useFeedback();
+  const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/board" });
   const queryClient = useQueryClient();
   const session = authClient.useSession();
@@ -71,7 +71,11 @@ export function BoardPage() {
       const res = await api.orgs[":orgId"].board[":id"].$delete({ param: { orgId, id } });
       if (!res.ok) throw await boardError(res);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    onSuccess: () => {
+      setMessage(null);
+      toast("Removido(a) da diretoria.");
+      return queryClient.invalidateQueries({ queryKey });
+    },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
 

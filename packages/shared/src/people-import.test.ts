@@ -33,8 +33,8 @@ test("accepts column names as they appear in other sheets and ignores the rest",
     ["Hércules Oliveira", "", "27", "Cooperador", "20/02/2021", "Ensino superior incompleto", "solteiro "],
   ]);
   expect(ignoredColumns).toEqual(["Idade"]);
-  expect(rows[0]!.person).toMatchObject({ education: "high_school", maritalStatus: "single", membership: { type: "cooperating" } });
-  expect(rows[0]!.warnings).toEqual(["Escolaridade: superior incompleto contado como Médio"]);
+  expect(rows[0]!.person).toMatchObject({ education: "undergraduate_incomplete", maritalStatus: "single", membership: { type: "cooperating" } });
+  expect(rows[0]!.warnings).toEqual([]);
 });
 
 test("flags errors per line: member without date, bad type, repeated name", () => {

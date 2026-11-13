@@ -1,6 +1,6 @@
 import { formatBRL, isTransfer, parseBRL, today, transactionCategories, transactionSchema, type TransactionCategory, type TransactionInput } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api, apiError } from "../api";
@@ -23,6 +23,7 @@ const defaultCategory: Record<Direction, TransactionCategory> = { in: "donation"
 /** Uma entrada ou saída por vez, pensada para o celular: sem a tabela do Caixa. */
 export function QuickCashPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash/new" });
+  const search = useSearch({ from: "/authed/orgs/$orgId/cash/new" });
   const { year } = useOrgYear();
   const queryClient = useQueryClient();
   const fetchList = <T,>(key: string, get: () => Promise<Response>) => ({
@@ -56,7 +57,7 @@ export function QuickCashPage() {
     date: year === currentYear ? today() : `${year}-01-01`,
     accountId: "",
     personId: "",
-    activityId: "",
+    activityId: search.activityId ?? "",
     grantId: "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -209,7 +210,7 @@ export function QuickCashPage() {
           </Field>
         </div>
 
-        <details className="collapse collapse-arrow border border-base-300">
+        <details className="collapse collapse-arrow border border-base-300" open={!!search.activityId || undefined}>
           <summary className="collapse-title font-semibold">Mais detalhes (opcional)</summary>
           <div className="collapse-content grid gap-3">
             <Field id="quick-person" label="Pessoa">

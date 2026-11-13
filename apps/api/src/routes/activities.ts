@@ -10,18 +10,32 @@ import type { TenantEnv } from "../tenancy";
 
 const idParam = z.object({ id: z.uuid() });
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
+// personId: só as atividades de que a pessoa participou (atalho na ficha da pessoa).
+const listQuery = yearQuery.extend({ personId: z.uuid().optional() });
 
 const activityWhere = (orgId: string, id: string) =>
   and(eq(schema.activities.organizationId, orgId), eq(schema.activities.id, id));
 
 export const activityRoutes = new Hono<TenantEnv>()
-  .get("/", zValidator("query", yearQuery), async (c) => {
+  .get("/", zValidator("query", listQuery), async (c) => {
     const { orgId } = c.var;
-    const { year } = c.req.valid("query");
+    const { year, personId } = c.req.valid("query");
     const activities = await db
       .select()
       .from(schema.activities)
-      .where(and(eq(schema.activities.organizationId, orgId), gte(schema.activities.startDate, `${year}-01-01`), lt(schema.activities.startDate, `${year + 1}-01-01`)))
+      .where(
+        and(
+          eq(schema.activities.organizationId, orgId),
+          gte(schema.activities.startDate, `${year}-01-01`),
+          lt(schema.activities.startDate, `${year + 1}-01-01`),
+          personId
+            ? inArray(
+                schema.activities.id,
+                db.select({ id: schema.activityAttendance.activityId }).from(schema.activityAttendance).where(eq(schema.activityAttendance.personId, personId)),
+              )
+            : undefined,
+        ),
+      )
       .orderBy(asc(schema.activities.startDate));
     const ids = activities.map((a) => a.id);
     const attendance = ids.length

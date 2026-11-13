@@ -13,9 +13,9 @@ import {
   type TransactionInput,
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, type LucideIcon } from "lucide-react";
-import { Fragment, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
+import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
@@ -24,6 +24,7 @@ import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { Stat, StatGrid } from "../components/StatGrid";
+import { useMediaQuery } from "../components/useMediaQuery";
 import { useOrgYear } from "../org-year";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EditableCell, optionList } from "../components/EditableCell";
@@ -57,7 +58,8 @@ export function CashPage() {
   const queryClient = useQueryClient();
   const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
-  const [month, setMonth] = useState(new Date().getMonth()); // 0-11, ou -1 para o ano todo
+  const search = useSearch({ from: "/authed/orgs/$orgId/cash" });
+  const [month, setMonth] = useState(search.month ? search.month - 1 : new Date().getMonth()); // 0-11, ou -1 para o ano todo
   const queryKey = ["orgs", orgId, "transactions", year];
 
   const book = useQuery({
@@ -104,6 +106,8 @@ export function CashPage() {
   const [error, setError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
+  // md do Tailwind: abaixo disso a tabela não cabe e o Caixa vira uma lista de cartões.
+  const wide = useMediaQuery("(min-width: 768px)");
   const { toast } = useFeedback();
   const onError = (e: Error) => setError(e.message);
   const closings = useQuery({
@@ -124,7 +128,10 @@ export function CashPage() {
         : await api.orgs[":orgId"].closings[":year"][":month"].$delete({ param: { orgId, year: String(year), month: String(m) } });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "closings", year] }),
+    onSuccess: (_, close) => {
+      toast(close ? `${monthLabel} fechado. Os lançamentos dele não podem mais ser mudados.` : `${monthLabel} reaberto.`);
+      return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "closings", year] });
+    },
     onError: (e: Error) => setError(e.message),
   });
 
@@ -146,7 +153,10 @@ export function CashPage() {
       const res = await api.orgs[":orgId"].transactions[":id"].$delete({ param: { orgId, id } });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast("Lançamento excluído. Ele continua no Histórico.");
+      return refresh();
+    },
     onError,
   });
 
@@ -176,6 +186,128 @@ export function CashPage() {
   const balances = runningBalances(book.data.openingBalance ?? 0, all);
   const inMonth = (date: string) => month === -1 || Number(date.slice(5, 7)) - 1 === month;
   const indexes = all.map((_, i) => i).filter((i) => inMonth(all[i]!.date));
+  // Campos de cada lançamento, montados uma vez: a tabela (computador) e o cartão (celular) usam os mesmos.
+  const rows = indexes.map((i) => {
+    const t = all[i]!;
+    const locked = closedMonths.has(Number(t.date.slice(5, 7)));
+    const canSplit = !locked && !t.transferId && t.category !== "monthly_fee";
+    return {
+      i,
+      t,
+      amount: (
+        <EditableCell
+              readOnly={locked}
+          label={`Valor de ${t.description}`}
+          display={<span className="tabular-nums">{toText(t.amount)}</span>}
+          initial={toText(t.amount)}
+          align="right"
+          onSave={(v) => {
+            const amount = parseBRL(v);
+            if (amount === null) return setError(`Valor inválido: "${v}".`);
+            saveField(t.id, { amount });
+          }}
+        />
+      ),
+      date: (
+        <EditableCell readOnly={locked} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
+      ),
+      description: (
+        <EditableCell
+          readOnly={locked}
+          label={`Descrição de ${t.description}`}
+          display={
+            <>
+              {t.description}
+              {t.thirdParty && <span className="badge badge-sm badge-neutral badge-soft ml-2 align-middle">terceiros</span>}
+            </>
+          }
+          initial={t.description}
+          onSave={(description) => saveField(t.id, { description })}
+        />
+      ),
+      category: t.transferId ? (
+        <span className="block px-2 py-1">{transactionCategories[t.category].label}</span>
+      ) : (
+        <EditableCell
+          readOnly={locked}
+          label={`Categoria de ${t.description}`}
+          display={transactionCategories[t.category].label}
+          initial={t.category}
+          options={categoryOptions}
+          onSave={(category) => saveField(t.id, { category: category as TransactionCategory })}
+        />
+      ),
+      account: (
+        <EditableCell readOnly={locked} label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
+      ),
+      person: t.transferId ? (
+        <span className="block px-2 py-1">—</span>
+      ) : (
+        <EditableCell
+          readOnly={locked}
+          label={`Pessoa de ${t.description}`}
+          display={personName.get(t.personId ?? "") ?? "—"}
+          initial={t.personId ?? ""}
+          options={personOptions}
+          onSave={(personId) => saveField(t.id, { personId: personId || null })}
+        />
+      ),
+      activity: (
+        <EditableCell
+          readOnly={locked}
+          label={`Atividade de ${t.description}`}
+          display={activityName.get(t.activityId ?? "") ?? "—"}
+          initial={t.activityId ?? ""}
+          options={activityOptions}
+          onSave={(activityId) => saveField(t.id, { activityId: activityId || null })}
+        />
+      ),
+      grant: (
+        <EditableCell
+          readOnly={locked}
+          label={`Verba de ${t.description}`}
+          display={grantName.get(t.grantId ?? "") ?? "—"}
+          initial={t.grantId ?? ""}
+          options={grantOptions}
+          onSave={(grantId) => saveField(t.id, { grantId: grantId || null })}
+        />
+      ),
+      attachments: (
+        <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
+      ),
+      actions: locked ? (
+        <span className="badge badge-soft badge-warning whitespace-nowrap"><Lock aria-hidden className="size-3" /> Mês fechado</span>
+      ) : (
+          <RowActions
+            id={t.id}
+            description={t.description}
+            items={[
+              ...(canSplit ? [{ label: "Dividir em duas partes", icon: Split, onClick: () => setSplitting(t.id) }] : []),
+              ...(t.transferId
+                ? []
+                : [{
+                    label: t.thirdParty ? "Não é dinheiro de terceiros" : "Marcar como dinheiro de terceiros",
+                    icon: Handshake,
+                    onClick: () => saveField(t.id, { thirdParty: !t.thirdParty }),
+                  }]),
+              {
+                label: "Excluir",
+                icon: Trash2,
+                danger: true,
+                onClick: () =>
+                  void ask({
+                    message: t.transferId
+                      ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
+                      : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
+                    confirmLabel: "Excluir",
+                    danger: true,
+                  }).then((ok) => ok && remove.mutate(t.id)),
+              },
+            ]}
+          />
+      ),
+    };
+  });
   // Linhas vêm ordenadas por data: o saldo anterior é o da última linha antes do início do período.
   const periodStart = month === -1 ? `${year}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const periodOpening = balances.findLast((_, i) => all[i]!.date < periodStart) ?? book.data.openingBalance ?? 0;
@@ -204,6 +336,10 @@ export function CashPage() {
     <main>
       {header(
         <>
+          {/* Sem btn-primary: no computador o botão principal é o "Lançar" da linha nova da tabela. */}
+          <Link to="/orgs/$orgId/cash/new" params={{ orgId }} className="btn btn-sm min-h-10 font-medium">
+            <Zap aria-hidden className="size-4" /> Lançamento rápido
+          </Link>
           {accountOptions.length > 1 && (
             <button type="button" onClick={() => setTransferring(true)}>
               <ArrowLeftRight aria-hidden className="size-4" /> Transferir entre contas
@@ -282,7 +418,58 @@ export function CashPage() {
           </div>
         )}
 
-      {/* relative: o texto sr-only das células, posicionado em absoluto, fica preso a esta caixa e não alarga a página. */}
+      {!wide ? (
+        // Celular: um cartão por lançamento, com os mesmos campos da tabela (toque num campo para corrigir). Lançar é pelo Lançamento rápido.
+        <>
+          {rows.length > 0 && (
+            <ul className="grid gap-3" aria-label="Lançamentos">
+              {rows.map((r) => (
+                <li key={r.t.id} className={`card card-border ${rowTint(r.t) ?? "bg-base-100"}`}>
+                  <div className="card-body gap-1 p-3">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1 font-semibold">{r.description}</div>
+                      <div className={`flex shrink-0 items-center font-semibold ${r.t.transferId ? "" : r.t.direction === "in" ? "text-success" : "text-error"}`}>
+                        <span aria-hidden>{r.t.direction === "in" ? "+" : "−"}</span>
+                        {r.amount}
+                      </div>
+                    </div>
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 text-sm [&>dt]:text-base-content/70">
+                      <dt>Data</dt>
+                      <dd>{r.date}</dd>
+                      <dt>Categoria</dt>
+                      <dd>{r.category}</dd>
+                      <dt>Conta</dt>
+                      <dd>{r.account}</dd>
+                      {!r.t.transferId && (
+                        <>
+                          <dt>Pessoa</dt>
+                          <dd>{r.person}</dd>
+                        </>
+                      )}
+                      <dt>Atividade</dt>
+                      <dd>{r.activity}</dd>
+                      <dt>Verba</dt>
+                      <dd>{r.grant}</dd>
+                      <dt>Saldo depois</dt>
+                      <dd className="px-2 py-1 tabular-nums">{formatBRL(balances[r.i]!)}</dd>
+                    </dl>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      {r.attachments}
+                      {r.actions}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!(month !== -1 && closedMonths.has(month + 1)) && (
+            <Link to="/orgs/$orgId/cash/new" params={{ orgId }} className="btn btn-primary">
+              <Plus aria-hidden className="size-4" /> Novo lançamento
+            </Link>
+          )}
+        </>
+      ) : (
+      /* relative: o texto sr-only das células, posicionado em absoluto, fica preso a esta caixa e não alarga a página. */
       <div className="relative max-h-[75vh] overflow-auto rounded-box border border-base-300 bg-base-100">
         <table className="table table-sm table-pin-rows w-full min-w-[72rem]">
           <thead>
@@ -303,134 +490,22 @@ export function CashPage() {
             </tr>
           </thead>
           <tbody>
-            {indexes.map((i) => {
-              const t = all[i]!;
-              const locked = closedMonths.has(Number(t.date.slice(5, 7)));
-              const amountCell = (
-                <EditableCell
-                      readOnly={locked}
-                  label={`Valor de ${t.description}`}
-                  display={<span className="tabular-nums">{toText(t.amount)}</span>}
-                  initial={toText(t.amount)}
-                  align="right"
-                  onSave={(v) => {
-                    const amount = parseBRL(v);
-                    if (amount === null) return setError(`Valor inválido: "${v}".`);
-                    saveField(t.id, { amount });
-                  }}
-                />
-              );
-              const canSplit = !locked && !t.transferId && t.category !== "monthly_fee";
-              return (
-                <Fragment key={t.id}>
-                <tr className={rowTint(t)}>
-                  <td className={cellClass}>
-                    <EditableCell readOnly={locked} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
-                  </td>
-                  <td className={cellClass}>
-                    <EditableCell
-                      readOnly={locked}
-                      label={`Descrição de ${t.description}`}
-                      display={
-                        <>
-                          {t.description}
-                          {t.thirdParty && <span className="badge badge-sm badge-neutral badge-soft ml-2 align-middle">terceiros</span>}
-                        </>
-                      }
-                      initial={t.description}
-                      onSave={(description) => saveField(t.id, { description })}
-                    />
-                  </td>
-                  <td className={cellClass}>
-                    {t.transferId ? (
-                      <span className="block px-2 py-1">{transactionCategories[t.category].label}</span>
-                    ) : (
-                      <EditableCell
-                      readOnly={locked}
-                        label={`Categoria de ${t.description}`}
-                        display={transactionCategories[t.category].label}
-                        initial={t.category}
-                        options={categoryOptions}
-                        onSave={(category) => saveField(t.id, { category: category as TransactionCategory })}
-                      />
-                    )}
-                  </td>
-                  <td className={cellClass}>{t.direction === "in" ? amountCell : null}</td>
-                  <td className={cellClass}>{t.direction === "out" ? amountCell : null}</td>
-                  <td className={cellClass}>
-                    <EditableCell readOnly={locked} label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
-                  </td>
-                  <td className={cellClass}>
-                    {t.transferId ? <span className="block px-2 py-1">—</span> : <EditableCell
-                      readOnly={locked}
-                      label={`Pessoa de ${t.description}`}
-                      display={personName.get(t.personId ?? "") ?? "—"}
-                      initial={t.personId ?? ""}
-                      options={personOptions}
-                      onSave={(personId) => saveField(t.id, { personId: personId || null })}
-                    />}
-                  </td>
-                  <td className={cellClass}>
-                    <EditableCell
-                      readOnly={locked}
-                      label={`Atividade de ${t.description}`}
-                      display={activityName.get(t.activityId ?? "") ?? "—"}
-                      initial={t.activityId ?? ""}
-                      options={activityOptions}
-                      onSave={(activityId) => saveField(t.id, { activityId: activityId || null })}
-                    />
-                  </td>
-                  <td className={cellClass}>
-                    <EditableCell
-                      readOnly={locked}
-                      label={`Verba de ${t.description}`}
-                      display={grantName.get(t.grantId ?? "") ?? "—"}
-                      initial={t.grantId ?? ""}
-                      options={grantOptions}
-                      onSave={(grantId) => saveField(t.id, { grantId: grantId || null })}
-                    />
-                  </td>
-                  <td className={`${cellClass} px-2 text-right tabular-nums`}>{toText(balances[i]!)}</td>
-                  <td className={cellClass}>
-                    <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
-                  </td>
-                  <td className={`${cellClass} px-2`}>
-                    {locked ? (
-                      <span className="badge badge-soft badge-warning whitespace-nowrap"><Lock aria-hidden className="size-3" /> Mês fechado</span>
-                    ) : (
-                      <RowActions
-                        id={t.id}
-                        description={t.description}
-                        items={[
-                          ...(canSplit ? [{ label: "Dividir em duas partes", icon: Split, onClick: () => setSplitting(t.id) }] : []),
-                          ...(t.transferId
-                            ? []
-                            : [{
-                                label: t.thirdParty ? "Não é dinheiro de terceiros" : "Marcar como dinheiro de terceiros",
-                                icon: Handshake,
-                                onClick: () => saveField(t.id, { thirdParty: !t.thirdParty }),
-                              }]),
-                          {
-                            label: "Excluir",
-                            icon: Trash2,
-                            danger: true,
-                            onClick: () =>
-                              void ask({
-                                message: t.transferId
-                                  ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
-                                  : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
-                                confirmLabel: "Excluir",
-                                danger: true,
-                              }).then((ok) => ok && remove.mutate(t.id)),
-                          },
-                        ]}
-                      />
-                    )}
-                  </td>
-                </tr>
-                </Fragment>
-              );
-            })}
+            {rows.map((r) => (
+              <tr key={r.t.id} className={rowTint(r.t)}>
+                <td className={cellClass}>{r.date}</td>
+                <td className={cellClass}>{r.description}</td>
+                <td className={cellClass}>{r.category}</td>
+                <td className={cellClass}>{r.t.direction === "in" ? r.amount : null}</td>
+                <td className={cellClass}>{r.t.direction === "out" ? r.amount : null}</td>
+                <td className={cellClass}>{r.account}</td>
+                <td className={cellClass}>{r.person}</td>
+                <td className={cellClass}>{r.activity}</td>
+                <td className={cellClass}>{r.grant}</td>
+                <td className={`${cellClass} px-2 text-right tabular-nums`}>{toText(balances[r.i]!)}</td>
+                <td className={cellClass}>{r.attachments}</td>
+                <td className={`${cellClass} px-2`}>{r.actions}</td>
+              </tr>
+            ))}
             {!(month !== -1 && closedMonths.has(month + 1)) && <NewRow
               orgId={orgId}
               accountOptions={accountOptions}
@@ -448,8 +523,11 @@ export function CashPage() {
           </tbody>
         </table>
       </div>
+      )}
       <div className="grid gap-1 text-sm text-base-content/70">
-        {indexes.length === 0 && <p>{monthClosing ? "Nenhum lançamento neste mês." : "Nenhum lançamento neste período. Use a linha em branco para lançar."}</p>}
+        {indexes.length === 0 && (
+          <p>{monthClosing ? "Nenhum lançamento neste mês." : `Nenhum lançamento neste período. ${wide ? "Use a linha em branco para lançar." : "Toque em \"Novo lançamento\" para lançar."}`}</p>
+        )}
         <p>
           Mensalidades e anuidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
         </p>
@@ -717,7 +795,7 @@ function SplitForm(props: {
       {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
       <div className="modal-action mt-2">
         <button type="button" onClick={onCancel}>Cancelar</button>
-        <button type="button" className="btn-primary" disabled={split.isPending} onClick={() => split.mutate()}>{split.isPending ? "Dividindo…" : "Dividir"}</button>
+        <button type="button" className="btn-primary" disabled={split.isPending} onClick={() => split.mutate()}>{split.isPending ? "Dividindo…" : "Dividir lançamento"}</button>
       </div>
     </div>
   );

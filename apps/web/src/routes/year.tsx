@@ -16,6 +16,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
+import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
 
 const currentYear = new Date().getFullYear();
@@ -30,6 +31,7 @@ const fieldLabels: Record<string, string> = {
 };
 
 export function YearPage() {
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/year" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
@@ -67,7 +69,10 @@ export function YearPage() {
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "social-years"] }),
+    onSuccess: () => {
+      toast(`Parâmetros de ${year} salvos.`);
+      return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "social-years"] });
+    },
   });
 
   function submit(e: FormEvent) {
@@ -146,9 +151,8 @@ export function YearPage() {
 
           <FormErrors messages={errors} />
           {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
-          {save.isSuccess && <p role="status" className="alert alert-success alert-soft">Parâmetros de {year} salvos.</p>}
           <div className="card-actions justify-end">
-            <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
+            <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : `Salvar parâmetros de ${year}`}</button>
           </div>
         </div>
       </form>

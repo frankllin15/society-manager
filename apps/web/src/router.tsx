@@ -180,6 +180,11 @@ const cashRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: "/cash",
   component: CashPage,
+  // Atalho de outras telas: ?month=11 abre o Caixa em novembro.
+  validateSearch: (s: Record<string, unknown>): { month?: number } => {
+    const m = Number(s.month);
+    return Number.isInteger(m) && m >= 1 && m <= 12 ? { month: m } : {};
+  },
   staticData: { help: cashHelp },
 });
 
@@ -187,6 +192,8 @@ const quickCashRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: "/cash/new",
   component: QuickCashPage,
+  // Atalho da atividade: ?activityId=... já vem com a atividade escolhida.
+  validateSearch: (s: Record<string, unknown>): { activityId?: string } => (typeof s.activityId === "string" ? { activityId: s.activityId } : {}),
   staticData: { help: quickCashHelp },
 });
 
@@ -194,6 +201,8 @@ const monthlyFeesRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: "/monthly-fees",
   component: MonthlyFeesPage,
+  // Atalho da ficha da pessoa: ?payFor=... abre o registro de pagamento dela.
+  validateSearch: (s: Record<string, unknown>): { payFor?: string } => (typeof s.payFor === "string" ? { payFor: s.payFor } : {}),
   staticData: { help: monthlyFeesHelp },
 });
 

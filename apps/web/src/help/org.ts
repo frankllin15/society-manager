@@ -21,7 +21,7 @@ export const yearHelp: HelpTopic = {
   purpose: "Valores decididos em plenária que valem para o ano inteiro. Eles alimentam as contribuições dos sócios, a ACI e os relatórios.",
   steps: [
     "Escolha o ano e preencha os valores. Use vírgula para os centavos (ex.: 1.621,00).",
-    "Clique em \"Salvar\". Toda alteração fica registrada no histórico, com quem alterou e quando.",
+    "Clique em \"Salvar parâmetros\". Toda alteração fica registrada no histórico, com quem alterou e quando.",
   ],
   glossary: {
     "Contribuição dos sócios": "Mensalidade (valor fixo por mês), anuidade (um pagamento por ano igual ao valor da ACI por sócio) ou sem cobrança. Pode mudar a cada ano; se o ano já tem pagamentos, desfaça-os em Contribuições antes de trocar.",

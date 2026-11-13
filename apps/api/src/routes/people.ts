@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { membershipChangeSchema, membershipLeaveSchema, nameKey, openMembership, personSchema } from "@sm/shared";
+import { membershipChangeSchema, membershipLeaveSchema, nameKey, openMembership, personDonationSchema, personSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -16,6 +16,10 @@ const importSchema = z.object({ people: z.array(createSchema).min(1).max(500) })
 
 const personWhere = (orgId: string, id: string) =>
   and(eq(schema.people.organizationId, orgId), eq(schema.people.id, id));
+
+const donationParam = idParam.extend({ year: z.coerce.number().int().min(2000).max(2100) });
+const donationWhere = (orgId: string, personId: string, year: number) =>
+  and(eq(schema.personDonations.organizationId, orgId), eq(schema.personDonations.personId, personId), eq(schema.personDonations.year, year));
 
 async function membershipsOf(orgId: string, personId: string) {
   return db
@@ -172,6 +176,34 @@ export const peopleRoutes = new Hono<TenantEnv>()
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
     return c.json(result.membership);
+  })
+
+  // Doações feitas no ano (estatística anual). Sem registro, devolve a lista vazia.
+  .get("/:id/donations/:year", zValidator("param", donationParam), async (c) => {
+    const { orgId } = c.var;
+    const { id, year } = c.req.valid("param");
+    const [person] = await db.select({ id: schema.people.id }).from(schema.people).where(personWhere(orgId, id));
+    if (!person) return c.json({ error: "not_found" }, 404);
+    const [row] = await db.select().from(schema.personDonations).where(donationWhere(orgId, id, year));
+    return c.json({ year, items: row?.items ?? [], other: row?.other ?? null });
+  })
+
+  .put("/:id/donations/:year", zValidator("param", donationParam), zValidator("json", personDonationSchema), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { id, year } = c.req.valid("param");
+    const input = c.req.valid("json");
+    const saved = await db.transaction(async (tx) => {
+      const [person] = await tx.select({ id: schema.people.id }).from(schema.people).where(personWhere(orgId, id));
+      if (!person) return null;
+      const [before] = await tx.select().from(schema.personDonations).where(donationWhere(orgId, id, year));
+      const values = { items: [...new Set(input.items)], other: input.other ?? null };
+      const [row] = before
+        ? await tx.update(schema.personDonations).set({ ...values, updatedAt: new Date() }).where(eq(schema.personDonations.id, before.id)).returning()
+        : await tx.insert(schema.personDonations).values({ organizationId: orgId, personId: id, year, ...values }).returning();
+      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person_donation", entityId: row!.id, action: before ? "update" : "create", before, after: row });
+      return row!;
+    });
+    return saved ? c.json({ year, items: saved.items, other: saved.other }) : c.json({ error: "not_found" }, 404);
   });
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

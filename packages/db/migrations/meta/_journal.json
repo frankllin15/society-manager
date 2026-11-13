@@ -113,6 +113,20 @@
       "when": 1794511697079,
       "tag": "0015_last_skullbuster",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794566808924,
+      "tag": "0016_organic_skaar",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794576169500,
+      "tag": "0017_modern_timeslip",
+      "breakpoints": true
     }
   ]
 }

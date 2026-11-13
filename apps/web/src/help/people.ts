@@ -23,13 +23,16 @@ export const personHelp: HelpTopic = {
   title: "Ficha da pessoa",
   purpose: "Dados cadastrais e histórico de vínculo com a sociedade.",
   steps: [
-    "Preencha os dados e clique em \"Salvar\". Os campos de perfil alimentam a estatística do relatório.",
+    "Preencha os dados nos mesmos grupos da ficha cadastral (identificação, perfil e dados eclesiásticos) e clique em \"Salvar dados\" (ou \"Cadastrar pessoa\", numa pessoa nova). Os campos de perfil alimentam a estatística do relatório.",
     "Em \"Vínculo\", arrole, mude o tipo (ativo ou cooperador) ou desarrole informando a data.",
     "Mudar o tipo encerra o vínculo atual na data e abre outro. O histórico fica guardado.",
+    "Em \"Doações em\", marque o que a pessoa doou no ano escolhido no topo e clique em \"Salvar doações\". Cada ano tem a sua lista.",
   ],
   glossary: {
     ...membershipGlossary,
-    Deficiência: "Dado sensível pela LGPD. Só a diretoria vê.",
+    Deficiência: "Dado sensível pela LGPD (Lei Geral de Proteção de Dados). Só a diretoria vê.",
+    "Cadastrado como doador": "Se a pessoa está inscrita como doadora de sangue, medula ou órgãos. Fica no cadastro, não muda a cada ano.",
+    "Oficial da igreja": "Presbítero ou diácono.",
   },
 };
 

@@ -2,7 +2,8 @@ import {
   ageBands,
   attendanceRoleLabels,
   duesBasisLabels,
-  educationLabels,
+  educationBandLabels,
+  educationBands,
   feeEngagementLabels,
   feeModelLabels,
   formatBRL,
@@ -23,6 +24,7 @@ import { api, apiError } from "../api";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
+import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
 import { dateRange } from "./activities";
 import { formatDate } from "./people";
@@ -66,6 +68,7 @@ const boardSentence = (list: { role: MandateRole; name: string; email: string }[
     .join(", ");
 
 export function ReportPage() {
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/report" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
@@ -102,7 +105,10 @@ export function ReportPage() {
       const res = await api.orgs[":orgId"].reports.annual[":year"].texts.$put({ param: { orgId, year: String(year) }, json: texts });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "report", year] }),
+    onSuccess: () => {
+      toast("Textos salvos.");
+      return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "report", year] });
+    },
   });
 
   const r = report.data;
@@ -207,7 +213,7 @@ export function ReportPage() {
               <CountTable caption="Sexo" counts={r.statistics.bySex} labels={sexLabels} />
               <CountTable caption="Faixa etária" counts={r.statistics.byAge} labels={{}} order={ageBands} />
               <CountTable caption="Estado civil" counts={r.statistics.byMaritalStatus} labels={maritalStatusLabels} />
-              <CountTable caption="Escolaridade" counts={r.statistics.byEducation} labels={educationLabels} />
+              <CountTable caption="Escolaridade" counts={r.statistics.byEducation} labels={educationBandLabels} order={[...educationBands, "unknown"]} />
               <CountTable caption="Tem filhos" counts={r.statistics.byChildren} labels={{ yes: "Sim", no: "Não" }} />
             </div>
           </Section>
@@ -345,7 +351,6 @@ export function ReportPage() {
             <button type="button" disabled={saveTexts.isPending} onClick={() => saveTexts.mutate()}>
               {saveTexts.isPending ? "Salvando…" : "Salvar textos"}
             </button>
-            {saveTexts.isSuccess && <span role="status" className="text-success">Textos salvos.</span>}
             {saveTexts.isError && <span role="alert" className="text-error">{saveTexts.error.message}</span>}
           </div>
 

@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
-import { FormErrors, fieldsetClass } from "../components/Field";
+import { FormErrors } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
 import { emptyForm, PersonFields, toInput } from "./person";
@@ -73,10 +73,7 @@ export function PublicFormPage() {
             <p className="text-base-content/70">
               Preencha seus dados para o cadastro de sócios. Só o nome é obrigatório, mas quanto mais completo, melhor para a estatística anual da sociedade.
             </p>
-            <fieldset className={fieldsetClass}>
-              <legend className="fieldset-legend text-base">Seus dados</legend>
-              <PersonFields form={form} setForm={setForm} />
-            </fieldset>
+            <PersonFields form={form} setForm={setForm} />
 
             {/* Campo isca para robôs: invisível e fora da ordem de tabulação. */}
             <div aria-hidden="true" className="absolute -left-[9999px]">

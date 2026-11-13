@@ -13,7 +13,7 @@ export const registrationsHelp: HelpTopic = {
   ],
   glossary: {
     "Link da ficha": "Endereço secreto da ficha desta sociedade. Quem tem o link consegue enviar, mas nada entra no cadastro sem aprovação.",
-    Autorização: "A pessoa precisa concordar com o uso dos dados (LGPD) para enviar.",
+    Autorização: "A pessoa precisa concordar com o uso dos dados (LGPD, a Lei Geral de Proteção de Dados) para enviar.",
   },
 };
 

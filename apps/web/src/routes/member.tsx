@@ -3,11 +3,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
-import { FormErrors, fieldsetClass } from "../components/Field";
+import { FormErrors } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { dateRange } from "./activities";
-import { emptyForm, PersonFields, toInput, type FormState } from "./person";
+import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person";
 
 const monthShort = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -104,17 +104,7 @@ export function MemberPage() {
   );
 }
 
-type Profile = {
-  fullName: string;
-  email: string | null;
-  phone: string | null;
-  birthDate: string | null;
-  sex: string | null;
-  maritalStatus: string | null;
-  education: string | null;
-  hasChildren: boolean | null;
-  disability: string | null;
-};
+type Profile = Parameters<typeof formFromPerson>[0];
 
 function ProfileForm({ orgId, profile }: { orgId: string; profile: Profile }) {
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -122,17 +112,7 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: Profile }) {
   const [errors, setErrors] = useState<string[]>([]);
 
   useEffect(() => {
-    setForm({
-      fullName: profile.fullName,
-      email: profile.email ?? "",
-      phone: profile.phone ?? "",
-      birthDate: profile.birthDate ?? "",
-      sex: profile.sex ?? "",
-      maritalStatus: profile.maritalStatus ?? "",
-      education: profile.education ?? "",
-      hasChildren: profile.hasChildren === null ? "" : profile.hasChildren ? "yes" : "no",
-      disability: profile.disability ?? "",
-    });
+    setForm(formFromPerson(profile));
   }, [profile]);
 
   const send = useMutation({
@@ -161,10 +141,7 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: Profile }) {
         <p role="status" className="alert alert-success alert-soft">Atualização enviada. Obrigado! A diretoria vai conferir em breve.</p>
       ) : (
         <form onSubmit={submit} className="grid gap-4">
-          <fieldset className={fieldsetClass}>
-            <legend className="sr-only">Seus dados</legend>
-            <PersonFields form={form} setForm={setForm} />
-          </fieldset>
+          <PersonFields form={form} setForm={setForm} />
           <label className="mt-0 flex items-start gap-2 font-normal">
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>Autorizo a diretoria a usar estes dados para o cadastro de sócios e para a estatística anual.</span>

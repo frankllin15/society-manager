@@ -66,7 +66,7 @@ function GrantForm(props: { year: number; initial: Draft; submitLabel: string; p
 }
 
 export function GrantsPage() {
-  const { confirm: ask } = useFeedback();
+  const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/grants" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
@@ -93,7 +93,10 @@ export function GrantsPage() {
       const res = await api.orgs[":orgId"].grants.$post({ param: { orgId }, json });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast("Verba cadastrada.");
+      return refresh();
+    },
     onError,
   });
   const update = useMutation({
@@ -103,6 +106,7 @@ export function GrantsPage() {
     },
     onSuccess: async () => {
       setEditing(null);
+      toast("Verba salva.");
       await refresh();
     },
     onError,
@@ -112,7 +116,10 @@ export function GrantsPage() {
       const res = await api.orgs[":orgId"].grants[":id"].$delete({ param: { orgId, id } });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast("Verba excluída. Os lançamentos continuam no Caixa.");
+      return refresh();
+    },
     onError,
   });
 
@@ -141,7 +148,7 @@ export function GrantsPage() {
                       <GrantForm
                         year={year}
                         initial={{ purpose: g.purpose, approvedAmount: toText(g.approvedAmount), approvedOn: g.approvedOn ?? "", notes: g.notes ?? "" }}
-                        submitLabel="Salvar"
+                        submitLabel="Salvar verba"
                         pending={update.isPending}
                         onSubmit={(json) => update.mutate({ id: g.id, json })}
                         onCancel={() => setEditing(null)}

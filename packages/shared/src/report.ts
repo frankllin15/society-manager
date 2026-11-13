@@ -1,5 +1,6 @@
 import { isTransfer, type CashEntry } from "./cash-book";
 import type { Cents } from "./money";
+import { educationBand, type EducationLevel } from "./schemas";
 
 /** Faixas etárias do relatório anual (idade na data de corte). */
 export const ageBands = ["até 19", "20 a 24", "25 a 29", "30 a 34", "35 ou mais", "sem data de nascimento"] as const;
@@ -44,7 +45,7 @@ export function memberStatistics(members: MemberProfile[], date: string) {
     bySex: tally(members.map((m) => m.sex ?? "unknown")),
     byAge: tally(members.map((m) => ageBand(m.birthDate, date))),
     byMaritalStatus: tally(members.map((m) => m.maritalStatus ?? "unknown")),
-    byEducation: tally(members.map((m) => m.education ?? "unknown")),
+    byEducation: tally(members.map((m) => (m.education ? (educationBand[m.education as EducationLevel] ?? "unknown") : "unknown"))),
     byChildren: tally(members.map((m) => (m.hasChildren === null ? "unknown" : m.hasChildren ? "yes" : "no"))),
   };
 }

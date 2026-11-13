@@ -70,16 +70,17 @@ function parseMarital(v: string) {
   return undefined;
 }
 
-// Guarda o nível concluído: "superior incompleto" conta como médio completo.
+// Guarda o nível como informado; a estatística do relatório agrupa nas faixas da Federação.
 function parseEducation(v: string): { value?: PersonInput["education"]; note?: string } {
   const incomplete = /incomplet|andamento|cursando/.test(v);
-  if (/pos|mestrad|doutorad|especializ|mba/.test(v)) return { value: "postgraduate" };
-  if (/superior|graduac|graduad|faculdade/.test(v)) {
-    return incomplete ? { value: "high_school", note: "superior incompleto contado como Médio" } : { value: "undergraduate" };
-  }
+  if (/pos.?doutorad/.test(v)) return { value: "postdoc" };
+  if (/doutorad/.test(v)) return { value: "doctorate" };
+  if (/mestrad/.test(v)) return { value: "masters" };
+  if (/pos|especializ|mba/.test(v)) return { value: "postgraduate" };
+  if (/superior|graduac|graduad|faculdade/.test(v)) return { value: incomplete ? "undergraduate_incomplete" : "undergraduate" };
   if (/tecnic/.test(v)) return { value: "technical" };
-  if (/medio/.test(v)) return incomplete ? { value: "elementary", note: "médio incompleto contado como Fundamental" } : { value: "high_school" };
-  if (/fundamental/.test(v)) return { value: "elementary" };
+  if (/medio/.test(v)) return { value: incomplete ? "high_school_incomplete" : "high_school" };
+  if (/fundamental/.test(v)) return { value: incomplete ? "elementary_incomplete" : "elementary" };
   return {};
 }
 

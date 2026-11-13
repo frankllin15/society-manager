@@ -10,7 +10,7 @@ import {
   type FeePaymentInput,
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Check, HandCoins, Plus, Users, X } from "lucide-react";
 import { api, apiError } from "../api";
@@ -32,7 +32,8 @@ const titles: Record<FeeModel, string> = { monthly: "Mensalidades", annual: "Anu
 export function MonthlyFeesPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/monthly-fees" });
   const { year } = useOrgYear();
-  const [payingFor, setPayingFor] = useState<string | null>(null);
+  const search = useSearch({ from: "/authed/orgs/$orgId/monthly-fees" });
+  const [payingFor, setPayingFor] = useState<string | null>(search.payFor ?? null);
   const [viewing, setViewing] = useState<string | null>(null);
 
   const grid = useFeeGrid(orgId, year);
@@ -95,7 +96,9 @@ export function MonthlyFeesPage() {
                 <tbody>
                   {grid.data.rows.map((r) => (
                     <tr key={r.personId}>
-                      <th scope="row" className="sticky left-0 z-10 bg-base-100 font-normal">{r.fullName}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-base-100 font-normal">
+                        <Link to="/orgs/$orgId/people/$personId" params={{ orgId, personId: r.personId }}>{r.fullName}</Link>
+                      </th>
                       {periodsOf(grid.data.feeModel).map((m) => {
                         const state = r.paid[m]
                           ? { mark: "✓", text: "pago", cls: "text-success" }
@@ -159,7 +162,7 @@ export function MonthlyFeesPage() {
   );
 }
 
-function useFeeGrid(orgId: string, year: number, enabled = true) {
+export function useFeeGrid(orgId: string, year: number, enabled = true) {
   return useQuery({
     queryKey: ["orgs", orgId, "monthly-fees", year],
     enabled,
@@ -175,6 +178,7 @@ const periodText = (month: number, year: number) => (month === ANNUAL_PERIOD ? `
 
 function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transactionId: string; onDone: () => void }) {
   const { confirm: ask, toast } = useFeedback();
+  const { setYear } = useOrgYear();
   const queryClient = useQueryClient();
   const payment = useQuery({
     queryKey: ["orgs", orgId, "monthly-fees", "payment", transactionId],
@@ -239,7 +243,13 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
             >
               {undo.isPending ? "Desfazendo…" : "Desfazer pagamento"}
             </button>
-            <button type="button" onClick={onDone}>Fechar</button>
+            <span className="flex gap-2">
+              {/* O ano do Caixa é o do topo: um pagamento de janeiro que cobre dezembro do ano anterior está no Caixa do ano do pagamento. */}
+              <Link to="/orgs/$orgId/cash" params={{ orgId }} search={{ month: Number(p.date.slice(5, 7)) }} onClick={() => setYear(Number(p.date.slice(0, 4)))} className="btn btn-sm">
+                Ver no Caixa
+              </Link>
+              <button type="button" onClick={onDone}>Fechar</button>
+            </span>
           </div>
         </>
       )}

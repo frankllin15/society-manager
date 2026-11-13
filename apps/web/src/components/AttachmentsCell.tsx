@@ -24,7 +24,7 @@ export function AttachmentsCell(props: {
   prominent?: boolean;
 }) {
   const { orgId, transactionId, description, attachments, onChange, onError, prominent } = props;
-  const { confirm: ask } = useFeedback();
+  const { confirm: ask, toast } = useFeedback();
   const inputId = useId();
 
   const upload = useMutation({
@@ -39,7 +39,10 @@ export function AttachmentsCell(props: {
         throw body.error && uploadErrors[body.error] ? new Error(uploadErrors[body.error]) : await apiError(res);
       }
     },
-    onSuccess: onChange,
+    onSuccess: () => {
+      toast("Comprovante anexado.");
+      return onChange();
+    },
     onError: (e: Error) => onError(e.message),
   });
 
@@ -48,7 +51,10 @@ export function AttachmentsCell(props: {
       const res = await api.orgs[":orgId"].attachments[":id"].$delete({ param: { orgId, id } });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: onChange,
+    onSuccess: () => {
+      toast("Comprovante removido.");
+      return onChange();
+    },
     onError: (e: Error) => onError(e.message),
   });
 

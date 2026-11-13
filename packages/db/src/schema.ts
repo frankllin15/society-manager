@@ -1,6 +1,9 @@
 import {
   accountKinds,
   attendanceRoles,
+  churchOfficers,
+  donationKinds,
+  donorRegistries,
   duesBases,
   educationLevels,
   feeModels,
@@ -55,6 +58,8 @@ export const socialYears = pgTable(
 export const sex = pgEnum("sex", sexes);
 export const maritalStatus = pgEnum("marital_status", maritalStatuses);
 export const educationLevel = pgEnum("education_level", educationLevels);
+export const churchOfficer = pgEnum("church_officer", churchOfficers);
+export const donorRegistry = pgEnum("donor_registry", donorRegistries);
 
 export const people = pgTable(
   "people",
@@ -69,11 +74,37 @@ export const people = pgTable(
     maritalStatus: maritalStatus("marital_status"),
     education: educationLevel("education"),
     hasChildren: boolean("has_children"),
+    childrenCount: smallint("children_count"),
     // Dado sensível (LGPD): só a diretoria vê.
     disability: text("disability"),
+    address: text("address"),
+    profession: text("profession"),
+    // Dados eclesiásticos da ficha.
+    church: text("church"),
+    churchRole: text("church_role"),
+    umpRole: text("ump_role"),
+    churchOfficer: churchOfficer("church_officer"),
+    registeredDonor: donorRegistry("registered_donor").array().notNull().default([]),
     ...timestamps,
   },
   (t) => [index("people_org_name_idx").on(t.organizationId, t.fullName)],
+);
+
+export const donationKind = pgEnum("donation_kind", donationKinds);
+
+// Doações feitas pela pessoa em cada ano (estatística anual). Uma linha por pessoa e ano.
+export const personDonations = pgTable(
+  "person_donations",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    year: integer("year").notNull(),
+    items: donationKind("items").array().notNull().default([]),
+    other: text("other"),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.personId, t.year)],
 );
 
 export const membershipType = pgEnum("membership_type", membershipTypes);

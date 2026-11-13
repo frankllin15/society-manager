@@ -8,8 +8,10 @@ import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
+import { useFeedback } from "../components/Feedback";
 
 export function AccountsPage() {
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/accounts" });
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "accounts"];
@@ -33,6 +35,7 @@ export function AccountsPage() {
     },
     onSuccess: () => {
       setDraft({ name: "", kind: "bank" });
+      toast("Conta cadastrada.");
       return queryClient.invalidateQueries({ queryKey });
     },
   });
@@ -44,6 +47,7 @@ export function AccountsPage() {
     },
     onSuccess: () => {
       setEditing(null);
+      toast("Conta renomeada.");
       return queryClient.invalidateQueries({ queryKey });
     },
   });

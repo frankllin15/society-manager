@@ -80,6 +80,10 @@ test("attendance records members and non-members, with role and status on the da
   ]);
   const list = (await (await f.request(url("?year=2026"), secretary)).json()) as { id: string; attendeesCount: number }[];
   expect(list.find((a) => a.id === plenaria)?.attendeesCount).toBe(5);
+  const ofMember = (await (await f.request(url(`?year=2026&personId=${member}`), secretary)).json()) as { id: string }[];
+  expect(ofMember.map((a) => a.id)).toEqual([plenaria]);
+  const ofStranger = (await (await f.request(url(`?year=2026&personId=${foreignPerson}`), secretary)).json()) as { id: string }[];
+  expect(ofStranger).toEqual([]);
 });
 
 test("attendance refuses people from another society", async () => {

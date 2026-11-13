@@ -2,7 +2,7 @@ import { formatBRL } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { CalendarDays, Check, HandCoins, Plus, Users, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, HandCoins, Plus, Users, Zap, type LucideIcon } from "lucide-react";
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
@@ -142,7 +142,6 @@ export function OrgHomePage() {
         <h2 id="actions-title" className="mt-0">O que você quer fazer?</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
           <QuickAction to="/orgs/$orgId/cash/new" orgId={orgId} icon={Zap} title="Lançamento rápido" text="Uma entrada ou saída pelo celular, em poucos toques" />
-          <QuickAction to="/orgs/$orgId/cash" orgId={orgId} icon={Wallet} title="Lançar entrada ou saída" text="No Caixa, como numa planilha" />
           {charges && <QuickAction to="/orgs/$orgId/monthly-fees" orgId={orgId} icon={HandCoins} title="Registrar contribuição" text={d.feeModel === "annual" ? "Anuidade de um sócio" : "Mensalidade de um sócio"} />}
           <QuickAction to="/orgs/$orgId/activities/new" orgId={orgId} icon={CalendarDays} title="Nova atividade" text="Programação do calendário" />
           <QuickAction to="/orgs/$orgId/people/new" orgId={orgId} icon={Users} title="Cadastrar pessoa" text="Sócio, cooperador ou visitante" />

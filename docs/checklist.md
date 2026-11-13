@@ -39,6 +39,9 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 ### Pessoas e sócios
 - [x] Cadastro de pessoas (sócias ou não) com perfil para a estatística: nascimento, sexo, estado civil, escolaridade, filhos
 - [x] Vínculo de sócio com tipo e período: arrolar, mudar tipo (mantém histórico) e desarrolar
+- [x] Campos da ficha cadastral da UMP: endereço, profissão, quantos filhos, igreja, cargo na igreja, cargo na UMP, oficial da igreja (presbítero/diácono) e "cadastrado como doador" (sangue, medula, órgãos); em grupos como na ficha em papel (identificação, perfil, dados eclesiásticos), também na ficha pública e na área do sócio
+- [x] Doações do ano na ficha da pessoa (sangue, medula, plaqueta, roupa, alimentos, higiene, literatura, cabelo, ofertas, outras), uma lista por ano
+- [x] Escolaridade detalhada (fundamental, médio e superior completo/incompleto, técnico, especialização, mestrado, doutorado, pós-doutorado); no relatório, conta nas 5 faixas da Federação pelo nível concluído
 - [x] Lista com filtro por situação (ativo, cooperador, desligado, não sócio)
 - [x] Ficha cadastral por link público (sem login), com autorização LGPD, fila de aprovação, sugestão de atualizar quem já existe, link regenerável ou desativável
 - [x] Proteções da ficha pública: segredo no link, campo isca para robôs, limite por IP e teto de fichas pendentes
@@ -114,6 +117,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Relatório anual no formato de 2026 (diretoria, atividades recorrentes e por mês, alvo, estatística, finanças, diretoria eleita, considerações), com textos livres salvos por ano
 - [x] Exportação em PDF (impressão do navegador, com página limpa e espaço para assinaturas)
 - [ ] Exportação em DOCX (para editar no Word)
+- [ ] Estatística com os dados novos, como na aba "Dados dos sócios" da planilha: doações do ano, doadores cadastrados, filhos por sexo (deficiência por tipo exigiria trocar o texto livre por tipos)
 
 ## Fase 3: Área do sócio
 
@@ -158,12 +162,12 @@ Premissa: quem usa pode ter pouca intimidade com tecnologia. Interface amigável
 ### Próximos passos
 - [x] Início com pendências (fichas, atrasos, mês com lançamentos não fechado, saídas sem comprovante, ACI, parâmetros do próximo ano no último trimestre), cada uma com botão para resolver; ações rápidas; números do ano; próximas atividades
 - [x] Primeiros passos para sociedade nova (parâmetros, contas, pessoas, primeiro lançamento), com o próximo passo destacado; some quando tudo estiver feito
-- [ ] Atalhos entre funções (pessoa ↔ contribuições e atividades; Caixa ↔ Contribuições; atividade → lançar gasto)
+- [x] Atalhos entre funções: na ficha da pessoa, contribuições e atividades do ano com "Registrar pagamento"; em Contribuições, o nome leva à ficha e o pagamento tem "Ver no Caixa" (abre no mês); na atividade, "Lançar gasto ou entrada desta atividade" (Lançamento rápido já com a atividade)
 - [x] Explicação de uma frase abaixo do título de cada tela
-- [ ] Avisos de sucesso nas demais ações (lançamentos, cadastros, verbas, atividades)
-- [ ] Revisar os textos dos botões (verbo + objeto) e siglas com explicação
+- [x] Avisos de sucesso nas demais ações (lançamentos excluídos, mês fechado/reaberto, comprovantes, contas, pessoas, vínculo, atividades, presença, verbas, fichas, diretoria, parâmetros, textos do relatório)
+- [x] Textos dos botões com verbo + objeto ("Cadastrar pessoa", "Salvar atividade", "Salvar parâmetros de 2026", "Copiar link"...); siglas explicadas onde aparecem (ACI, CSV, LGPD)
 - [x] Lançamento rápido do Caixa pensado para o celular (Entrada/Saída, valor, descrição, categoria, data e conta numa tela só; foto do comprovante depois de lançar), com atalho no topo do Início
-- [ ] Caixa em cartões no celular
+- [x] Caixa em cartões no celular (mesmos campos editáveis ao toque, menu Ações e comprovantes; botão "Novo lançamento" abre o Lançamento rápido)
 - [ ] Teste com 2 ou 3 pessoas da diretoria (registrar mensalidade, lançar despesa com comprovante, gerar relatório)
 
 ## Infra e qualidade (contínuo)

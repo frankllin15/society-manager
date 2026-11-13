@@ -1,4 +1,4 @@
-import { educationLabels, maritalStatusLabels, sexLabels } from "@sm/shared";
+import { churchOfficerLabels, donorRegistryLabels, educationLabels, maritalStatusLabels, sexLabels } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -15,16 +15,24 @@ type Payload = Record<string, unknown>;
 const fieldLabels: [string, string, (v: unknown) => string][] = [
   ["email", "E-mail", String],
   ["phone", "Telefone", String],
+  ["address", "Endereço", String],
   ["birthDate", "Nascimento", (v) => formatDate(String(v))],
   ["sex", "Sexo", (v) => sexLabels[v as keyof typeof sexLabels] ?? String(v)],
   ["maritalStatus", "Estado civil", (v) => maritalStatusLabels[v as keyof typeof maritalStatusLabels] ?? String(v)],
   ["education", "Escolaridade", (v) => educationLabels[v as keyof typeof educationLabels] ?? String(v)],
+  ["profession", "Profissão", String],
   ["hasChildren", "Tem filhos", (v) => (v ? "Sim" : "Não")],
+  ["childrenCount", "Quantos filhos", String],
   ["disability", "Deficiência", String],
+  ["registeredDonor", "Doador cadastrado", (v) => (v as string[]).map((d) => donorRegistryLabels[d as keyof typeof donorRegistryLabels] ?? d).join(", ")],
+  ["church", "Igreja", String],
+  ["churchRole", "Cargo na igreja", String],
+  ["umpRole", "Cargo na UMP", String],
+  ["churchOfficer", "Oficial da igreja", (v) => churchOfficerLabels[v as keyof typeof churchOfficerLabels] ?? String(v)],
 ];
 
 function Fields({ payload }: { payload: Payload }) {
-  const filled = fieldLabels.filter(([key]) => payload[key] !== null && payload[key] !== undefined && payload[key] !== "");
+  const filled = fieldLabels.filter(([key]) => payload[key] !== null && payload[key] !== undefined && payload[key] !== "" && !(Array.isArray(payload[key]) && payload[key].length === 0));
   if (filled.length === 0) return <p className="text-sm text-base-content/70">Só o nome foi preenchido.</p>;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -39,7 +47,7 @@ function Fields({ payload }: { payload: Payload }) {
 }
 
 export function RegistrationsPage() {
-  const { confirm: ask } = useFeedback();
+  const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/registrations" });
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "registrations"];
@@ -69,7 +77,10 @@ export function RegistrationsPage() {
           : await api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: done,
+    onSuccess: (_, action) => {
+      toast(action === "create" ? "Novo link criado. O link antigo deixou de funcionar." : "Link desativado. Ninguém consegue mais enviar ficha por ele.");
+      return done();
+    },
     onError,
   });
   const decide = useMutation({
@@ -81,7 +92,10 @@ export function RegistrationsPage() {
           : await api.orgs[":orgId"].registrations[":id"].reject.$post({ param });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: done,
+    onSuccess: (_, { action, personId }) => {
+      toast(action === "reject" ? "Ficha descartada." : personId ? "Cadastro atualizado com os dados da ficha." : "Pessoa cadastrada a partir da ficha.");
+      return done();
+    },
     onError,
   });
 
@@ -186,7 +200,7 @@ export function RegistrationsPage() {
                     type="button"
                     onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => setError("Não foi possível copiar. Selecione o link e copie manualmente."))}
                   >
-                    {copied ? <><Check aria-hidden className="size-4" /> Copiado</> : "Copiar"}
+                    {copied ? <><Check aria-hidden className="size-4" /> Copiado</> : "Copiar link"}
                   </button>
                 </div>
                 <div className="card-actions">
@@ -198,7 +212,7 @@ export function RegistrationsPage() {
                     className="btn-error btn-outline"
                     onClick={() => void ask({ message: "Desativar a ficha? O link atual deixa de funcionar.", confirmLabel: "Desativar", danger: true }).then((ok) => ok && link.mutate("disable"))}
                   >
-                    Desativar
+                    Desativar ficha
                   </button>
                 </div>
               </>

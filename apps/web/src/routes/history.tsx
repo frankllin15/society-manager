@@ -3,6 +3,9 @@ import {
   auditChanges,
   auditEntityLabels,
   auditSubject,
+  churchOfficerLabels,
+  donationKindLabels,
+  donorRegistryLabels,
   educationLabels,
   feeModelLabels,
   formatBRL,
@@ -43,6 +46,16 @@ const fieldLabels: Record<string, string> = {
   maritalStatus: "Estado civil",
   education: "Escolaridade",
   hasChildren: "Tem filhos",
+  childrenCount: "Quantos filhos",
+  address: "Endereço",
+  profession: "Profissão",
+  church: "Igreja",
+  churchRole: "Cargo na igreja",
+  umpRole: "Cargo na UMP",
+  churchOfficer: "Oficial da igreja",
+  registeredDonor: "Doador cadastrado",
+  items: "Doações",
+  other: "Outras doações",
   disability: "Deficiência",
   type: "Tipo de sócio",
   enrolledAt: "Início do vínculo",
@@ -93,6 +106,9 @@ const enums: Record<string, Record<string, string>> = {
   role: roleLabels,
   direction: { in: "Entrada", out: "Saída" },
   kind: { bank: "Conta bancária", cash: "Dinheiro em espécie" },
+  churchOfficer: churchOfficerLabels,
+  registeredDonor: donorRegistryLabels,
+  items: donationKindLabels,
 };
 
 function show(field: string, value: unknown, names: Record<string, string>): string {
@@ -103,7 +119,10 @@ function show(field: string, value: unknown, names: Record<string, string>): str
     if (field === "duesRateBps") return `${formatPercent(value)}%`;
     return String(value);
   }
-  if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? "item" : "itens"}`;
+  if (Array.isArray(value)) {
+    if (enums[field]) return value.length ? value.map((v) => enums[field]![String(v)] ?? String(v)).join(", ") : "nenhuma";
+    return `${value.length} ${value.length === 1 ? "item" : "itens"}`;
+  }
   if (typeof value === "object") return "detalhes";
   const text = String(value);
   if (enums[field]?.[text]) return enums[field][text];

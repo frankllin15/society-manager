@@ -1,12 +1,20 @@
 import {
+  churchOfficerLabels,
+  donationKindLabels,
+  donationKinds,
+  donorRegistries,
+  donorRegistryLabels,
   educationLabels,
   maritalStatusLabels,
   membershipTypeLabels,
   membershipTypes,
   openMembership,
+  personDonationSchema,
   personSchema,
   sexLabels,
   today,
+  type DonationKind,
+  type DonorRegistry,
   type MembershipType,
   type PersonInput,
 } from "@sm/shared";
@@ -17,81 +25,182 @@ import { api, apiError } from "../api";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
+import { useFeedback } from "../components/Feedback";
+import { useOrgYear } from "../org-year";
+import { useFeeGrid } from "./monthly-fees";
 import { formatDate } from "./people";
 
 // Valores do formulário como texto; "" significa "não informado".
-export type FormState = Record<
-  "fullName" | "email" | "phone" | "birthDate" | "sex" | "maritalStatus" | "education" | "hasChildren" | "disability",
-  string
->;
+type TextKey =
+  | "fullName" | "email" | "phone" | "address" | "birthDate" | "sex" | "maritalStatus" | "education" | "profession"
+  | "hasChildren" | "childrenCount" | "disability" | "church" | "churchRole" | "umpRole" | "churchOfficer";
+export type FormState = Record<TextKey, string> & { registeredDonor: DonorRegistry[] };
 
 export const emptyForm: FormState = {
   fullName: "",
   email: "",
   phone: "",
+  address: "",
   birthDate: "",
   sex: "",
   maritalStatus: "",
   education: "",
+  profession: "",
   hasChildren: "",
+  childrenCount: "",
   disability: "",
+  church: "",
+  churchRole: "",
+  umpRole: "",
+  churchOfficer: "",
+  registeredDonor: [],
 };
+
+type PersonData = { [K in Exclude<TextKey, "hasChildren" | "childrenCount">]: string | null } & {
+  hasChildren: boolean | null;
+  childrenCount: number | null;
+  registeredDonor: DonorRegistry[];
+};
+
+/** Formulário preenchido com o que já está no cadastro (ficha da pessoa e área do sócio). */
+export function formFromPerson(p: PersonData): FormState {
+  const text = (v: string | null) => v ?? "";
+  return {
+    fullName: p.fullName ?? "",
+    email: text(p.email),
+    phone: text(p.phone),
+    address: text(p.address),
+    birthDate: text(p.birthDate),
+    sex: text(p.sex),
+    maritalStatus: text(p.maritalStatus),
+    education: text(p.education),
+    profession: text(p.profession),
+    hasChildren: p.hasChildren === null ? "" : p.hasChildren ? "yes" : "no",
+    childrenCount: p.childrenCount === null ? "" : String(p.childrenCount),
+    disability: text(p.disability),
+    church: text(p.church),
+    churchRole: text(p.churchRole),
+    umpRole: text(p.umpRole),
+    churchOfficer: text(p.churchOfficer),
+    registeredDonor: p.registeredDonor ?? [],
+  };
+}
 
 export function toInput(f: FormState): unknown {
   const orNull = (v: string) => v || null;
+  const hasChildren = f.hasChildren === "" ? null : f.hasChildren === "yes";
   return {
     fullName: f.fullName,
     email: f.email,
     phone: f.phone,
+    address: f.address,
     birthDate: orNull(f.birthDate),
     sex: orNull(f.sex),
     maritalStatus: orNull(f.maritalStatus),
     education: orNull(f.education),
-    hasChildren: f.hasChildren === "" ? null : f.hasChildren === "yes",
+    profession: f.profession,
+    hasChildren,
+    // Quantos filhos só vale quando "Tem filhos" é Sim.
+    childrenCount: hasChildren && f.childrenCount !== "" ? Number(f.childrenCount) : null,
     disability: f.disability,
+    church: f.church,
+    churchRole: f.churchRole,
+    umpRole: f.umpRole,
+    churchOfficer: orNull(f.churchOfficer),
+    registeredDonor: f.registeredDonor,
   };
 }
 
+/** Campos da ficha cadastral, nos mesmos grupos da ficha em papel. Cada grupo é um fieldset próprio. */
 export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: FormState) => void }) {
-  const bind = (key: keyof FormState) => ({
+  const bind = (key: TextKey) => ({
     id: `person-${key}`,
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
   });
-  const options = (labels: Record<string, string>) => [
-    <option key="" value="">Não informado</option>,
+  const options = (labels: Record<string, string>, empty = "Não informado") => [
+    <option key="" value="">{empty}</option>,
     ...Object.entries(labels).map(([v, l]) => <option key={v} value={v}>{l}</option>),
   ];
+  const toggleDonor = (d: DonorRegistry, on: boolean) =>
+    setForm({ ...form, registeredDonor: on ? [...form.registeredDonor, d] : form.registeredDonor.filter((x) => x !== d) });
 
   return (
     <>
-      <Field id="person-fullName" label="Nome completo" className="md:col-span-2">
-        <input {...bind("fullName")} autoComplete="off" />
-      </Field>
-      <Field id="person-email" label="E-mail">
-        <input {...bind("email")} type="email" />
-      </Field>
-      <Field id="person-phone" label="Telefone">
-        <input {...bind("phone")} inputMode="tel" />
-      </Field>
-      <Field id="person-birthDate" label="Data de nascimento">
-        <input {...bind("birthDate")} type="date" />
-      </Field>
-      <Field id="person-sex" label="Sexo">
-        <select {...bind("sex")}>{options(sexLabels)}</select>
-      </Field>
-      <Field id="person-maritalStatus" label="Estado civil">
-        <select {...bind("maritalStatus")}>{options(maritalStatusLabels)}</select>
-      </Field>
-      <Field id="person-education" label="Escolaridade">
-        <select {...bind("education")}>{options(educationLabels)}</select>
-      </Field>
-      <Field id="person-hasChildren" label="Tem filhos">
-        <select {...bind("hasChildren")}>{options({ yes: "Sim", no: "Não" })}</select>
-      </Field>
-      <Field id="person-disability" label="Deficiência (dado sensível)" hint="Visível só para a diretoria. Deixe em branco se não houver.">
-        <input {...bind("disability")} />
-      </Field>
+      <fieldset className={fieldsetClass}>
+        <legend className="fieldset-legend text-base">Identificação e contato</legend>
+        <Field id="person-fullName" label="Nome completo" className="md:col-span-2">
+          <input {...bind("fullName")} autoComplete="off" />
+        </Field>
+        <Field id="person-email" label="E-mail">
+          <input {...bind("email")} type="email" />
+        </Field>
+        <Field id="person-phone" label="Telefone">
+          <input {...bind("phone")} inputMode="tel" />
+        </Field>
+        <Field id="person-address" label="Endereço" hint="Rua, número, bairro e cidade." className="md:col-span-2">
+          <input {...bind("address")} autoComplete="street-address" />
+        </Field>
+      </fieldset>
+
+      <fieldset className={fieldsetClass}>
+        <legend className="fieldset-legend text-base">Perfil</legend>
+        <Field id="person-birthDate" label="Data de nascimento">
+          <input {...bind("birthDate")} type="date" />
+        </Field>
+        <Field id="person-sex" label="Sexo">
+          <select {...bind("sex")}>{options(sexLabels)}</select>
+        </Field>
+        <Field id="person-maritalStatus" label="Estado civil">
+          <select {...bind("maritalStatus")}>{options(maritalStatusLabels)}</select>
+        </Field>
+        <Field id="person-education" label="Escolaridade">
+          <select {...bind("education")}>{options(educationLabels)}</select>
+        </Field>
+        <Field id="person-profession" label="Profissão" hint="Ex.: Estudante, Professora, Engenheiro">
+          <input {...bind("profession")} />
+        </Field>
+        <div className="grid grid-cols-2 gap-x-4">
+          <Field id="person-hasChildren" label="Tem filhos">
+            <select {...bind("hasChildren")}>{options({ yes: "Sim", no: "Não" })}</select>
+          </Field>
+          {form.hasChildren === "yes" && (
+            <Field id="person-childrenCount" label="Quantos?">
+              <input {...bind("childrenCount")} type="number" min={1} max={30} inputMode="numeric" />
+            </Field>
+          )}
+        </div>
+        <Field id="person-disability" label="Deficiência (dado sensível)" hint="Qual? Visível só para a diretoria. Deixe em branco se não houver." className="md:col-span-2">
+          <input {...bind("disability")} />
+        </Field>
+        <fieldset className="md:col-span-2">
+          <legend className="text-sm font-semibold">Cadastrado como doador de</legend>
+          <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+            {donorRegistries.map((d) => (
+              <label key={d} className="mt-0 flex items-center gap-2 font-normal">
+                <input type="checkbox" checked={form.registeredDonor.includes(d)} onChange={(e) => toggleDonor(d, e.target.checked)} />
+                {donorRegistryLabels[d]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </fieldset>
+
+      <fieldset className={fieldsetClass}>
+        <legend className="fieldset-legend text-base">Dados eclesiásticos</legend>
+        <Field id="person-church" label="Igreja" hint="Ex.: Igreja Presbiteriana de Natal" className="md:col-span-2">
+          <input {...bind("church")} />
+        </Field>
+        <Field id="person-churchRole" label="Cargo na igreja" hint="Ex.: Professor da EBD, músico">
+          <input {...bind("churchRole")} />
+        </Field>
+        <Field id="person-umpRole" label="Cargo na UMP" hint="Ex.: Secretário de música">
+          <input {...bind("umpRole")} />
+        </Field>
+        <Field id="person-churchOfficer" label="Oficial da igreja">
+          <select {...bind("churchOfficer")}>{options(churchOfficerLabels, "Não")}</select>
+        </Field>
+      </fieldset>
     </>
   );
 }
@@ -107,6 +216,7 @@ function useValidated(form: FormState) {
 }
 
 export function NewPersonPage() {
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/people/new" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -122,6 +232,7 @@ export function NewPersonPage() {
     },
     onSuccess: async (person) => {
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
+      toast(`${person.fullName} cadastrado(a).`);
       navigate({ to: "/orgs/$orgId/people/$personId", params: { orgId, personId: person.id } });
     },
   });
@@ -139,10 +250,7 @@ export function NewPersonPage() {
       <PageHeader title="Nova pessoa" description="Cadastre um sócio, cooperador ou visitante. Só o nome é obrigatório; o resto pode ser completado depois." />
       <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
         <div className="card-body gap-4">
-          <fieldset className={fieldsetClass}>
-            <legend className="fieldset-legend text-base">Dados pessoais</legend>
-            <PersonFields form={form} setForm={setForm} />
-          </fieldset>
+          <PersonFields form={form} setForm={setForm} />
           <fieldset className={fieldsetClass}>
             <legend className="fieldset-legend text-base">Vínculo com a sociedade</legend>
             <Field id="new-membership-type" label="Vínculo">
@@ -160,7 +268,7 @@ export function NewPersonPage() {
           <FormErrors messages={errors} />
           {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
           <div className="card-actions justify-end">
-            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar"}</button>
+            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar pessoa"}</button>
           </div>
         </div>
       </form>
@@ -180,6 +288,7 @@ function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
 }
 
 export function PersonPage() {
+  const { toast } = useFeedback();
   const { orgId, personId } = useParams({ from: "/authed/orgs/$orgId/people/$personId" });
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "people", personId];
@@ -198,17 +307,7 @@ export function PersonPage() {
   useEffect(() => {
     const p = person.data;
     if (!p) return;
-    setForm({
-      fullName: p.fullName,
-      email: p.email ?? "",
-      phone: p.phone ?? "",
-      birthDate: p.birthDate ?? "",
-      sex: p.sex ?? "",
-      maritalStatus: p.maritalStatus ?? "",
-      education: p.education ?? "",
-      hasChildren: p.hasChildren === null ? "" : p.hasChildren ? "yes" : "no",
-      disability: p.disability ?? "",
-    });
+    setForm(formFromPerson(p));
   }, [person.data]);
 
   const refresh = () =>
@@ -219,7 +318,10 @@ export function PersonPage() {
       const res = await api.orgs[":orgId"].people[":id"].$patch({ param: { orgId, id: personId }, json });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast("Dados salvos.");
+      return refresh();
+    },
   });
 
   function submit(e: FormEvent) {
@@ -238,21 +340,165 @@ export function PersonPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={submit} className="card card-border bg-base-100 lg:col-span-2">
           <div className="card-body gap-4">
-            <fieldset className={fieldsetClass}>
-              <legend className="fieldset-legend text-base">Dados pessoais</legend>
-              <PersonFields form={form} setForm={setForm} />
-            </fieldset>
+            <PersonFields form={form} setForm={setForm} />
             <FormErrors messages={errors} />
             {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
-            {save.isSuccess && <p role="status" className="alert alert-success alert-soft">Dados salvos.</p>}
             <div className="card-actions justify-end">
-              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
+              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar dados"}</button>
             </div>
           </div>
         </form>
-        <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} onChange={refresh} />
+        <div className="grid content-start gap-6">
+          <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} onChange={refresh} />
+          <YearSummary orgId={orgId} personId={personId} />
+          <Donations orgId={orgId} personId={personId} />
+        </div>
       </div>
     </main>
+  );
+}
+
+/** Doações feitas no ano escolhido no topo (seção "Doações" da ficha da estatística anual). */
+function Donations({ orgId, personId }: { orgId: string; personId: string }) {
+  const { year } = useOrgYear();
+  const { toast } = useFeedback();
+  const queryClient = useQueryClient();
+  const queryKey = ["orgs", orgId, "people", personId, "donations", year];
+  const [items, setItems] = useState<DonationKind[]>([]);
+  const [other, setOther] = useState("");
+
+  const saved = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].people[":id"].donations[":year"].$get({ param: { orgId, id: personId, year: String(year) } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  useEffect(() => {
+    if (!saved.data) return;
+    setItems(saved.data.items);
+    setOther(saved.data.other ?? "");
+  }, [saved.data]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const json = personDonationSchema.parse({ items, other });
+      const res = await api.orgs[":orgId"].people[":id"].donations[":year"].$put({ param: { orgId, id: personId, year: String(year) }, json });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: () => {
+      toast(`Doações de ${year} salvas.`);
+      return queryClient.invalidateQueries({ queryKey });
+    },
+  });
+
+  return (
+    <section aria-labelledby="donations-title" className="card card-border bg-base-100">
+      <div className="card-body gap-3">
+        <h2 id="donations-title" className="card-title mt-0">Doações em {year}</h2>
+        {saved.isPending ? (
+          <Loading />
+        ) : saved.isError ? (
+          <p role="alert" className="alert alert-error alert-soft">{saved.error.message}</p>
+        ) : (
+          <>
+            <fieldset>
+              <legend className="text-sm text-base-content/70">Marque o que a pessoa doou neste ano.</legend>
+              <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-2">
+                {donationKinds.map((d) => (
+                  <label key={d} className="mt-0 flex items-center gap-2 font-normal">
+                    <input
+                      type="checkbox"
+                      checked={items.includes(d)}
+                      onChange={(e) => setItems(e.target.checked ? [...items, d] : items.filter((x) => x !== d))}
+                    />
+                    {donationKindLabels[d]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <Field id="donations-other" label="Outras">
+              <input value={other} onChange={(e) => setOther(e.target.value)} />
+            </Field>
+            {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
+            <div className="card-actions justify-end">
+              {/* type="button": o botão principal da página é o "Salvar dados" da ficha. */}
+              <button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
+                {save.isPending ? "Salvando…" : `Salvar doações de ${year}`}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Atalhos da ficha: contribuições e atividades da pessoa no ano escolhido no topo. */
+function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
+  const { year } = useOrgYear();
+  const fees = useFeeGrid(orgId, year);
+  const activities = useQuery({
+    queryKey: ["orgs", orgId, "activities", year, "person", personId],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year), personId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const row = fees.data?.rows.find((r) => r.personId === personId);
+  const charges = fees.data && fees.data.feeModel !== "none";
+
+  return (
+    <section aria-labelledby="year-summary" className="card card-border bg-base-100">
+      <div className="card-body gap-4">
+        <h2 id="year-summary" className="card-title mt-0">Em {year}</h2>
+        <div className="grid gap-2">
+          <h3 className="font-semibold">Contribuições</h3>
+          {fees.isPending ? (
+            <Loading />
+          ) : !charges ? (
+            <p className="text-sm text-base-content/70">A sociedade não cobra contribuição em {year}.</p>
+          ) : !row ? (
+            <p className="text-sm text-base-content/70">Não era sócio ativo em {year}.</p>
+          ) : (
+            <>
+              <p className="text-sm">
+                {row.due === 0
+                  ? "Nada vencido ainda."
+                  : fees.data.feeModel === "annual"
+                    ? row.paidDue >= row.due ? "Anuidade paga." : "Anuidade em aberto."
+                    : `Pagou ${row.paidDue} de ${row.due} ${row.due === 1 ? "mês vencido" : "meses vencidos"}.`}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} search={{ payFor: personId }} className="btn btn-sm">Registrar pagamento</Link>
+                <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} className="btn btn-sm btn-ghost">Ver em Contribuições</Link>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="grid gap-2">
+          <h3 className="font-semibold">Atividades de que participou</h3>
+          {activities.isPending ? (
+            <Loading />
+          ) : activities.isError ? (
+            <p role="alert" className="text-sm text-error">{activities.error.message}</p>
+          ) : activities.data.length === 0 ? (
+            <p className="text-sm text-base-content/70">Nenhuma presença marcada em {year}.</p>
+          ) : (
+            <ul className="grid gap-1 text-sm">
+              {activities.data.map((a) => (
+                <li key={a.id} className="flex gap-3">
+                  <span className="w-20 shrink-0 text-base-content/70">{formatDate(a.startDate)}</span>
+                  <Link to="/orgs/$orgId/activities/$activityId" params={{ orgId, activityId: a.id }}>{a.title}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -265,6 +511,7 @@ const membershipErrors: Record<string, string> = {
 
 function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[]; onChange: () => Promise<unknown> }) {
   const { orgId, personId, memberships, onChange } = props;
+  const { toast } = useFeedback();
   const open = openMembership(memberships);
   const [type, setType] = useState<MembershipType>("active");
   const [date, setDate] = useState(today());
@@ -283,7 +530,10 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
         throw body.error && membershipErrors[body.error] ? new Error(membershipErrors[body.error]) : await apiError(res);
       }
     },
-    onSuccess: onChange,
+    onSuccess: (_, action) => {
+      toast(action === "change" ? `Agora é ${membershipTypeLabels[type].toLowerCase()} desde ${formatDate(date)}.` : `Desarrolado(a) em ${formatDate(date)}.`);
+      return onChange();
+    },
   });
 
   return (
@@ -316,7 +566,7 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
         </Field>
         <div className="card-actions">
           <button type="button" onClick={() => run.mutate("change")} disabled={run.isPending}>
-            {open ? "Mudar tipo" : "Arrolar"}
+            {open ? "Mudar tipo de sócio" : "Arrolar como sócio"}
           </button>
           {open && (
             <button type="button" onClick={() => run.mutate("leave")} disabled={run.isPending}>

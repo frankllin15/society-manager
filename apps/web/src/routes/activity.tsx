@@ -86,6 +86,7 @@ function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
 }
 
 export function NewActivityPage() {
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/activities/new" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -100,6 +101,7 @@ export function NewActivityPage() {
     },
     onSuccess: async (row) => {
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] });
+      toast("Atividade cadastrada. Agora dá para marcar a presença e ver os gastos dela.");
       navigate({ to: "/orgs/$orgId/activities/$activityId", params: { orgId, activityId: row.id } });
     },
   });
@@ -123,7 +125,7 @@ export function NewActivityPage() {
           <FormErrors messages={errors} />
           {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
           <div className="card-actions justify-end">
-            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar"}</button>
+            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar atividade"}</button>
           </div>
         </div>
       </form>
@@ -132,7 +134,7 @@ export function NewActivityPage() {
 }
 
 export function ActivityPage() {
-  const { confirm: ask } = useFeedback();
+  const { confirm: ask, toast } = useFeedback();
   const { orgId, activityId } = useParams({ from: "/authed/orgs/$orgId/activities/$activityId" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -172,7 +174,10 @@ export function ActivityPage() {
       const res = await api.orgs[":orgId"].activities[":id"].$patch({ param: { orgId, id: activityId }, json });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast("Atividade salva.");
+      return refresh();
+    },
   });
   const remove = useMutation({
     mutationFn: async () => {
@@ -181,6 +186,7 @@ export function ActivityPage() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] });
+      toast("Atividade excluída.");
       navigate({ to: "/orgs/$orgId/activities", params: { orgId } });
     },
   });
@@ -209,7 +215,6 @@ export function ActivityPage() {
             </fieldset>
             <FormErrors messages={errors} />
             {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
-            {save.isSuccess && <p role="status" className="alert alert-success alert-soft">Atividade salva.</p>}
             {remove.isError && <p role="alert" className="alert alert-error alert-soft">{remove.error.message}</p>}
             <div className="card-actions justify-between">
               <button
@@ -220,7 +225,7 @@ export function ActivityPage() {
               >
                 <Trash2 aria-hidden className="size-4" /> Excluir atividade
               </button>
-              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
+              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar atividade"}</button>
             </div>
           </div>
         </form>
@@ -232,7 +237,7 @@ export function ActivityPage() {
         <div className="card-body gap-2">
         <h2 id="money-title" className="card-title mt-0">Entradas e gastos</h2>
         {a.transactions.length === 0 ? (
-          <p className="text-sm text-base-content/70">Nenhum lançamento ligado. No Caixa, escolha esta atividade na coluna "Atividade" dos lançamentos dela.</p>
+          <p className="text-sm text-base-content/70">Nenhum lançamento ligado. Use o botão abaixo, ou, no Caixa, escolha esta atividade na coluna "Atividade" dos lançamentos dela.</p>
         ) : (
           <>
             <ul className="text-sm">
@@ -291,12 +296,17 @@ export function ActivityPage() {
                   </p>
                 )}
                 <p className="mt-2 text-xs text-base-content/70">
-                  Gastos ligados a uma verba contam como pagos por ela. Um gasto pago em parte pela verba pode ser dividido no Caixa (botão "Dividir").
+                  Gastos ligados a uma verba contam como pagos por ela. Um gasto pago em parte pela verba pode ser dividido no Caixa (menu "Ações" › "Dividir em duas partes").
                 </p>
               </div>
             )}
           </>
         )}
+        <div className="card-actions mt-2">
+          <Link to="/orgs/$orgId/cash/new" params={{ orgId }} search={{ activityId }} className="btn btn-sm">
+            <Plus aria-hidden className="size-4" /> Lançar gasto ou entrada desta atividade
+          </Link>
+        </div>
         </div>
       </section>
         </div>
@@ -311,6 +321,7 @@ type Attendee = { personId: string; role: AttendanceRole; fullName: string; memb
 
 function Attendance(props: { orgId: string; activityId: string; attendees: Attendee[]; guestsCount: number; onSaved: () => Promise<unknown> }) {
   const { orgId, activityId, onSaved } = props;
+  const { toast } = useFeedback();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState(() => new Map(props.attendees.map((a) => [a.personId, a.role])));
   const [guests, setGuests] = useState(String(props.guestsCount));
@@ -338,7 +349,8 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: async () => {
-      setMessage({ kind: "ok", text: "Presença salva." });
+      setMessage(null);
+      toast("Presença salva.");
       await onSaved();
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
@@ -354,6 +366,7 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
     onSuccess: async (person) => {
       setSelected(new Map(selected).set(person.id, "participant"));
       setNewName("");
+      toast(`${person.fullName} cadastrado(a) como não sócio e marcado(a). Salve a presença para confirmar.`, "info");
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
