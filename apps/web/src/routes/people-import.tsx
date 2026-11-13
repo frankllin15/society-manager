@@ -62,21 +62,23 @@ export function PeopleImportPage() {
       <PageHeader title="Importar pessoas" description="Cadastre de uma vez as pessoas de uma planilha (CSV). Antes de importar, você confere linha por linha." />
 
       <div className="grid gap-6">
-      <ul className="steps steps-vertical">
-        <li className="step step-primary">
-          <div className="grid justify-items-start gap-2 py-2 text-left">
-            <strong>Prepare a planilha</strong>
-            <span>
+      {/* Cartões numerados, e não o "steps" do daisyUI: ele centraliza o número na altura do bloco e iguala a altura dos passos, o que desalinha passos com texto longo. */}
+      <ol className="grid gap-4 lg:grid-cols-3">
+        <li className="card card-border bg-base-100">
+          <div className="card-body items-start gap-2">
+            <h2 className="card-title mt-0"><span className="badge badge-primary">1</span> Prepare a planilha</h2>
+            <p>
               Preencha o modelo, ou use a sua planilha de sócios: as colunas são reconhecidas mesmo com nomes parecidos (ex.: "Nome completo", "Tipo de sócio"). No
               Google Sheets, salve com <em>Arquivo › Fazer download › CSV</em>.
-            </span>
+            </p>
             <button type="button" onClick={downloadTemplate}>Baixar planilha modelo</button>
-            <span className="text-sm text-base-content/70">Colunas: {importColumns.join(", ")}</span>
+            <p className="text-sm text-base-content/70">Colunas: {importColumns.join(", ")}</p>
           </div>
         </li>
-        <li className="step step-primary">
-          <div className="grid w-full max-w-md justify-items-start gap-1 py-2 text-left">
-            <label htmlFor="import-file" className="mt-0">Escolha o arquivo CSV</label>
+        <li className="card card-border bg-base-100">
+          <div className="card-body gap-2">
+            <h2 className="card-title mt-0"><span className="badge badge-primary">2</span> Escolha o arquivo</h2>
+            <label htmlFor="import-file" className="mt-0">Arquivo CSV</label>
             <input
               id="import-file"
               type="file"
@@ -90,13 +92,13 @@ export function PeopleImportPage() {
             />
           </div>
         </li>
-        <li className={`step ${parsed ? "step-primary" : ""}`}>
-          <div className="py-2 text-left">
-            <strong>Confira e importe</strong>
-            <span className="block text-sm text-base-content/70">A prévia aparece abaixo depois de escolher o arquivo.</span>
+        <li className="card card-border bg-base-100">
+          <div className="card-body gap-2">
+            <h2 className="card-title mt-0"><span className={`badge ${parsed ? "badge-primary" : "badge-ghost"}`}>3</span> Confira e importe</h2>
+            <p className="text-sm text-base-content/70">A prévia aparece abaixo depois de escolher o arquivo.</p>
           </div>
         </li>
-      </ul>
+      </ol>
 
       {parsed && parsed.missingColumns.length > 0 && (
         <p role="alert" className="alert alert-error alert-soft">O arquivo {parsed.fileName} não tem a coluna "nome". Confira se a primeira linha é o cabeçalho.</p>

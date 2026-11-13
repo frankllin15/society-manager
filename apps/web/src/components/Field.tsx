@@ -1,4 +1,4 @@
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, type ReactElement, type ReactNode } from "react";
 
 /** Rótulo sempre à vista, o campo e uma dica abaixo, ligada ao campo para o leitor de tela. */
 export function Field(props: {
@@ -33,3 +33,9 @@ export function FormErrors({ messages }: { messages: string[] }) {
 
 /** Grupo de campos em duas colunas a partir do tablet. */
 export const fieldsetClass = "fieldset grid gap-x-4 gap-y-3 text-base md:grid-cols-2";
+
+/**
+ * Primeiro filho de um <select> com nomes longos (pessoa, atividade, verba): corta o texto com "…" antes da seta.
+ * O select do daisyUI 5.8 usa appearance: base-select, e sem o <selectedcontent> o texto passa por baixo da seta.
+ */
+export const selectedValue = <button type="button" data-bare>{createElement("selectedcontent")}</button>;

@@ -136,6 +136,8 @@ export function GrantsPage() {
                 <li key={g.id} className="card card-border bg-base-100">
                   <div className="card-body gap-3">
                     {editing === g.id ? (
+                      <>
+                      <h2 className="card-title mt-0">Editar verba</h2>
                       <GrantForm
                         year={year}
                         initial={{ purpose: g.purpose, approvedAmount: toText(g.approvedAmount), approvedOn: g.approvedOn ?? "", notes: g.notes ?? "" }}
@@ -144,6 +146,7 @@ export function GrantsPage() {
                         onSubmit={(json) => update.mutate({ id: g.id, json })}
                         onCancel={() => setEditing(null)}
                       />
+                      </>
                     ) : (
                       <>
                         <div>
@@ -155,7 +158,7 @@ export function GrantsPage() {
                         </div>
                         <div className="grid gap-1">
                           <progress
-                            className="progress progress-primary w-full"
+                            className={`progress w-full ${g.execution.spent > g.execution.received ? "progress-error" : "progress-primary"}`}
                             value={Math.min(g.execution.spent, g.execution.received)}
                             max={Math.max(g.execution.received, 1)}
                             aria-label={`Gasto da verba ${g.purpose}`}

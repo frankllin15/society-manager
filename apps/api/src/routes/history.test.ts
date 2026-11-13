@@ -43,6 +43,11 @@ test("newest first, with who did it", async () => {
   expect(page.nextBefore).toBeNull();
 });
 
+test("sends the names of the accounts the records point to", async () => {
+  const page = (await history("entity=transaction")) as Page & { names: Record<string, string> };
+  expect(Object.values(page.names).sort()).toEqual(["Espécie", "Nubank"]);
+});
+
 test("paging one by one visits every record, even those saved in the same transaction", async () => {
   const seen: string[] = [];
   let cursor: string | null = "";

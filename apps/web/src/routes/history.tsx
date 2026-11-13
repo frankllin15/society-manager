@@ -95,7 +95,7 @@ const enums: Record<string, Record<string, string>> = {
   kind: { bank: "Conta bancária", cash: "Dinheiro em espécie" },
 };
 
-function show(field: string, value: unknown): string {
+function show(field: string, value: unknown, names: Record<string, string>): string {
   if (value === null || value === undefined || value === "") return "vazio";
   if (typeof value === "boolean") return value ? "sim" : "não";
   if (typeof value === "number") {
@@ -109,8 +109,8 @@ function show(field: string, value: unknown): string {
   if (enums[field]?.[text]) return enums[field][text];
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDate(text);
   if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return new Date(text).toLocaleString("pt-BR");
-  // Ligações a outros registros: o id não diz nada para quem lê.
-  if (/^[0-9a-f-]{36}$/.test(text)) return "ligação";
+  // Ligações a outros registros: o id não diz nada para quem lê, então mostra o nome (a API manda os nomes da página).
+  if (/^[0-9a-f-]{36}$/.test(text)) return names[text] ?? "registro excluído";
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
@@ -131,6 +131,7 @@ export function HistoryPage() {
   });
 
   const rows = history.data?.pages.flatMap((p) => p.rows) ?? [];
+  const names = Object.assign({}, ...(history.data?.pages.map((p) => p.names) ?? [])) as Record<string, string>;
 
   return (
     <main>
@@ -177,10 +178,10 @@ export function HistoryPage() {
                       {fieldLabels[c.field] ?? c.field}:{" "}
                       {r.action === "update" ? (
                         <>
-                          <span className="line-through decoration-base-content/50">{show(c.field, c.before)}</span> → <span>{show(c.field, c.after)}</span>
+                          <span className="line-through decoration-base-content/50">{show(c.field, c.before, names)}</span> → <span>{show(c.field, c.after, names)}</span>
                         </>
                       ) : (
-                        show(c.field, r.action === "delete" ? c.before : c.after)
+                        show(c.field, r.action === "delete" ? c.before : c.after, names)
                       )}
                     </li>
                   ))}

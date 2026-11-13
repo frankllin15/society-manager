@@ -90,7 +90,14 @@ export function PeoplePage() {
         )}
         {!!people.data?.length && (
           <p role="status" className="text-sm text-base-content/70">
-            {rows.length} {rows.length === 1 ? "pessoa" : "pessoas"}
+            {rows.length === 0 ? (
+              <>
+                Ninguém nesta situação.{" "}
+                <button type="button" data-bare className="link link-primary" onClick={() => setFilter("all")}>Mostrar todas as pessoas</button>
+              </>
+            ) : (
+              `${rows.length} ${rows.length === 1 ? "pessoa" : "pessoas"}`
+            )}
           </p>
         )}
         {rows.length > 0 && (

@@ -6,7 +6,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { api, apiError } from "../api";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EmptyState } from "../components/EmptyState";
-import { Field } from "../components/Field";
+import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { currentYear, useOrgYear } from "../org-year";
@@ -213,19 +213,19 @@ export function QuickCashPage() {
           <summary className="collapse-title font-semibold">Mais detalhes (opcional)</summary>
           <div className="collapse-content grid gap-3">
             <Field id="quick-person" label="Pessoa">
-              <select value={form.personId} onChange={set("personId")}>
+              <select value={form.personId} onChange={set("personId")}>{selectedValue}
                 <option value="">Nenhuma</option>
                 {people.data?.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
               </select>
             </Field>
             <Field id="quick-activity" label="Atividade">
-              <select value={form.activityId} onChange={set("activityId")}>
+              <select value={form.activityId} onChange={set("activityId")}>{selectedValue}
                 <option value="">Nenhuma</option>
                 {activities.data?.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
               </select>
             </Field>
             <Field id="quick-grant" label="Verba do Conselho">
-              <select value={form.grantId} onChange={set("grantId")}>
+              <select value={form.grantId} onChange={set("grantId")}>{selectedValue}
                 <option value="">Nenhuma</option>
                 {grants.data?.map((g) => <option key={g.id} value={g.id}>{g.purpose}</option>)}
               </select>

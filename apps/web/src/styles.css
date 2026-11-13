@@ -67,7 +67,8 @@
   :where(select) { @apply select w-full; }
   :where(textarea) { @apply textarea w-full; }
   :where(input[type="file"]) { @apply file-input w-full; }
-  :where(input[type="checkbox"]:not(.toggle)) { @apply checkbox checkbox-sm checkbox-primary; }
+  /* Raio menor que o do tema: com o raio padrão, a caixa pequena fica redonda e parece um botão de opção (radio). */
+  :where(input[type="checkbox"]:not(.toggle)) { @apply checkbox checkbox-sm checkbox-primary; --radius-selector: 0.25rem; }
   :where(input[type="radio"]:not(.btn)) { @apply radio radio-sm radio-primary; }
   /* data-bare: botão com cara de célula ou ícone (ex.: célula do Caixa), sem o visual de botão. */
   :where(button:not([data-bare])) { @apply btn btn-sm min-h-10 font-medium; }

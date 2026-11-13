@@ -1,6 +1,6 @@
 import { schema } from "@sm/db";
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db";
@@ -53,5 +53,37 @@ export const historyRoutes = new Hono<TenantEnv>().get("/", zValidator("query", 
   return c.json({
     rows: page.map(({ cursorAt: _c, ...r }) => ({ ...r, before: r.before as Record<string, unknown> | null, after: r.after as Record<string, unknown> | null })),
     nextBefore: rows.length > limit && last ? `${last.cursorAt}|${last.id}` : null,
+    names: await referenceNames(c.var.orgId, page),
   });
 });
+
+// Campos que guardam o id de outro registro, e a coluna com o nome que a pessoa reconhece.
+const references = {
+  accountId: { table: schema.accounts, name: schema.accounts.name },
+  personId: { table: schema.people, name: schema.people.fullName },
+  activityId: { table: schema.activities, name: schema.activities.title },
+  grantId: { table: schema.councilGrants, name: schema.councilGrants.purpose },
+};
+
+/** Nome atual de cada conta, pessoa, atividade e verba citada na página (id → nome). Registro já excluído fica de fora. */
+async function referenceNames(orgId: string, page: { before: unknown; after: unknown }[]) {
+  const names: Record<string, string> = {};
+  await Promise.all(
+    Object.entries(references).map(async ([field, { table, name }]) => {
+      const ids = new Set<string>();
+      for (const r of page) {
+        for (const data of [r.before, r.after] as (Record<string, unknown> | null)[]) {
+          const id = data?.[field];
+          if (typeof id === "string" && z.uuid().safeParse(id).success) ids.add(id);
+        }
+      }
+      if (ids.size === 0) return;
+      const found = await db
+        .select({ id: table.id, name })
+        .from(table)
+        .where(and(eq(table.organizationId, orgId), inArray(table.id, [...ids])));
+      for (const f of found) names[f.id] = f.name;
+    }),
+  );
+  return names;
+}

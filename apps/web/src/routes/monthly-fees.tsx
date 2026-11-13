@@ -15,7 +15,7 @@ import { useState, type FormEvent } from "react";
 import { Check, HandCoins, Plus, Users, X } from "lucide-react";
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
-import { Field } from "../components/Field";
+import { Field, selectedValue } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -351,7 +351,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   return (
     <form onSubmit={submit} className="grid gap-3">
         <Field id="partner" label="Pago junto com (opcional)">
-          <select value={partner} onChange={(e) => setPartner(e.target.value)}>
+          <select value={partner} onChange={(e) => setPartner(e.target.value)}>{selectedValue}
             <option value="">Ninguém</option>
             {grid.rows.filter((r) => r.personId !== personId).map((r) => <option key={r.personId} value={r.personId}>{r.fullName}</option>)}
           </select>

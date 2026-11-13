@@ -19,7 +19,7 @@ import { Fragment, useRef, useState, type CSSProperties, type FormEvent, type Ke
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
-import { Field } from "../components/Field";
+import { Field, selectedValue } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -449,7 +449,7 @@ export function CashPage() {
         </table>
       </div>
       <div className="grid gap-1 text-sm text-base-content/70">
-        {indexes.length === 0 && <p>Nenhum lançamento neste período. Use a linha em branco para lançar.</p>}
+        {indexes.length === 0 && <p>{monthClosing ? "Nenhum lançamento neste mês." : "Nenhum lançamento neste período. Use a linha em branco para lançar."}</p>}
         <p>
           Mensalidades e anuidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
         </p>
@@ -576,17 +576,17 @@ function NewRow(props: {
         </select>
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Pessoa do novo lançamento" className="select-sm" value={draft.personId} onChange={(e) => set("personId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Pessoa do novo lançamento" className="select-sm" value={draft.personId} onChange={(e) => set("personId")(e.target.value)} onKeyDown={onKey}>{selectedValue}
           {personOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Atividade do novo lançamento" className="select-sm" value={draft.activityId} onChange={(e) => set("activityId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Atividade do novo lançamento" className="select-sm" value={draft.activityId} onChange={(e) => set("activityId")(e.target.value)} onKeyDown={onKey}>{selectedValue}
           {activityOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Verba do novo lançamento" className="select-sm" value={draft.grantId} onChange={(e) => set("grantId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Verba do novo lançamento" className="select-sm" value={draft.grantId} onChange={(e) => set("grantId")(e.target.value)} onKeyDown={onKey}>{selectedValue}
           {grantOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
@@ -689,7 +689,7 @@ function SplitForm(props: {
   });
 
   const grantSelect = (value: string, set: (v: string) => void) => (
-    <select value={value} onChange={(e) => set(e.target.value)}>
+    <select value={value} onChange={(e) => set(e.target.value)}>{selectedValue}
       {grantOptions.map((o) => <option key={o.value} value={o.value}>{o.label === "—" ? "Sem verba" : o.label}</option>)}
     </select>
   );
