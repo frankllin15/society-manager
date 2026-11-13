@@ -14,28 +14,42 @@ import {
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, type LucideIcon } from "lucide-react";
+import { Fragment, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
+import { Field } from "../components/Field";
+import { FormDialog } from "../components/FormDialog";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
+import { Stat, StatGrid } from "../components/StatGrid";
 import { useOrgYear } from "../org-year";
 import { AttachmentsCell } from "../components/AttachmentsCell";
-import { EditableCell } from "../components/EditableCell";
+import { EditableCell, optionList } from "../components/EditableCell";
 import { formatDate } from "./people";
 
 const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 // Transferências têm rota própria (duas pernas): ficam fora das listas de categoria.
+// Agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
 const categoryOptions = Object.entries(transactionCategories).filter(([value]) => !isTransfer(value)).map(([value, c]) => ({
   value,
-  label: `${c.direction === "in" ? "Entrada" : "Saída"}: ${c.label}`,
+  label: c.label,
+  group: c.direction === "in" ? "Entradas" : "Saídas",
 }));
 // Mensalidade nova vai pela tela Mensalidades (precisa dos meses); aqui só aparece nas linhas já existentes.
 const newRowCategoryOptions = categoryOptions.filter((o) => o.value !== "monthly_fee");
 const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 
-const cellClass = "border-b border-zinc-200 p-0 align-middle";
-const headClass = "border-b border-zinc-300 px-2 py-2 text-left text-sm font-semibold";
+// A classe table do daisyUI já põe as bordas; as células ficam sem espaçamento porque o editor ocupa a célula inteira.
+const cellClass = "p-0 align-middle";
+const headClass = "px-2";
 
-type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string; thirdParty: boolean };
+// Fundo fraco pela direção: verde entrada, vermelho saída. Terceiros em cinza e transferência sem cor, porque não são entrada nem saída da sociedade.
+const rowTint = (t: { thirdParty: boolean; transferId: string | null; direction: "in" | "out" }) =>
+  t.thirdParty ? "bg-base-200 text-base-content/70" : t.transferId ? undefined : t.direction === "in" ? "bg-success/8" : "bg-error/8";
+
+type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string };
 
 export function CashPage() {
   const { confirm: ask } = useFeedback();
@@ -89,6 +103,8 @@ export function CashPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
+  const [transferring, setTransferring] = useState(false);
+  const { toast } = useFeedback();
   const onError = (e: Error) => setError(e.message);
   const closings = useQuery({
     queryKey: ["orgs", orgId, "closings", year],
@@ -141,8 +157,11 @@ export function CashPage() {
     update.mutate({ id, json: parsed.data });
   };
 
-  if (book.isPending || accounts.isPending || people.isPending) return <main><p>Carregando…</p></main>;
-  if (book.isError) return <main><p role="alert">{book.error.message}</p></main>;
+  const header = (actions?: ReactNode) => (
+    <PageHeader title="Caixa" description="Todas as entradas e saídas de dinheiro, numa tabela que funciona como uma planilha: clique numa célula para corrigir." actions={actions} />
+  );
+  if (book.isPending || accounts.isPending || people.isPending) return <main>{header()}<Loading /></main>;
+  if (book.isError) return <main>{header()}<p role="alert" className="alert alert-error alert-soft">{book.error.message}</p></main>;
 
   const accountOptions = (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }));
   const personOptions = [{ value: "", label: "—" }, ...(people.data ?? []).map((p) => ({ value: p.id, label: p.fullName }))];
@@ -162,79 +181,125 @@ export function CashPage() {
   const periodOpening = balances.findLast((_, i) => all[i]!.date < periodStart) ?? book.data.openingBalance ?? 0;
   const totals = summarize(indexes.map((i) => all[i]!));
   const closing = indexes.length ? balances[indexes.at(-1)!]! : periodOpening;
+  const splitTransaction = all.find((t) => t.id === splitting);
 
   if (accountOptions.length === 0) {
     return (
       <main>
-        <h1>Caixa</h1>
-        <p>Antes de lançar, cadastre pelo menos uma conta em <Link to="/orgs/$orgId/accounts" params={{ orgId }}>Contas</Link>.</p>
+        {header()}
+        <EmptyState
+          icon={Wallet}
+          action={<Link to="/orgs/$orgId/accounts" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar conta</Link>}
+        >
+          <p>Antes de lançar, cadastre pelo menos uma conta (por exemplo, a conta do banco e o dinheiro em espécie).</p>
+        </EmptyState>
       </main>
     );
   }
 
+  const monthLabel = `${months[month]}/${year}`;
+  const monthClosing = month === -1 ? undefined : closedMonths.get(month + 1);
+
   return (
-    <main className="min-w-0">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">Caixa</h1>
-        <label htmlFor="cash-month" className="mt-0">Período</label>
-        <select id="cash-month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-          <option value={-1}>Ano todo</option>
-          {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
-        </select>
+    <main>
+      {header(
+        <>
+          {accountOptions.length > 1 && (
+            <button type="button" onClick={() => setTransferring(true)}>
+              <ArrowLeftRight aria-hidden className="size-4" /> Transferir entre contas
+            </button>
+          )}
+          {month !== -1 && !monthClosing && (
+            <button
+              type="button"
+              disabled={setClosed.isPending}
+              onClick={() =>
+                void ask({
+                  title: `Conferiu ${monthLabel} com o extrato?`,
+                  message: `Fechar ${monthLabel}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`,
+                  confirmLabel: "Fechar mês",
+                }).then((ok) => ok && setClosed.mutate(true))
+              }
+            >
+              <Lock aria-hidden className="size-4" /> Fechar {months[month]}
+            </button>
+          )}
+        </>,
+      )}
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <label htmlFor="cash-month" className="m-0">Período</label>
+        <div className="join">
+          <button type="button" className="join-item bg-base-100" aria-label="Mês anterior" disabled={month <= 0} onClick={() => setMonth(month - 1)}>
+            <ChevronLeft aria-hidden className="size-4" />
+          </button>
+          <select id="cash-month" className="join-item w-auto" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+            <option value={-1}>Ano todo</option>
+            {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
+          </select>
+          <button type="button" className="join-item bg-base-100" aria-label="Próximo mês" disabled={month === -1 || month === 11} onClick={() => setMonth(month + 1)}>
+            <ChevronRight aria-hidden className="size-4" />
+          </button>
+        </div>
       </div>
 
-      {book.data.openingBalance === null && (
-        <p className="mt-2 text-amber-800">
-          O saldo inicial de {year} não foi cadastrado, então os saldos partem de zero. Cadastre em{" "}
-          <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link>.
-        </p>
-      )}
-
-      <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          ["Saldo anterior", periodOpening],
-          ["Entradas", totals.income],
-          ["Saídas", totals.expense],
-          ["Resultado", totals.result],
-          ["Saldo final", closing],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded border border-zinc-200 p-3">
-            <dt className="text-xs text-zinc-600">{label}</dt>
-            <dd className="font-semibold tabular-nums">{formatBRL(value as number)}</dd>
+      <div className="grid gap-4">
+        {book.data.openingBalance === null && (
+          <div role="note" className="alert alert-warning alert-soft">
+            <span>O saldo inicial de {year} não foi cadastrado, então os saldos partem de zero.</span>
+            <Link to="/orgs/$orgId/year" params={{ orgId }} className="btn btn-sm">Cadastrar em Parâmetros do ano</Link>
           </div>
-        ))}
-      </dl>
+        )}
 
-      {error && <p role="alert" className="mb-2">{error}</p>}
+        <StatGrid>
+          <Stat label="Saldo anterior" value={formatBRL(periodOpening)} />
+          <Stat label="Entradas" value={formatBRL(totals.income)} tone="text-success" />
+          <Stat label="Saídas" value={formatBRL(totals.expense)} tone="text-error" />
+          <Stat label="Resultado" value={formatBRL(totals.result)} tip="Entradas menos saídas do período, sem o dinheiro de terceiros." />
+          <Stat
+            label="Saldo final"
+            value={formatBRL(closing)}
+            tip="Quanto há nas contas no fim do período. Inclui o dinheiro de terceiros, por isso pode ser diferente do saldo anterior somado ao resultado."
+          />
+        </StatGrid>
 
-      {month !== -1 && (
-        <MonthStatus
-          label={`${months[month]}/${year}`}
-          closing={closedMonths.get(month + 1)}
-          pending={setClosed.isPending}
-          onToggle={(close) => setClosed.mutate(close)}
-        />
-      )}
+        {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
 
-      {accountOptions.length > 1 && <TransferForm orgId={orgId} accountOptions={accountOptions} onDone={refresh} onError={setError} />}
+        {monthClosing && (
+          <div role="status" className="alert alert-warning alert-soft">
+            <Lock aria-hidden className="size-5" />
+            <span>
+              <strong>{monthLabel} está fechado</strong> desde {new Date(monthClosing.closedAt).toLocaleDateString("pt-BR")} ({monthClosing.closedBy}). Os lançamentos
+              deste mês não podem ser criados, alterados nem excluídos.
+            </span>
+            <button
+              type="button"
+              disabled={setClosed.isPending}
+              onClick={() => void ask({ message: `Reabrir ${monthLabel}? A reabertura fica registrada no histórico.`, confirmLabel: "Reabrir mês" }).then((ok) => ok && setClosed.mutate(false))}
+            >
+              <LockOpen aria-hidden className="size-4" /> Reabrir mês
+            </button>
+          </div>
+        )}
 
-      <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[88rem] border-collapse text-sm">
+      {/* relative: o texto sr-only das células, posicionado em absoluto, fica preso a esta caixa e não alarga a página. */}
+      <div className="relative max-h-[75vh] overflow-auto rounded-box border border-base-300 bg-base-100">
+        <table className="table table-sm table-pin-rows w-full min-w-[72rem]">
           <thead>
             <tr>
-              <th scope="col" className={headClass}>Data</th>
-              <th scope="col" className={headClass}>Descrição</th>
-              <th scope="col" className={headClass}>Categoria</th>
-              <th scope="col" className={`${headClass} text-right`}>Entrada</th>
-              <th scope="col" className={`${headClass} text-right`}>Saída</th>
-              <th scope="col" className={headClass}>Conta</th>
+              {/* w-px: a coluna fica do tamanho do conteúdo e a sobra de largura vai para a descrição. */}
+              <th scope="col" className={`${headClass} w-px`}>Data</th>
+              <th scope="col" className={`${headClass} min-w-48`}>Descrição</th>
+              <th scope="col" className={`${headClass} min-w-48`}>Categoria</th>
+              <th scope="col" className={`${headClass} w-px text-right`}>Entrada</th>
+              <th scope="col" className={`${headClass} w-px text-right`}>Saída</th>
+              <th scope="col" className={`${headClass} min-w-32`}>Conta</th>
               <th scope="col" className={headClass}>Pessoa</th>
               <th scope="col" className={headClass}>Atividade</th>
               <th scope="col" className={headClass}>Verba</th>
-              <th scope="col" className={headClass}>Terceiros</th>
-              <th scope="col" className={`${headClass} text-right`}>Saldo</th>
+              <th scope="col" className={`${headClass} w-px text-right`}>Saldo</th>
               <th scope="col" className={headClass}>Comprovantes</th>
-              <th scope="col" className={headClass}><span className="sr-only">Ações</span></th>
+              <th scope="col" className={`${headClass} w-px`}><span className="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody>
@@ -258,12 +323,23 @@ export function CashPage() {
               const canSplit = !locked && !t.transferId && t.category !== "monthly_fee";
               return (
                 <Fragment key={t.id}>
-                <tr className={t.thirdParty ? "bg-zinc-50 text-zinc-600" : undefined}>
+                <tr className={rowTint(t)}>
                   <td className={cellClass}>
                     <EditableCell readOnly={locked} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
                   </td>
                   <td className={cellClass}>
-                    <EditableCell readOnly={locked} label={`Descrição de ${t.description}`} display={t.description} initial={t.description} onSave={(description) => saveField(t.id, { description })} />
+                    <EditableCell
+                      readOnly={locked}
+                      label={`Descrição de ${t.description}`}
+                      display={
+                        <>
+                          {t.description}
+                          {t.thirdParty && <span className="badge badge-sm badge-neutral badge-soft ml-2 align-middle">terceiros</span>}
+                        </>
+                      }
+                      initial={t.description}
+                      onSave={(description) => saveField(t.id, { description })}
+                    />
                   </td>
                   <td className={cellClass}>
                     {t.transferId ? (
@@ -314,59 +390,44 @@ export function CashPage() {
                       onSave={(grantId) => saveField(t.id, { grantId: grantId || null })}
                     />
                   </td>
-                  <td className={`${cellClass} px-2 text-center`}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Dinheiro de terceiros: ${t.description}`}
-                      checked={t.thirdParty}
-                      disabled={!!t.transferId || locked}
-                      onChange={(e) => saveField(t.id, { thirdParty: e.target.checked })}
-                    />
-                  </td>
                   <td className={`${cellClass} px-2 text-right tabular-nums`}>{toText(balances[i]!)}</td>
                   <td className={cellClass}>
                     <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
                   </td>
                   <td className={`${cellClass} px-2`}>
-                    {canSplit && (
-                      <button type="button" className="mr-1" aria-label={`Dividir ${t.description}`} onClick={() => setSplitting(splitting === t.id ? null : t.id)}>
-                        Dividir
-                      </button>
+                    {locked ? (
+                      <span className="badge badge-soft badge-warning whitespace-nowrap"><Lock aria-hidden className="size-3" /> Mês fechado</span>
+                    ) : (
+                      <RowActions
+                        id={t.id}
+                        description={t.description}
+                        items={[
+                          ...(canSplit ? [{ label: "Dividir em duas partes", icon: Split, onClick: () => setSplitting(t.id) }] : []),
+                          ...(t.transferId
+                            ? []
+                            : [{
+                                label: t.thirdParty ? "Não é dinheiro de terceiros" : "Marcar como dinheiro de terceiros",
+                                icon: Handshake,
+                                onClick: () => saveField(t.id, { thirdParty: !t.thirdParty }),
+                              }]),
+                          {
+                            label: "Excluir",
+                            icon: Trash2,
+                            danger: true,
+                            onClick: () =>
+                              void ask({
+                                message: t.transferId
+                                  ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
+                                  : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
+                                confirmLabel: "Excluir",
+                                danger: true,
+                              }).then((ok) => ok && remove.mutate(t.id)),
+                          },
+                        ]}
+                      />
                     )}
-                    {locked ? <span className="text-xs text-zinc-500">Mês fechado</span> : <button
-                      type="button"
-                      aria-label={`Excluir ${t.description}`}
-                      onClick={() =>
-                        void ask({
-                          message: t.transferId
-                            ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
-                            : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
-                          confirmLabel: "Excluir",
-                          danger: true,
-                        }).then((ok) => ok && remove.mutate(t.id))
-                      }
-                    >
-                      Excluir
-                    </button>}
                   </td>
                 </tr>
-                {splitting === t.id && (
-                  <tr>
-                    <td colSpan={13} className="border-b border-zinc-200 bg-blue-50/40 p-3">
-                      <SplitForm
-                        orgId={orgId}
-                        transaction={t}
-                        grantOptions={grantOptions}
-                        onDone={async () => {
-                          setSplitting(null);
-                          await refresh();
-                        }}
-                        onCancel={() => setSplitting(null)}
-                        onError={setError}
-                      />
-                    </td>
-                  </tr>
-                )}
                 </Fragment>
               );
             })}
@@ -387,10 +448,43 @@ export function CashPage() {
           </tbody>
         </table>
       </div>
-      {indexes.length === 0 && <p className="mt-2 text-sm text-zinc-600">Nenhum lançamento neste período. Use a linha em branco para lançar.</p>}
-      <p className="mt-2 text-sm text-zinc-600">
-        Mensalidades e anuidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
-      </p>
+      <div className="grid gap-1 text-sm text-base-content/70">
+        {indexes.length === 0 && <p>Nenhum lançamento neste período. Use a linha em branco para lançar.</p>}
+        <p>
+          Mensalidades e anuidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
+        </p>
+      </div>
+      </div>
+
+      {accountOptions.length > 1 && (
+        <FormDialog title="Transferir entre contas" open={transferring} onClose={() => setTransferring(false)}>
+          <TransferForm
+            orgId={orgId}
+            accountOptions={accountOptions}
+            onDone={async () => {
+              setTransferring(false);
+              toast("Transferência registrada.");
+              await refresh();
+            }}
+          />
+        </FormDialog>
+      )}
+
+      <FormDialog title="Dividir lançamento" open={!!splitTransaction} onClose={() => setSplitting(null)}>
+        {splitTransaction && (
+          <SplitForm
+            orgId={orgId}
+            transaction={splitTransaction}
+            grantOptions={grantOptions}
+            onDone={async () => {
+              setSplitting(null);
+              toast("Lançamento dividido em duas partes.");
+              await refresh();
+            }}
+            onCancel={() => setSplitting(null)}
+          />
+        )}
+      </FormDialog>
     </main>
   );
 }
@@ -416,7 +510,6 @@ function NewRow(props: {
     // Mantém a atividade para lançar várias compras do mesmo evento seguidas.
     activityId: keep?.activityId ?? "",
     grantId: keep?.grantId ?? "",
-    thirdParty: false,
   });
   const [draft, setDraft] = useState<Draft>(() => blank());
   const firstField = useRef<HTMLInputElement>(null);
@@ -450,7 +543,8 @@ function NewRow(props: {
     create.mutate(parsed.data);
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter") {
+    // Enter numa opção da lista aberta só escolhe a opção; não lança.
+    if (e.key === "Enter" && e.target === e.currentTarget) {
       e.preventDefault();
       submit();
     }
@@ -458,75 +552,68 @@ function NewRow(props: {
   const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => setDraft({ ...draft, [key]: value });
   const direction = transactionCategories[draft.category].direction;
   const amountInput = (
-    <input aria-label="Valor do novo lançamento" inputMode="decimal" placeholder="0,00" className="w-full text-right" value={draft.amount} onChange={(e) => set("amount")(e.target.value)} onKeyDown={onKey} />
+    <input aria-label="Valor do novo lançamento" inputMode="decimal" placeholder="0,00" className="input-sm w-28 text-right" value={draft.amount} onChange={(e) => set("amount")(e.target.value)} onKeyDown={onKey} />
   );
 
   return (
-    <tr className="bg-blue-50/40">
+    <tr className="bg-primary/5">
       <td className={`${cellClass} p-1`}>
-        <input aria-label="Data do novo lançamento" type="date" className="w-full" value={draft.date} onChange={(e) => set("date")(e.target.value)} onKeyDown={onKey} />
+        <input aria-label="Data do novo lançamento" type="date" className="input-sm w-26" value={draft.date} onChange={(e) => set("date")(e.target.value)} onKeyDown={onKey} />
       </td>
       <td className={`${cellClass} p-1`}>
-        <input ref={firstField} aria-label="Descrição do novo lançamento" placeholder="Novo lançamento…" className="w-full" value={draft.description} onChange={(e) => set("description")(e.target.value)} onKeyDown={onKey} />
+        <input ref={firstField} aria-label="Descrição do novo lançamento" placeholder="Novo lançamento…" className="input-sm" value={draft.description} onChange={(e) => set("description")(e.target.value)} onKeyDown={onKey} />
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Categoria do novo lançamento" className="w-full" value={draft.category} onChange={(e) => set("category")(e.target.value as TransactionCategory)} onKeyDown={onKey}>
-          {newRowCategoryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <select aria-label="Categoria do novo lançamento" className="select-sm" value={draft.category} onChange={(e) => set("category")(e.target.value as TransactionCategory)} onKeyDown={onKey}>
+          {optionList(newRowCategoryOptions)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>{direction === "in" ? amountInput : null}</td>
       <td className={`${cellClass} p-1`}>{direction === "out" ? amountInput : null}</td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Conta do novo lançamento" className="w-full" value={draft.accountId} onChange={(e) => set("accountId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Conta do novo lançamento" className="select-sm" value={draft.accountId} onChange={(e) => set("accountId")(e.target.value)} onKeyDown={onKey}>
           {accountOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Pessoa do novo lançamento" className="w-full" value={draft.personId} onChange={(e) => set("personId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Pessoa do novo lançamento" className="select-sm" value={draft.personId} onChange={(e) => set("personId")(e.target.value)} onKeyDown={onKey}>
           {personOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Atividade do novo lançamento" className="w-full" value={draft.activityId} onChange={(e) => set("activityId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Atividade do novo lançamento" className="select-sm" value={draft.activityId} onChange={(e) => set("activityId")(e.target.value)} onKeyDown={onKey}>
           {activityOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Verba do novo lançamento" className="w-full" value={draft.grantId} onChange={(e) => set("grantId")(e.target.value)} onKeyDown={onKey}>
+        <select aria-label="Verba do novo lançamento" className="select-sm" value={draft.grantId} onChange={(e) => set("grantId")(e.target.value)} onKeyDown={onKey}>
           {grantOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </td>
-      <td className={`${cellClass} px-2 text-center`}>
-        <input type="checkbox" aria-label="Novo lançamento é dinheiro de terceiros" checked={draft.thirdParty} onChange={(e) => set("thirdParty")(e.target.checked)} />
-      </td>
       <td className={cellClass} />
-      <td className={`${cellClass} px-2 text-xs text-zinc-500`}>Anexe depois de lançar</td>
+      <td className={`${cellClass} px-2 text-xs text-base-content/70`}>Anexe depois de lançar</td>
       <td className={`${cellClass} p-1`}>
-        <button type="button" onClick={submit} disabled={create.isPending}>Lançar</button>
+        <button type="button" className="btn-primary" onClick={submit} disabled={create.isPending}>
+          <Plus aria-hidden className="size-4" /> Lançar
+        </button>
       </td>
     </tr>
   );
 }
 
-function TransferForm(props: {
-  orgId: string;
-  accountOptions: { value: string; label: string }[];
-  onDone: () => Promise<unknown>;
-  onError: (message: string) => void;
-}) {
-  const { orgId, accountOptions, onDone, onError } = props;
+function TransferForm(props: { orgId: string; accountOptions: { value: string; label: string }[]; onDone: () => Promise<unknown> }) {
+  const { orgId, accountOptions, onDone } = props;
   const [draft, setDraft] = useState({ date: today(), fromAccountId: accountOptions[0]!.value, toAccountId: accountOptions[1]!.value, amount: "" });
+  // O erro aparece dentro da janela: o aviso da página fica escondido atrás dela.
+  const [error, setError] = useState<string | null>(null);
 
   const transfer = useMutation({
     mutationFn: async (json: ReturnType<typeof transferSchema.parse>) => {
       const res = await api.orgs[":orgId"].transactions.transfer.$post({ param: { orgId }, json });
       if (!res.ok) throw await apiError(res);
     },
-    onSuccess: async () => {
-      setDraft({ ...draft, amount: "" });
-      await onDone();
-    },
-    onError: (e: Error) => onError(e.message),
+    onSuccess: onDone,
+    onError: (e: Error) => setError(e.message),
   });
 
   function submit(e: FormEvent) {
@@ -534,70 +621,38 @@ function TransferForm(props: {
     const parsed = transferSchema.safeParse({ ...draft, amount: parseBRL(draft.amount) });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return onError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor da transferência (ex.: 50,00)." : (issue?.message ?? "Dados inválidos."));
+      return setError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor da transferência (ex.: 50,00)." : (issue?.message ?? "Dados inválidos."));
     }
+    setError(null);
     transfer.mutate(parsed.data);
   }
 
   const select = (key: "fromAccountId" | "toAccountId", label: string) => (
-    <div className="grid gap-1">
-      <label htmlFor={`transfer-${key}`} className="mt-0">{label}</label>
-      <select id={`transfer-${key}`} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
+    <Field id={`transfer-${key}`} label={label}>
+      <select value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
         {accountOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-    </div>
+    </Field>
   );
 
   return (
-    <details className="mb-4">
-      <summary className="cursor-pointer font-semibold">Transferir entre contas</summary>
-      <p className="mt-1 text-sm text-zinc-600">Ex.: depositar no banco o dinheiro em espécie. Não conta como entrada nem saída, só muda a conta.</p>
-      <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-3">
-        <div className="grid gap-1">
-          <label htmlFor="transfer-date" className="mt-0">Data</label>
-          <input id="transfer-date" type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-        </div>
+    <form onSubmit={submit} className="grid gap-3">
+      <p className="text-sm text-base-content/70">Ex.: depositar no banco o dinheiro em espécie. Não conta como entrada nem saída, só muda a conta.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
         {select("fromAccountId", "De")}
         {select("toAccountId", "Para")}
-        <div className="grid gap-1">
-          <label htmlFor="transfer-amount" className="mt-0">Valor (R$)</label>
-          <input id="transfer-amount" inputMode="decimal" placeholder="0,00" className="w-28 text-right" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
-        </div>
+        <Field id="transfer-date" label="Data">
+          <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+        </Field>
+        <Field id="transfer-amount" label="Valor (R$)" hint="Ex.: 50,00">
+          <input inputMode="decimal" className="text-right" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+        </Field>
+      </div>
+      {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+      <div className="modal-action mt-2">
         <button type="submit" disabled={transfer.isPending}>{transfer.isPending ? "Transferindo…" : "Transferir"}</button>
-      </form>
-    </details>
-  );
-}
-
-function MonthStatus(props: {
-  label: string;
-  closing: { closedAt: string; closedBy: string } | undefined;
-  pending: boolean;
-  onToggle: (close: boolean) => void;
-}) {
-  const { label, closing, pending, onToggle } = props;
-  const { confirm: ask } = useFeedback();
-  return closing ? (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
-      <span>
-        <strong>{label} está fechado</strong> desde {new Date(closing.closedAt).toLocaleDateString("pt-BR")} ({closing.closedBy}). Os lançamentos deste mês
-        não podem ser criados, alterados nem excluídos.
-      </span>
-      <button type="button" disabled={pending} onClick={() => void ask({ message: `Reabrir ${label}? A reabertura fica registrada no histórico.`, confirmLabel: "Reabrir mês" }).then((ok) => ok && onToggle(false))}>
-        Reabrir mês
-      </button>
-    </div>
-  ) : (
-    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-      <span className="text-zinc-600">Conferiu {label} com o extrato?</span>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => void ask({ message: `Fechar ${label}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`, confirmLabel: "Fechar mês" }).then((ok) => ok && onToggle(true))}
-      >
-        Fechar mês
-      </button>
-    </div>
+      </div>
+    </form>
   );
 }
 
@@ -608,9 +663,9 @@ function SplitForm(props: {
   grantOptions: { value: string; label: string }[];
   onDone: () => Promise<unknown>;
   onCancel: () => void;
-  onError: (message: string) => void;
 }) {
-  const { orgId, transaction: t, grantOptions, onDone, onCancel, onError } = props;
+  const { orgId, transaction: t, grantOptions, onDone, onCancel } = props;
+  const [error, setError] = useState<string | null>(null);
   const [firstText, setFirstText] = useState("");
   const [firstGrant, setFirstGrant] = useState(t.grantId ?? grantOptions[1]?.value ?? "");
   const [secondGrant, setSecondGrant] = useState("");
@@ -630,40 +685,70 @@ function SplitForm(props: {
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: onDone,
-    onError: (e: Error) => onError(e.message),
+    onError: (e: Error) => setError(e.message),
   });
 
-  const grantSelect = (id: string, value: string, set: (v: string) => void) => (
-    <select id={id} value={value} onChange={(e) => set(e.target.value)}>
+  const grantSelect = (value: string, set: (v: string) => void) => (
+    <select value={value} onChange={(e) => set(e.target.value)}>
       {grantOptions.map((o) => <option key={o.value} value={o.value}>{o.label === "—" ? "Sem verba" : o.label}</option>)}
     </select>
   );
 
   return (
-    <div className="grid gap-2 text-sm">
-      <p>
+    <div className="grid gap-3">
+      <p className="text-sm">
         Dividir <strong>{t.description}</strong> ({formatBRL(t.amount)}) em duas partes. As duas mantêm data, conta, categoria, atividade e comprovantes.
       </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1">
-          <label htmlFor={`split-first-${t.id}`} className="mt-0">Parte 1 (R$)</label>
-          <input id={`split-first-${t.id}`} inputMode="decimal" className="w-28 text-right" value={firstText} onChange={(e) => setFirstText(e.target.value)} placeholder="0,00" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={`split-first-${t.id}`} label="Parte 1 (R$)" hint="Ex.: 120,00">
+          <input inputMode="decimal" className="text-right" value={firstText} onChange={(e) => setFirstText(e.target.value)} />
+        </Field>
+        <Field id={`split-first-grant-${t.id}`} label="Verba da parte 1">
+          {grantSelect(firstGrant, setFirstGrant)}
+        </Field>
+        <div className="grid content-start gap-1">
+          <span className="text-sm font-semibold">Parte 2 (o que sobra)</span>
+          <span className="py-2 tabular-nums">{second !== null && second > 0 ? formatBRL(second) : "—"}</span>
         </div>
-        <div className="grid gap-1">
-          <label htmlFor={`split-first-grant-${t.id}`} className="mt-0">Verba da parte 1</label>
-          {grantSelect(`split-first-grant-${t.id}`, firstGrant, setFirstGrant)}
-        </div>
-        <div className="grid gap-1">
-          <span className="text-sm font-semibold">Parte 2</span>
-          <span className="py-1 tabular-nums">{second !== null && second > 0 ? formatBRL(second) : "—"}</span>
-        </div>
-        <div className="grid gap-1">
-          <label htmlFor={`split-second-grant-${t.id}`} className="mt-0">Verba da parte 2</label>
-          {grantSelect(`split-second-grant-${t.id}`, secondGrant, setSecondGrant)}
-        </div>
-        <button type="button" disabled={split.isPending} onClick={() => split.mutate()}>{split.isPending ? "Dividindo…" : "Dividir"}</button>
+        <Field id={`split-second-grant-${t.id}`} label="Verba da parte 2">
+          {grantSelect(secondGrant, setSecondGrant)}
+        </Field>
+      </div>
+      {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+      <div className="modal-action mt-2">
         <button type="button" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="btn-primary" disabled={split.isPending} onClick={() => split.mutate()}>{split.isPending ? "Dividindo…" : "Dividir"}</button>
       </div>
     </div>
+  );
+}
+
+// Ações menos usadas da linha num menu, para a tabela caber na tela. Popover: o menu fica por cima da página e não é cortado pela rolagem da tabela.
+function RowActions(props: { id: string; description: string; items: { label: string; icon: LucideIcon; danger?: boolean; onClick: () => void }[] }) {
+  const menuId = `acoes-${props.id}`;
+  const anchor = `--acoes-${props.id}`;
+  return (
+    <>
+      <button type="button" popoverTarget={menuId} aria-label={`Ações de ${props.description}`} className="btn-ghost h-8 min-h-0 px-2 font-normal whitespace-nowrap" style={{ anchorName: anchor } as CSSProperties}>
+        Ações <ChevronDown aria-hidden className="size-4" />
+      </button>
+      <ul popover="auto" id={menuId} className="dropdown dropdown-end menu w-72 rounded-box border border-base-300 bg-base-100 p-2 text-base-content shadow" style={{ positionAnchor: anchor } as CSSProperties}>
+        {props.items.map((item) => (
+          <li key={item.label}>
+            <button
+              type="button"
+              data-bare
+              className={item.danger ? "text-error" : undefined}
+              onClick={(e) => {
+                (e.currentTarget.closest("[popover]") as HTMLElement).hidePopover();
+                item.onClick();
+              }}
+            >
+              <item.icon aria-hidden className="size-4" /> {item.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

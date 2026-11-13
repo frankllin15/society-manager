@@ -1,5 +1,6 @@
 import { attachmentMaxBytes, attachmentTypes } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
+import { Paperclip, X } from "lucide-react";
 import { useId } from "react";
 import { api, apiError } from "../api";
 import { useFeedback } from "./Feedback";
@@ -19,8 +20,10 @@ export function AttachmentsCell(props: {
   attachments: Attachment[];
   onChange: () => Promise<unknown>;
   onError: (message: string) => void;
+  /** Botão grande em vez de link (lançamento rápido, no celular). */
+  prominent?: boolean;
 }) {
-  const { orgId, transactionId, description, attachments, onChange, onError } = props;
+  const { orgId, transactionId, description, attachments, onChange, onError, prominent } = props;
   const { confirm: ask } = useFeedback();
   const inputId = useId();
 
@@ -59,16 +62,17 @@ export function AttachmentsCell(props: {
           <button
             type="button"
             data-bare
-            className="cursor-pointer border-0 bg-transparent px-1 py-0 text-zinc-500"
+            className="cursor-pointer border-0 bg-transparent px-1 py-0 text-base-content/70 hover:text-error"
             aria-label={`Remover comprovante ${a.fileName} de ${description}`}
             onClick={() => void ask({ message: `Remover o comprovante "${a.fileName}"?`, confirmLabel: "Remover comprovante", danger: true }).then((ok) => ok && remove.mutate(a.id))}
           >
-            ×
+            <X aria-hidden className="size-4" />
           </button>
         </span>
       ))}
-      <label htmlFor={inputId} className="mt-0 cursor-pointer text-sm font-normal text-blue-700 underline-offset-2 hover:underline">
-        {upload.isPending ? "Enviando…" : "Anexar"}
+      <label htmlFor={inputId} className={prominent ? "btn btn-block mt-0" : "link link-primary mt-0 inline-flex items-center gap-1 text-sm font-normal"}>
+        <Paperclip aria-hidden className="size-4" />
+        {upload.isPending ? "Enviando…" : prominent ? "Anexar foto do comprovante" : "Anexar"}
         <span className="sr-only"> comprovante de {description}</span>
       </label>
       <input

@@ -144,13 +144,25 @@ Premissa: quem usa pode ter pouca intimidade com tecnologia. Interface amigável
 - [x] Avisos de sucesso (pagamento registrado, pagamento desfeito)
 - [x] Página sem rolagem lateral no celular (tabelas largas rolam dentro do quadro)
 
+### Reforma visual (`docs/guia-visual.md`)
+- [x] Base de tema: fundo cinza até o fim da janela, campos com o visual do daisyUI, links com cara de botão sem sublinhado; ícones Lucide
+- [x] Ajuda numa gaveta à direita (fecha com Esc, clique fora ou X; o foco volta ao botão), no lugar da coluna lateral
+- [x] Topo numa faixa só (app, sociedade, ano, sair); abas dos assuntos com ícone, rolando na horizontal no celular
+- [x] Componentes de página: cabeçalho com uma frase de explicação e ajuda sempre no mesmo lugar, campo com dica, carregando, estado vazio com botão, números de resumo
+- [x] Formulários em cartão com grupos de campos e duas colunas (Parâmetros do ano, Pessoa, Atividade, ficha pública, entrar)
+- [x] Lista + cadastro lado a lado (Contas, Diretoria, Verbas com barra de execução)
+- [x] Caixa: filtros com setas de mês, números de resumo, cabeçalho fixo da tabela, Transferir e Dividir em janela, aviso do saldo inicial
+- [x] Contribuições: cabeçalho e nome do sócio fixos ao rolar, Registrar pagamento e detalhe do pagamento em janela, situação em selo
+- [x] Demais telas (Pessoas, Importar, Fichas, ACI, Histórico, Relatório, Início, Área do sócio, Atividades) no mesmo padrão; sem cores fixas fora do tema
+
 ### Próximos passos
 - [x] Início com pendências (fichas, atrasos, mês com lançamentos não fechado, saídas sem comprovante, ACI, parâmetros do próximo ano no último trimestre), cada uma com botão para resolver; ações rápidas; números do ano; próximas atividades
 - [x] Primeiros passos para sociedade nova (parâmetros, contas, pessoas, primeiro lançamento), com o próximo passo destacado; some quando tudo estiver feito
 - [ ] Atalhos entre funções (pessoa ↔ contribuições e atividades; Caixa ↔ Contribuições; atividade → lançar gasto)
-- [ ] Explicação de uma frase abaixo do título de cada tela
+- [x] Explicação de uma frase abaixo do título de cada tela
 - [ ] Avisos de sucesso nas demais ações (lançamentos, cadastros, verbas, atividades)
 - [ ] Revisar os textos dos botões (verbo + objeto) e siglas com explicação
+- [x] Lançamento rápido do Caixa pensado para o celular (Entrada/Saída, valor, descrição, categoria, data e conta numa tela só; foto do comprovante depois de lançar), com atalho no topo do Início
 - [ ] Caixa em cartões no celular
 - [ ] Teste com 2 ou 3 pessoas da diretoria (registrar mensalidade, lançar despesa com comprovante, gerar relatório)
 

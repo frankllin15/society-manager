@@ -3,6 +3,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { FormErrors, fieldsetClass } from "../components/Field";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 import { dateRange } from "./activities";
 import { emptyForm, PersonFields, toInput, type FormState } from "./person";
 
@@ -19,17 +22,25 @@ export function MemberPage() {
     },
   });
 
-  if (overview.isPending) return <main><p>Carregando…</p></main>;
-  if (overview.isError) return <main><p role="alert">{overview.error.message}</p></main>;
+  if (overview.isPending) return <main><Loading /></main>;
+  if (overview.isError) return <main><p role="alert" className="alert alert-error alert-soft">{overview.error.message}</p></main>;
   const o = overview.data;
 
   return (
-    <main className="max-w-3xl">
-      <p><Link to="/">← Início</Link></p>
-      <h1>{o.organizationName}</h1>
+    <main>
+      <div className="breadcrumbs mb-2 py-0 text-sm">
+        <ul>
+          <li><Link to="/">Suas sociedades</Link></li>
+          <li>{o.organizationName}</li>
+        </ul>
+      </div>
+      <PageHeader title={o.organizationName} description="Suas contribuições, as próximas atividades e os seus dados de cadastro." />
 
-      <section aria-labelledby="my-fees">
-        <h2 id="my-fees">Minhas contribuições em {o.year}</h2>
+      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid content-start gap-6 lg:col-span-2">
+      <section aria-labelledby="my-fees" className="card card-border bg-base-100">
+        <div className="card-body gap-2">
+        <h2 id="my-fees" className="card-title mt-0">Minhas contribuições em {o.year}</h2>
         {o.feeModel === "none" ? (
           <p>A sociedade não cobra contribuição dos sócios em {o.year}.</p>
         ) : o.fees.length === 0 ? (
@@ -53,7 +64,7 @@ export function MemberPage() {
                   return (
                     <li
                       key={p}
-                      className={`rounded border px-2 py-1 text-sm ${paid ? "border-green-300 bg-green-50 text-green-800" : overdue ? "border-red-300 bg-red-50 text-red-800" : "border-zinc-200 text-zinc-500"}`}
+                      className={`badge badge-soft ${paid ? "badge-success" : overdue ? "badge-error" : ""}`}
                     >
                       {name}: {state}
                     </li>
@@ -63,27 +74,32 @@ export function MemberPage() {
             </div>
           ))
         )}
-        <p className="mt-2 text-xs text-zinc-600">Algum pagamento não aparece? Fale com o tesoureiro: ele registra os pagamentos no sistema.</p>
+        <p className="mt-2 text-xs text-base-content/70">Algum pagamento não aparece? Fale com o tesoureiro: ele registra os pagamentos no sistema.</p>
+        </div>
       </section>
 
-      <section aria-labelledby="my-calendar">
-        <h2 id="my-calendar">Próximas atividades</h2>
+      {o.profiles[0] && <ProfileForm orgId={orgId} profile={o.profiles[0]} />}
+      </div>
+
+      <section aria-labelledby="my-calendar" className="card card-border self-start bg-base-100">
+        <div className="card-body gap-2">
+        <h2 id="my-calendar" className="card-title mt-0">Próximas atividades</h2>
         {o.activities.length === 0 ? (
           <p>Nenhuma atividade marcada por enquanto.</p>
         ) : (
           <ul className="grid gap-1">
             {o.activities.map((a) => (
-              <li key={a.id} className="flex flex-wrap gap-x-3 border-b border-zinc-200 py-1">
-                <span className="w-44 text-sm text-zinc-600">{dateRange(a.startDate, a.endDate)}</span>
+              <li key={a.id} className="flex flex-wrap gap-x-3 border-b border-base-300 py-1 last:border-b-0">
+                <span className="w-44 text-sm text-base-content/70">{dateRange(a.startDate, a.endDate)}</span>
                 <span className="font-semibold">{a.title}</span>
-                {a.location && <span className="text-sm text-zinc-600">{a.location}</span>}
+                {a.location && <span className="text-sm text-base-content/70">{a.location}</span>}
               </li>
             ))}
           </ul>
         )}
+        </div>
       </section>
-
-      {o.profiles[0] && <ProfileForm orgId={orgId} profile={o.profiles[0]} />}
+      </div>
     </main>
   );
 }
@@ -135,27 +151,32 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: Profile }) {
   }
 
   return (
-    <section aria-labelledby="my-data">
-      <h2 id="my-data">Meus dados</h2>
-      <p className="text-sm text-zinc-600">Confira e corrija seus dados. A atualização vai para a diretoria, que confere antes de salvar no cadastro.</p>
+    <section aria-labelledby="my-data" className="card card-border bg-base-100">
+      <div className="card-body gap-4">
+      <div>
+        <h2 id="my-data" className="card-title mt-0">Meus dados</h2>
+        <p className="text-sm text-base-content/70">Confira e corrija seus dados. A atualização vai para a diretoria, que confere antes de salvar no cadastro.</p>
+      </div>
       {send.isSuccess ? (
-        <p role="status" className="mt-2">Atualização enviada. Obrigado! A diretoria vai conferir em breve.</p>
+        <p role="status" className="alert alert-success alert-soft">Atualização enviada. Obrigado! A diretoria vai conferir em breve.</p>
       ) : (
-        <form onSubmit={submit} className="mt-2 grid max-w-sm gap-1 [&>button]:mt-4 [&>button]:justify-self-start">
-          <PersonFields form={form} setForm={setForm} />
-          <label className="mt-4 flex items-start gap-2 font-normal">
+        <form onSubmit={submit} className="grid gap-4">
+          <fieldset className={fieldsetClass}>
+            <legend className="sr-only">Seus dados</legend>
+            <PersonFields form={form} setForm={setForm} />
+          </fieldset>
+          <label className="mt-0 flex items-start gap-2 font-normal">
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>Autorizo a diretoria a usar estes dados para o cadastro de sócios e para a estatística anual.</span>
           </label>
-          <button type="submit" disabled={send.isPending}>{send.isPending ? "Enviando…" : "Enviar atualização"}</button>
-          {errors.length > 0 && (
-            <ul role="alert" className="mt-2 list-disc pl-5">
-              {errors.map((m) => <li key={m}>{m}</li>)}
-            </ul>
-          )}
-          {send.isError && <p role="alert">{send.error.message}</p>}
+          <FormErrors messages={errors} />
+          {send.isError && <p role="alert" className="alert alert-error alert-soft">{send.error.message}</p>}
+          <div className="card-actions justify-end">
+            <button type="submit" disabled={send.isPending}>{send.isPending ? "Enviando…" : "Enviar atualização"}</button>
+          </div>
         </form>
       )}
+      </div>
     </section>
   );
 }

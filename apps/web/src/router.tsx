@@ -1,7 +1,10 @@
-import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useMatch } from "@tanstack/react-router";
+import { api, apiError } from "./api";
 import { authClient } from "./auth-client";
+import { currentYear, OrgYearProvider, useOrgYear, yearOptions } from "./org-year";
 import { FeedbackProvider } from "./components/Feedback";
-import { HelpPanel } from "./components/HelpPanel";
+import { pageClass } from "./components/PageHeader";
 import { homeHelp } from "./help/home";
 import { loginHelp } from "./help/login";
 import { aciHelp } from "./help/aci";
@@ -11,7 +14,7 @@ import { grantsHelp } from "./help/grants";
 import { reportHelp } from "./help/report";
 import { activitiesHelp, activityHelp } from "./help/activities";
 import { boardHelp } from "./help/board";
-import { cashHelp } from "./help/cash";
+import { cashHelp, quickCashHelp } from "./help/cash";
 import { monthlyFeesHelp } from "./help/monthly-fees";
 import { accountsHelp, orgHomeHelp, yearHelp } from "./help/org";
 import { peopleHelp, peopleImportHelp, personHelp } from "./help/people";
@@ -26,6 +29,7 @@ import { ActivitiesPage } from "./routes/activities";
 import { ActivityPage, NewActivityPage } from "./routes/activity";
 import { BoardPage } from "./routes/board";
 import { CashPage } from "./routes/cash";
+import { QuickCashPage } from "./routes/cash-quick";
 import { MonthlyFeesPage } from "./routes/monthly-fees";
 import { HomePage } from "./routes/home";
 import { LoginPage } from "./routes/login";
@@ -38,28 +42,73 @@ import { PublicFormPage } from "./routes/public-form";
 import { RegistrationsPage } from "./routes/registrations";
 import { YearPage } from "./routes/year";
 
+
+
 function Shell() {
+  // Dentro de uma sociedade, a mesma faixa do topo mostra a sociedade e o ano, que valem para todas as telas dela.
+  const orgId = useMatch({ from: "/authed/orgs/$orgId", shouldThrow: false })?.params.orgId;
+  const page = (
+    <>
+      <AppBar orgId={orgId} />
+      {orgId ? <Outlet /> : <div className={pageClass}><Outlet /></div>}
+    </>
+  );
+  return <FeedbackProvider>{orgId ? <OrgYearProvider key={orgId} orgId={orgId}>{page}</OrgYearProvider> : page}</FeedbackProvider>;
+}
+
+function AppBar({ orgId }: { orgId?: string }) {
   const session = authClient.useSession();
+  const { year, setYear } = useOrgYear();
+  const mandates = useQuery({
+    queryKey: ["me", "mandates"],
+    enabled: !!orgId,
+    queryFn: async () => {
+      const res = await api.me.mandates.$get();
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const orgName = mandates.data?.find((m) => m.organizationId === orgId)?.organizationName;
+  const multipleOrgs = new Set(mandates.data?.map((m) => m.organizationId)).size > 1;
+
   return (
-    <FeedbackProvider>
-      <header className="navbar gap-4 border-b border-base-300 bg-base-100 px-4 print:hidden">
-        <Link to="/" className="text-lg font-bold text-base-content no-underline hover:no-underline">Gestão da Sociedade</Link>
+    <header className="navbar min-h-0 flex-wrap gap-x-4 gap-y-2 border-b border-base-300 bg-base-100 px-4 py-2 lg:px-6 print:hidden">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+        {/* No celular, dentro de uma sociedade, só o nome dela: o do app tomaria três linhas. */}
+        <Link to="/" className={`font-bold text-base-content ${orgId ? "hidden text-sm sm:inline" : "text-lg"}`}>Gestão da Sociedade</Link>
+        {orgId && (
+          <>
+            <span aria-hidden="true" className="hidden text-base-content/50 sm:inline">·</span>
+            <span className="text-lg font-bold">{orgName ?? "Sociedade"}</span>
+            {multipleOrgs && <Link to="/" className="text-sm">Trocar de sociedade</Link>}
+          </>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {orgId && (
+          <div className="flex items-center gap-2">
+            <label htmlFor="org-year" className="m-0">Ano</label>
+            <select id="org-year" className="w-auto" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-describedby="year-hint">
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                  {y === currentYear ? " (atual)" : y === currentYear + 1 ? " (próximo)" : ""}
+                </option>
+              ))}
+            </select>
+            <span id="year-hint" className="sr-only">Vale para todas as telas</span>
+          </div>
+        )}
         {session.data && (
-          <span className="ml-auto flex items-center gap-2 text-sm">
-            <span className="hidden sm:inline">{session.data.user.email}</span>
+          <span className="flex items-center gap-2 text-sm">
+            <span className="hidden md:inline">{session.data.user.email}</span>
             <button type="button" className="btn-ghost" onClick={() => authClient.signOut().then(() => window.location.assign("/login"))}>
               Sair
             </button>
           </span>
         )}
-      </header>
-      <div className="mx-auto grid max-w-screen-2xl grid-cols-[minmax(0,1fr)] gap-6 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
-          <Outlet />
-        </div>
-        <HelpPanel />
       </div>
-    </FeedbackProvider>
+    </header>
   );
 }
 
@@ -132,6 +181,13 @@ const cashRoute = createRoute({
   path: "/cash",
   component: CashPage,
   staticData: { help: cashHelp },
+});
+
+const quickCashRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/cash/new",
+  component: QuickCashPage,
+  staticData: { help: quickCashHelp },
 });
 
 const monthlyFeesRoute = createRoute({
@@ -248,6 +304,7 @@ export const router = createRouter({
         yearRoute,
         accountsRoute,
         cashRoute,
+        quickCashRoute,
         monthlyFeesRoute,
         aciRoute,
         historyRoute,

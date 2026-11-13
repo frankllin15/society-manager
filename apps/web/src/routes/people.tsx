@@ -2,7 +2,11 @@ import { membershipTypeLabels, type MembershipType } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
+import { Plus, Upload, Users } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 
 type Filter = "all" | MembershipType | "former" | "non_member";
 
@@ -18,6 +22,13 @@ const statusLabels: Record<Exclude<Filter, "all">, string> = {
   ...membershipTypeLabels,
   former: "Desligado",
   non_member: "Não sócio",
+};
+
+const statusBadge: Record<Exclude<Filter, "all">, string> = {
+  active: "badge-success",
+  cooperating: "badge-info",
+  former: "badge-neutral",
+  non_member: "",
 };
 
 export const formatDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -41,55 +52,77 @@ export function PeoplePage() {
 
   return (
     <main>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1>Pessoas e sócios</h1>
-        <span className="flex gap-4">
-          <Link to="/orgs/$orgId/people/import" params={{ orgId }}>Importar planilha</Link>
-          <Link to="/orgs/$orgId/people/new" params={{ orgId }}>Nova pessoa</Link>
-        </span>
-      </div>
+      <PageHeader
+        title="Pessoas e sócios"
+        description="Todas as pessoas da sociedade: sócios ativos, cooperadores, desligados e visitantes. Clique no nome para ver ou corrigir a ficha."
+        actions={
+          <>
+            <Link to="/orgs/$orgId/people/import" params={{ orgId }} className="btn">
+              <Upload aria-hidden className="size-4" /> Importar planilha
+            </Link>
+            <Link to="/orgs/$orgId/people/new" params={{ orgId }} className="btn btn-primary">
+              <Plus aria-hidden className="size-4" /> Nova pessoa
+            </Link>
+          </>
+        }
+      />
 
-      <label htmlFor="people-filter" className="mr-2">Mostrar</label>
-      <select id="people-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-        {Object.entries(filterLabels).map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
+      <div className="grid gap-4">
+        {/* Botões em vez de lista suspensa: as opções ficam à vista. Quebram linha no celular. */}
+        <div role="group" aria-labelledby="people-filter-label" className="flex flex-wrap items-center gap-2">
+          <span id="people-filter-label" className="text-sm font-semibold">Mostrar</span>
+          {(Object.entries(filterLabels) as [Filter, string][]).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "btn-primary" : "bg-base-100"} onClick={() => setFilter(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
 
-      {people.isPending && <p>Carregando…</p>}
-      {people.isError && <p role="alert">{people.error.message}</p>}
-      {people.data && (
-        <p className="mt-2 text-sm text-zinc-600">
-          {rows.length} {rows.length === 1 ? "pessoa" : "pessoas"}
-        </p>
-      )}
-      {rows.length > 0 && (
-        <table className="mt-2 border-collapse text-left [&_td]:border-b [&_td]:border-zinc-200 [&_td]:px-3 [&_td]:py-2 [&_th]:border-b [&_th]:border-zinc-300 [&_th]:px-3 [&_th]:py-2">
-          <thead>
-            <tr>
-              <th scope="col">Nome</th>
-              <th scope="col">Situação</th>
-              <th scope="col">Desde</th>
-              <th scope="col">Contato</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => {
-              const status = statusOf(p);
-              return (
-                <tr key={p.id}>
-                  <td>
-                    <Link to="/orgs/$orgId/people/$personId" params={{ orgId, personId: p.id }}>{p.fullName}</Link>
-                  </td>
-                  <td>{statusLabels[status as Exclude<Filter, "all">]}</td>
-                  <td>{p.currentMembership ? formatDate(p.currentMembership.enrolledAt) : "—"}</td>
-                  <td className="text-sm">{[p.phone, p.email].filter(Boolean).join(" · ") || "—"}</td>
+        {people.isPending && <Loading />}
+        {people.isError && <p role="alert" className="alert alert-error alert-soft">{people.error.message}</p>}
+        {people.data?.length === 0 && (
+          <EmptyState
+            icon={Users}
+            action={<Link to="/orgs/$orgId/people/new" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar pessoa</Link>}
+          >
+            <p>Nenhuma pessoa cadastrada ainda. Cadastre uma a uma ou importe a planilha de sócios.</p>
+          </EmptyState>
+        )}
+        {!!people.data?.length && (
+          <p role="status" className="text-sm text-base-content/70">
+            {rows.length} {rows.length === 1 ? "pessoa" : "pessoas"}
+          </p>
+        )}
+        {rows.length > 0 && (
+          <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Nome</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col">Desde</th>
+                  <th scope="col">Contato</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
+              </thead>
+              <tbody>
+                {rows.map((p) => {
+                  const status = statusOf(p) as Exclude<Filter, "all">;
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <Link to="/orgs/$orgId/people/$personId" params={{ orgId, personId: p.id }}>{p.fullName}</Link>
+                      </td>
+                      <td><span className={`badge badge-soft whitespace-nowrap ${statusBadge[status]}`}>{statusLabels[status]}</span></td>
+                      <td>{p.currentMembership ? formatDate(p.currentMembership.enrolledAt) : "—"}</td>
+                      <td className="text-sm">{[p.phone, p.email].filter(Boolean).join(" · ") || "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </main>
   );
 }

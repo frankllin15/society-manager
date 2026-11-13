@@ -2,7 +2,9 @@ import { importColumns, importTemplate, membershipTypeLabels, nameKey, parseCsv,
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
+import { Upload } from "lucide-react";
 import { api, apiError } from "../api";
+import { PageHeader } from "../components/PageHeader";
 import { formatDate } from "./people";
 
 // Excel costuma salvar CSV em Windows-1252; se o UTF-8 vier com caracteres quebrados, tenta de novo.
@@ -50,51 +52,68 @@ export function PeopleImportPage() {
   const count = (s: string) => parsed?.rows.filter((r) => status(r) === s).length ?? 0;
 
   return (
-    <main className="min-w-0">
-      <p><Link to="/orgs/$orgId/people" params={{ orgId }}>← Pessoas e sócios</Link></p>
-      <h1>Importar pessoas</h1>
+    <main>
+      <div className="breadcrumbs mb-2 py-0 text-sm">
+        <ul>
+          <li><Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link></li>
+          <li>Importar planilha</li>
+        </ul>
+      </div>
+      <PageHeader title="Importar pessoas" description="Cadastre de uma vez as pessoas de uma planilha (CSV). Antes de importar, você confere linha por linha." />
 
-      <ol className="mb-4 max-w-2xl list-decimal space-y-2 pl-5">
-        <li>
-          <button type="button" onClick={downloadTemplate}>Baixar planilha modelo</button>{" "}
-          <span className="text-sm text-zinc-600">(colunas: {importColumns.join(", ")})</span>
+      <div className="grid gap-6">
+      <ul className="steps steps-vertical">
+        <li className="step step-primary">
+          <div className="grid justify-items-start gap-2 py-2 text-left">
+            <strong>Prepare a planilha</strong>
+            <span>
+              Preencha o modelo, ou use a sua planilha de sócios: as colunas são reconhecidas mesmo com nomes parecidos (ex.: "Nome completo", "Tipo de sócio"). No
+              Google Sheets, salve com <em>Arquivo › Fazer download › CSV</em>.
+            </span>
+            <button type="button" onClick={downloadTemplate}>Baixar planilha modelo</button>
+            <span className="text-sm text-base-content/70">Colunas: {importColumns.join(", ")}</span>
+          </div>
         </li>
-        <li>
-          Preencha o modelo, ou use a sua planilha de sócios: as colunas são reconhecidas mesmo com nomes parecidos (ex.: "Nome completo", "Tipo de sócio"). No
-          Google Sheets, salve com <em>Arquivo › Fazer download › CSV</em>.
+        <li className="step step-primary">
+          <div className="grid w-full max-w-md justify-items-start gap-1 py-2 text-left">
+            <label htmlFor="import-file" className="mt-0">Escolha o arquivo CSV</label>
+            <input
+              id="import-file"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                run.reset();
+                setParsed({ fileName: file.name, ...readPeopleTable(parseCsv(await readText(file))) });
+              }}
+            />
+          </div>
         </li>
-        <li>
-          <label htmlFor="import-file" className="mr-2">Escolha o arquivo CSV</label>
-          <input
-            id="import-file"
-            type="file"
-            accept=".csv,text/csv"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              run.reset();
-              setParsed({ fileName: file.name, ...readPeopleTable(parseCsv(await readText(file))) });
-            }}
-          />
+        <li className={`step ${parsed ? "step-primary" : ""}`}>
+          <div className="py-2 text-left">
+            <strong>Confira e importe</strong>
+            <span className="block text-sm text-base-content/70">A prévia aparece abaixo depois de escolher o arquivo.</span>
+          </div>
         </li>
-      </ol>
+      </ul>
 
       {parsed && parsed.missingColumns.length > 0 && (
-        <p role="alert">O arquivo {parsed.fileName} não tem a coluna "nome". Confira se a primeira linha é o cabeçalho.</p>
+        <p role="alert" className="alert alert-error alert-soft">O arquivo {parsed.fileName} não tem a coluna "nome". Confira se a primeira linha é o cabeçalho.</p>
       )}
 
       {parsed && parsed.missingColumns.length === 0 && !run.isSuccess && (
-        <section aria-labelledby="preview-title">
-          <h2 id="preview-title">Prévia de {parsed.fileName}</h2>
+        <section aria-labelledby="preview-title" className="grid gap-3">
+          <h2 id="preview-title" className="mt-0">Prévia de {parsed.fileName}</h2>
           <p>
             <strong>{count("ok")}</strong> para importar · <strong>{count("exists")}</strong> já cadastradas (serão puladas) ·{" "}
             <strong>{count("error")}</strong> com erro (ficam de fora)
           </p>
           {parsed.ignoredColumns.length > 0 && (
-            <p className="text-sm text-zinc-600">Colunas ignoradas: {parsed.ignoredColumns.join(", ")}.</p>
+            <p className="text-sm text-base-content/70">Colunas ignoradas: {parsed.ignoredColumns.join(", ")}.</p>
           )}
-          <div className="relative my-3 overflow-x-auto">
-            <table className="w-full min-w-[48rem] border-collapse text-left text-sm [&_td]:border-b [&_td]:border-zinc-200 [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_th]:border-b [&_th]:border-zinc-300 [&_th]:px-2 [&_th]:py-1">
+          <div className="relative overflow-x-auto rounded-box border border-base-300 bg-base-100">
+            <table className="table table-sm min-w-[48rem] [&_td]:align-top">
               <thead>
                 <tr>
                   <th scope="col">Linha</th>
@@ -107,15 +126,15 @@ export function PeopleImportPage() {
                 {parsed.rows.map((r) => {
                   const s = status(r);
                   return (
-                    <tr key={r.line} className={s === "error" ? "bg-red-50" : s === "exists" ? "text-zinc-500" : undefined}>
+                    <tr key={r.line} className={s === "error" ? "bg-error/10" : s === "exists" ? "text-base-content/70" : undefined}>
                       <td>{r.line}</td>
                       <td>{r.person.fullName || "—"}</td>
                       <td>{r.person.membership ? `${membershipTypeLabels[r.person.membership.type]} desde ${formatDate(r.person.membership.date)}` : "Não sócio"}</td>
                       <td>
-                        {s === "error" && <span className="text-red-700">{r.errors.join("; ")}</span>}
+                        {s === "error" && <span className="text-error">{r.errors.join("; ")}</span>}
                         {s === "exists" && "Já cadastrada"}
                         {s === "ok" && "OK"}
-                        {r.warnings.length > 0 && <span className="block text-amber-800">{r.warnings.join("; ")}</span>}
+                        {r.warnings.length > 0 && <span className="block text-warning-content">{r.warnings.join("; ")}</span>}
                       </td>
                     </tr>
                   );
@@ -123,16 +142,20 @@ export function PeopleImportPage() {
               </tbody>
             </table>
           </div>
-          <button type="button" disabled={toImport.length === 0 || run.isPending} onClick={() => run.mutate(toImport)}>
-            {run.isPending ? "Importando…" : `Importar ${toImport.length} ${toImport.length === 1 ? "pessoa" : "pessoas"}`}
-          </button>
-          {run.isError && <p role="alert">{run.error.message}</p>}
+          {run.isError && <p role="alert" className="alert alert-error alert-soft">{run.error.message}</p>}
+          <div>
+            <button type="button" className="btn-primary" disabled={toImport.length === 0 || run.isPending} onClick={() => run.mutate(toImport)}>
+              <Upload aria-hidden className="size-4" />
+              {run.isPending ? "Importando…" : `Importar ${toImport.length} ${toImport.length === 1 ? "pessoa" : "pessoas"}`}
+            </button>
+          </div>
         </section>
       )}
 
       {run.isSuccess && (
-        <section role="status">
-          <h2>Importação concluída</h2>
+        <section role="status" className="alert alert-success alert-soft">
+          <div>
+          <h2 className="mt-0">Importação concluída</h2>
           <p>
             {run.data.created.length} {run.data.created.length === 1 ? "pessoa importada" : "pessoas importadas"}
             {run.data.skipped.length > 0 && `; ${run.data.skipped.length} já estavam cadastradas`}.
@@ -141,8 +164,10 @@ export function PeopleImportPage() {
             Confira em <Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas e sócios</Link>. Dados como data de nascimento podem ser completados na ficha de
             cada pessoa.
           </p>
+          </div>
         </section>
       )}
+      </div>
     </main>
   );
 }

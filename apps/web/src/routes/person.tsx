@@ -14,6 +14,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { Field, FormErrors, fieldsetClass } from "../components/Field";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 import { formatDate } from "./people";
 
 // Valores do formulário como texto; "" significa "não informado".
@@ -62,25 +65,33 @@ export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: 
 
   return (
     <>
-      <label htmlFor="person-fullName">Nome completo</label>
-      <input {...bind("fullName")} autoComplete="off" />
-      <label htmlFor="person-email">E-mail</label>
-      <input {...bind("email")} type="email" />
-      <label htmlFor="person-phone">Telefone</label>
-      <input {...bind("phone")} inputMode="tel" />
-      <label htmlFor="person-birthDate">Data de nascimento</label>
-      <input {...bind("birthDate")} type="date" />
-      <label htmlFor="person-sex">Sexo</label>
-      <select {...bind("sex")}>{options(sexLabels)}</select>
-      <label htmlFor="person-maritalStatus">Estado civil</label>
-      <select {...bind("maritalStatus")}>{options(maritalStatusLabels)}</select>
-      <label htmlFor="person-education">Escolaridade</label>
-      <select {...bind("education")}>{options(educationLabels)}</select>
-      <label htmlFor="person-hasChildren">Tem filhos</label>
-      <select {...bind("hasChildren")}>{options({ yes: "Sim", no: "Não" })}</select>
-      <label htmlFor="person-disability">Deficiência (dado sensível)</label>
-      <input {...bind("disability")} aria-describedby="disability-hint" />
-      <p id="disability-hint" className="text-xs text-zinc-600">Visível só para a diretoria. Deixe em branco se não houver.</p>
+      <Field id="person-fullName" label="Nome completo" className="md:col-span-2">
+        <input {...bind("fullName")} autoComplete="off" />
+      </Field>
+      <Field id="person-email" label="E-mail">
+        <input {...bind("email")} type="email" />
+      </Field>
+      <Field id="person-phone" label="Telefone">
+        <input {...bind("phone")} inputMode="tel" />
+      </Field>
+      <Field id="person-birthDate" label="Data de nascimento">
+        <input {...bind("birthDate")} type="date" />
+      </Field>
+      <Field id="person-sex" label="Sexo">
+        <select {...bind("sex")}>{options(sexLabels)}</select>
+      </Field>
+      <Field id="person-maritalStatus" label="Estado civil">
+        <select {...bind("maritalStatus")}>{options(maritalStatusLabels)}</select>
+      </Field>
+      <Field id="person-education" label="Escolaridade">
+        <select {...bind("education")}>{options(educationLabels)}</select>
+      </Field>
+      <Field id="person-hasChildren" label="Tem filhos">
+        <select {...bind("hasChildren")}>{options({ yes: "Sim", no: "Não" })}</select>
+      </Field>
+      <Field id="person-disability" label="Deficiência (dado sensível)" hint="Visível só para a diretoria. Deixe em branco se não houver.">
+        <input {...bind("disability")} />
+      </Field>
     </>
   );
 }
@@ -94,8 +105,6 @@ function useValidated(form: FormState) {
   };
   return { errors, validate };
 }
-
-const formClass = "grid max-w-sm gap-1 [&>button]:mt-4 [&>button]:justify-self-start";
 
 export function NewPersonPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/people/new" });
@@ -126,29 +135,47 @@ export function NewPersonPage() {
 
   return (
     <main>
-      <h1>Nova pessoa</h1>
-      <form onSubmit={submit} className={formClass}>
-        <PersonFields form={form} setForm={setForm} />
-        <label htmlFor="new-membership-type">Vínculo</label>
-        <select
-          id="new-membership-type"
-          value={membership.type}
-          onChange={(e) => setMembership({ ...membership, type: e.target.value as MembershipType | "" })}
-        >
-          <option value="">Não sócio</option>
-          {membershipTypes.map((t) => <option key={t} value={t}>{membershipTypeLabels[t]}</option>)}
-        </select>
-        {membership.type && (
-          <>
-            <label htmlFor="new-membership-date">Sócio desde</label>
-            <input id="new-membership-date" type="date" value={membership.date} onChange={(e) => setMembership({ ...membership, date: e.target.value })} />
-          </>
-        )}
-        <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar"}</button>
-        <Errors messages={errors} />
-        {create.isError && <p role="alert">{create.error.message}</p>}
+      <Breadcrumbs orgId={orgId} current="Nova pessoa" />
+      <PageHeader title="Nova pessoa" description="Cadastre um sócio, cooperador ou visitante. Só o nome é obrigatório; o resto pode ser completado depois." />
+      <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
+        <div className="card-body gap-4">
+          <fieldset className={fieldsetClass}>
+            <legend className="fieldset-legend text-base">Dados pessoais</legend>
+            <PersonFields form={form} setForm={setForm} />
+          </fieldset>
+          <fieldset className={fieldsetClass}>
+            <legend className="fieldset-legend text-base">Vínculo com a sociedade</legend>
+            <Field id="new-membership-type" label="Vínculo">
+              <select value={membership.type} onChange={(e) => setMembership({ ...membership, type: e.target.value as MembershipType | "" })}>
+                <option value="">Não sócio</option>
+                {membershipTypes.map((t) => <option key={t} value={t}>{membershipTypeLabels[t]}</option>)}
+              </select>
+            </Field>
+            {membership.type && (
+              <Field id="new-membership-date" label="Sócio desde">
+                <input type="date" value={membership.date} onChange={(e) => setMembership({ ...membership, date: e.target.value })} />
+              </Field>
+            )}
+          </fieldset>
+          <FormErrors messages={errors} />
+          {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
+          <div className="card-actions justify-end">
+            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar"}</button>
+          </div>
+        </div>
       </form>
     </main>
+  );
+}
+
+function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
+  return (
+    <div className="breadcrumbs mb-2 py-0 text-sm">
+      <ul>
+        <li><Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link></li>
+        <li>{current}</li>
+      </ul>
+    </div>
   );
 }
 
@@ -201,21 +228,30 @@ export function PersonPage() {
     if (input) save.mutate(input);
   }
 
-  if (person.isPending) return <main><p>Carregando…</p></main>;
-  if (person.isError) return <main><p role="alert">{person.error.message}</p></main>;
+  if (person.isPending) return <main><Loading /></main>;
+  if (person.isError) return <main><p role="alert" className="alert alert-error alert-soft">{person.error.message}</p></main>;
 
   return (
     <main>
-      <p><Link to="/orgs/$orgId/people" params={{ orgId }}>← Pessoas e sócios</Link></p>
-      <h1>{person.data.fullName}</h1>
-      <form onSubmit={submit} className={formClass}>
-        <PersonFields form={form} setForm={setForm} />
-        <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
-        <Errors messages={errors} />
-        {save.isError && <p role="alert">{save.error.message}</p>}
-        {save.isSuccess && <p role="status">Dados salvos.</p>}
-      </form>
-      <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} onChange={refresh} />
+      <Breadcrumbs orgId={orgId} current={person.data.fullName} />
+      <PageHeader title={person.data.fullName} description="Dados de cadastro da pessoa e o vínculo dela com a sociedade." />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <form onSubmit={submit} className="card card-border bg-base-100 lg:col-span-2">
+          <div className="card-body gap-4">
+            <fieldset className={fieldsetClass}>
+              <legend className="fieldset-legend text-base">Dados pessoais</legend>
+              <PersonFields form={form} setForm={setForm} />
+            </fieldset>
+            <FormErrors messages={errors} />
+            {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
+            {save.isSuccess && <p role="status" className="alert alert-success alert-soft">Dados salvos.</p>}
+            <div className="card-actions justify-end">
+              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
+            </div>
+          </div>
+        </form>
+        <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} onChange={refresh} />
+      </div>
     </main>
   );
 }
@@ -251,53 +287,45 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
   });
 
   return (
-    <section aria-labelledby="membership-title">
-      <h2 id="membership-title">Vínculo</h2>
-      <p>
-        Situação atual:{" "}
-        <strong>{open ? `${membershipTypeLabels[open.type]} desde ${formatDate(open.enrolledAt)}` : memberships.length ? "Desligado" : "Não sócio"}</strong>
-      </p>
+    <section aria-labelledby="membership-title" className="card card-border self-start bg-base-100">
+      <div className="card-body gap-3">
+        <h2 id="membership-title" className="card-title mt-0">Vínculo</h2>
+        <p>
+          Situação atual:{" "}
+          <strong>{open ? `${membershipTypeLabels[open.type]} desde ${formatDate(open.enrolledAt)}` : memberships.length ? "Desligado" : "Não sócio"}</strong>
+        </p>
 
-      {memberships.length > 0 && (
-        <ol className="my-2 list-decimal pl-5 text-sm">
-          {memberships.map((m) => (
-            <li key={m.id}>
-              {membershipTypeLabels[m.type]}: {formatDate(m.enrolledAt)} {m.leftAt ? `até ${formatDate(m.leftAt)}` : "até hoje"}
-            </li>
-          ))}
-        </ol>
-      )}
+        {memberships.length > 0 && (
+          <ol className="list-decimal pl-5 text-sm">
+            {memberships.map((m) => (
+              <li key={m.id}>
+                {membershipTypeLabels[m.type]}: {formatDate(m.enrolledAt)} {m.leftAt ? `até ${formatDate(m.leftAt)}` : "até hoje"}
+              </li>
+            ))}
+          </ol>
+        )}
 
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <div className="grid gap-1">
-          <label htmlFor="membership-date">Data</label>
-          <input id="membership-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        <div className="grid gap-1">
-          <label htmlFor="membership-type">{open ? "Mudar para" : "Arrolar como"}</label>
-          <select id="membership-type" value={type} onChange={(e) => setType(e.target.value as MembershipType)}>
+        <div className="divider my-0" />
+        <Field id="membership-date" label="Data">
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field id="membership-type" label={open ? "Mudar para" : "Arrolar como"}>
+          <select value={type} onChange={(e) => setType(e.target.value as MembershipType)}>
             {membershipTypes.map((t) => <option key={t} value={t}>{membershipTypeLabels[t]}</option>)}
           </select>
-        </div>
-        <button type="button" onClick={() => run.mutate("change")} disabled={run.isPending}>
-          {open ? "Mudar tipo" : "Arrolar"}
-        </button>
-        {open && (
-          <button type="button" onClick={() => run.mutate("leave")} disabled={run.isPending}>
-            Desarrolar
+        </Field>
+        <div className="card-actions">
+          <button type="button" onClick={() => run.mutate("change")} disabled={run.isPending}>
+            {open ? "Mudar tipo" : "Arrolar"}
           </button>
-        )}
+          {open && (
+            <button type="button" onClick={() => run.mutate("leave")} disabled={run.isPending}>
+              Desarrolar
+            </button>
+          )}
+        </div>
+        {run.isError && <p role="alert" className="alert alert-error alert-soft">{run.error.message}</p>}
       </div>
-      {run.isError && <p role="alert" className="mt-2">{run.error.message}</p>}
     </section>
-  );
-}
-
-function Errors({ messages }: { messages: string[] }) {
-  if (messages.length === 0) return null;
-  return (
-    <ul role="alert" className="mt-2 list-disc pl-5">
-      {messages.map((m) => <li key={m}>{m}</li>)}
-    </ul>
   );
 }

@@ -2,7 +2,12 @@ import { accountKindLabels, accountKinds, accountSchema, type AccountInput } fro
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { Check, Pencil, Plus, Wallet } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Field } from "../components/Field";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 
 export function AccountsPage() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId/accounts" });
@@ -52,69 +57,87 @@ export function AccountsPage() {
 
   return (
     <main>
-      <h1>Contas</h1>
-      {accounts.isPending && <p>Carregando…</p>}
-      {accounts.isError && <p role="alert">{accounts.error.message}</p>}
-      {accounts.data?.length === 0 && <p>Nenhuma conta cadastrada ainda.</p>}
-      {accounts.data && accounts.data.length > 0 && (
-        <table className="border-collapse text-left [&_td]:border-b [&_td]:border-zinc-200 [&_td]:px-3 [&_td]:py-2 [&_th]:border-b [&_th]:border-zinc-300 [&_th]:px-3 [&_th]:py-2">
-          <thead>
-            <tr>
-              <th scope="col">Nome</th>
-              <th scope="col">Tipo</th>
-              <th scope="col"><span className="sr-only">Ações</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.data.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  {editing?.id === a.id ? (
-                    <input
-                      aria-label={`Novo nome para ${a.name}`}
-                      value={editing.name}
-                      autoFocus
-                      onChange={(e) => setEditing({ id: a.id, name: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") rename.mutate(editing);
-                        if (e.key === "Escape") setEditing(null);
-                      }}
-                    />
-                  ) : (
-                    a.name
-                  )}
-                </td>
-                <td>{accountKindLabels[a.kind]}</td>
-                <td>
-                  {editing?.id === a.id ? (
-                    <button type="button" onClick={() => rename.mutate(editing)} disabled={rename.isPending}>Confirmar</button>
-                  ) : (
-                    <button type="button" onClick={() => setEditing({ id: a.id, name: a.name })}>Renomear</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {rename.isError && <p role="alert">{rename.error.message}</p>}
+      <PageHeader title="Contas" description="Lugares onde o dinheiro da sociedade fica guardado, como a conta do banco e o dinheiro em espécie. Todo lançamento do Caixa pertence a uma conta." />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <section aria-label="Contas cadastradas" className="grid content-start gap-3">
+          {accounts.isPending && <Loading />}
+          {accounts.isError && <p role="alert" className="alert alert-error alert-soft">{accounts.error.message}</p>}
+          {accounts.data?.length === 0 && (
+            <EmptyState icon={Wallet}>
+              <p>Nenhuma conta cadastrada ainda. Cadastre ao lado a conta do banco e o dinheiro em espécie.</p>
+            </EmptyState>
+          )}
+          {accounts.data && accounts.data.length > 0 && (
+            <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Nome</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col"><span className="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {accounts.data.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        {editing?.id === a.id ? (
+                          <input
+                            aria-label={`Novo nome para ${a.name}`}
+                            value={editing.name}
+                            autoFocus
+                            onChange={(e) => setEditing({ id: a.id, name: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") rename.mutate(editing);
+                              if (e.key === "Escape") setEditing(null);
+                            }}
+                          />
+                        ) : (
+                          a.name
+                        )}
+                      </td>
+                      <td>{accountKindLabels[a.kind]}</td>
+                      <td className="text-right">
+                        {editing?.id === a.id ? (
+                          <button type="button" onClick={() => rename.mutate(editing)} disabled={rename.isPending}>
+                            <Check aria-hidden className="size-4" /> Confirmar
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => setEditing({ id: a.id, name: a.name })}>
+                            <Pencil aria-hidden className="size-4" /> Renomear
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {rename.isError && <p role="alert" className="alert alert-error alert-soft">{rename.error.message}</p>}
+        </section>
 
-      <h2>Nova conta</h2>
-      <form onSubmit={submit} className="grid max-w-sm gap-1 [&>button]:mt-4 [&>button]:justify-self-start">
-        <label htmlFor="account-name">Nome</label>
-        <input id="account-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Nubank" />
-        <label htmlFor="account-kind">Tipo</label>
-        <select
-          id="account-kind"
-          value={draft.kind}
-          onChange={(e) => setDraft({ ...draft, kind: e.target.value as AccountInput["kind"] })}
-        >
-          {accountKinds.map((k) => <option key={k} value={k}>{accountKindLabels[k]}</option>)}
-        </select>
-        <button type="submit" disabled={create.isPending}>Adicionar conta</button>
-        {formError && <p role="alert">{formError}</p>}
-        {create.isError && <p role="alert">{create.error.message}</p>}
-      </form>
+        <form onSubmit={submit} aria-labelledby="account-new-title" className="card card-border self-start bg-base-100">
+          <div className="card-body gap-3">
+            <h2 id="account-new-title" className="card-title mt-0">Nova conta</h2>
+            <Field id="account-name" label="Nome" hint="Ex.: Nubank, Dinheiro em espécie">
+              <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            </Field>
+            <Field id="account-kind" label="Tipo">
+              <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as AccountInput["kind"] })}>
+                {accountKinds.map((k) => <option key={k} value={k}>{accountKindLabels[k]}</option>)}
+              </select>
+            </Field>
+            {formError && <p role="alert" className="alert alert-error alert-soft">{formError}</p>}
+            {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
+            <div className="card-actions justify-end">
+              <button type="submit" disabled={create.isPending}>
+                <Plus aria-hidden className="size-4" /> Adicionar conta
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </main>
   );
 }

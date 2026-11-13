@@ -38,31 +38,43 @@
   --noise: 0;
 }
 
+/* O daisyUI pinta o :root com --root-bg; sem isto, abaixo do conteúdo a página fica branca. */
+:root { --root-bg: var(--color-base-200); }
+
 /*
  * Estilo padrão dos elementos nativos, para as telas usarem utilitários só no layout.
  * Botões herdam o visual do daisyUI; o botão de envio do formulário é o principal da tela.
  */
 @layer base {
   html { @apply text-base; }
-  body { @apply bg-base-200 text-base-content antialiased; }
+  body { @apply text-base-content antialiased; }
   h1 { @apply mb-4 text-2xl font-bold; }
   h2 { @apply mt-6 mb-2 text-lg font-semibold; }
-  a { @apply text-primary underline-offset-2 hover:underline; }
+  /* Links com cara de botão, aba ou item de menu não sublinham. */
+  a:not(.btn, .tab, .menu a) { @apply text-primary underline-offset-2 hover:underline; }
   label { @apply mt-2 text-sm font-semibold; }
-  input:not([type="checkbox"], [type="radio"], [type="file"]),
-  select,
-  textarea {
-    @apply min-h-10 rounded-field border border-base-300 bg-base-100 px-3 py-1 focus:outline-2 focus:outline-offset-1 focus:outline-primary;
-  }
   [role="alert"] { @apply text-error; }
   [role="status"] { @apply text-success; }
 }
 
-/* Em components (e não em base) para vencer o reset do Tailwind, que zera botões e caixas de marcação. */
+/*
+ * Em components (e não em base) para vencer o reset do Tailwind, que zera botões e caixas de marcação.
+ * :where() zera a especificidade: assim modificadores do daisyUI (input-sm, btn-error, btn-xs) e utilitários vencem o padrão.
+ */
 @layer components {
-  input[type="checkbox"] { @apply checkbox checkbox-sm checkbox-primary; }
-  input[type="radio"] { @apply radio radio-sm radio-primary; }
+  /* Campos ocupam a largura do espaço que o layout der; controle solto na linha usa w-auto. */
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"])) { @apply input w-full; }
+  :where(select) { @apply select w-full; }
+  :where(textarea) { @apply textarea w-full; }
+  :where(input[type="file"]) { @apply file-input w-full; }
+  :where(input[type="checkbox"]:not(.toggle)) { @apply checkbox checkbox-sm checkbox-primary; }
+  :where(input[type="radio"]:not(.btn)) { @apply radio radio-sm radio-primary; }
   /* data-bare: botão com cara de célula ou ícone (ex.: célula do Caixa), sem o visual de botão. */
-  button:not([data-bare]) { @apply btn btn-sm min-h-10 font-medium; }
-  button[type="submit"]:not([data-bare]) { @apply btn-primary; }
+  :where(button:not([data-bare])) { @apply btn btn-sm min-h-10 font-medium; }
+  :where(button[type="submit"]:not([data-bare])) { @apply btn-primary; }
+}
+
+/* O âmbar do tema é claro: no estilo "soft" o texto âmbar sobre fundo claro fica ilegível. Em utilities porque o daisyUI 5.8 usa uma camada própria, depois de components. */
+@layer utilities {
+  .alert-warning.alert-soft, .badge-warning.badge-soft { color: var(--color-warning-content); }
 }

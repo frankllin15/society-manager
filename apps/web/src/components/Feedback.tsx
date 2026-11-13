@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 type ToastKind = "success" | "error" | "info";
@@ -67,7 +68,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div key={t.id} className={`alert ${alertClass[t.kind]} max-w-sm shadow`}>
             <span>{t.text}</span>
-            <button type="button" className="btn-ghost btn-xs min-h-0 text-current" aria-label="Fechar aviso" onClick={() => dismiss(t.id)}>✕</button>
+            <button type="button" className="btn-ghost btn-xs min-h-0 text-current" aria-label="Fechar aviso" onClick={() => dismiss(t.id)}><X aria-hidden className="size-4" /></button>
           </div>
         ))}
       </div>

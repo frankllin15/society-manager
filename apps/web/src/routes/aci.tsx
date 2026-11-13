@@ -2,7 +2,12 @@ import { duesBases, duesBasisLabels, formatBRL, formatPercent, parseBRL, type Du
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Check, Landmark } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Field } from "../components/Field";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
 import { formatDate } from "./people";
@@ -86,31 +91,31 @@ export function AciPage() {
   const undone = data?.payments.filter((p) => p.status === "undone") ?? [];
 
   return (
-    <main className="min-w-0">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">ACI</h1>
-      </div>
-      <p className="mt-1 text-sm text-zinc-600">Anuidade por Contribuição Individual: valor pago à Federação por sócio, calculado sobre o salário mínimo do ano.</p>
+    <main>
+      <PageHeader title="ACI" description="Anuidade por Contribuição Individual: valor pago à Federação por sócio, calculado sobre o salário mínimo do ano." />
 
-      {aci.isPending && <p>Carregando…</p>}
-      {aci.isError && <p role="alert">{aci.error.message}</p>}
+      <div className="grid max-w-4xl gap-4">
+      {aci.isPending && <Loading />}
+      {aci.isError && <p role="alert" className="alert alert-error alert-soft">{aci.error.message}</p>}
       {data && !data.params && (
-        <p className="mt-4">
-          Para calcular a ACI de {year}, cadastre o salário mínimo e o % da ACI em{" "}
-          <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link>.
-        </p>
+        <EmptyState
+          icon={Landmark}
+          action={<Link to="/orgs/$orgId/year" params={{ orgId }} className="btn btn-primary">Cadastrar em Parâmetros do ano</Link>}
+        >
+          <p>Para calcular a ACI de {year}, cadastre o salário mínimo e o % da ACI em Parâmetros do ano.</p>
+        </EmptyState>
       )}
 
       {data?.params && data.simulations && (
         <>
-          <p className="mt-4 text-sm">
+          <p className="text-sm">
             {formatPercent(data.params.rateBps)}% de {formatBRL(data.params.minimumWage)} = {formatBRL(data.simulations.allActive!.exactPerMember)}, arredondado ao real
             mais próximo: <strong>{formatBRL(data.simulations.allActive!.perMember)} por sócio</strong>.
           </p>
 
           {confirmed ? (
-            <section role="status" className="mt-4 max-w-2xl rounded border border-green-300 bg-green-50 p-4">
-              <h2 className="mt-0">ACI {year} confirmada</h2>
+            <section role="status" className="alert alert-success alert-soft grid-cols-1 items-start text-base-content">
+              <h2 className="mt-0 flex items-center gap-2"><Check aria-hidden className="size-5 text-success" /> ACI {year} confirmada</h2>
               <p>
                 {confirmed.total === confirmed.memberCount * confirmed.perMember ? (
                   <>
@@ -127,7 +132,7 @@ export function AciPage() {
               </p>
               <button
                 type="button"
-                className="mt-2"
+                className="btn-error btn-outline justify-self-start"
                 disabled={undo.isPending}
                 onClick={() =>
                   void ask({ message: "Desfazer a confirmação? O lançamento sai do Caixa e a ACI pode ser confirmada de novo.", confirmLabel: "Desfazer confirmação", danger: true }).then((ok) => ok && undo.mutate(confirmed.id))
@@ -137,28 +142,28 @@ export function AciPage() {
               </button>
             </section>
           ) : (
-            <section aria-labelledby="aci-simulation" className="mt-4">
-              <h2 id="aci-simulation">Simulação</h2>
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="grid gap-1">
-                  <label htmlFor="aci-date" className="mt-0">Data de referência</label>
-                  <input id="aci-date" type="date" value={data.date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-describedby="aci-date-hint" />
-                </div>
-                <p id="aci-date-hint" className="text-sm text-zinc-600">
-                  Na data: {data.activeMembers} sócios ativos, {data.contributingMembers} contribuíram em {year}. Saldo do caixa: {formatBRL(data.balance)}.
-                </p>
-              </div>
+            <section aria-labelledby="aci-simulation" className="card card-border bg-base-100">
+              <div className="card-body gap-4">
+              <h2 id="aci-simulation" className="card-title mt-0">Simulação</h2>
+              <Field
+                id="aci-date"
+                label="Data de referência"
+                hint={`Na data: ${data.activeMembers} sócios ativos, ${data.contributingMembers} contribuíram em ${year}. Saldo do caixa: ${formatBRL(data.balance)}.`}
+                className="max-w-md"
+              >
+                <input type="date" value={data.date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+              </Field>
 
-              <fieldset className="mt-4">
+              <fieldset>
                 <legend className="font-semibold">Base de cálculo</legend>
-                <div className="mt-2 grid max-w-3xl gap-3 sm:grid-cols-2">
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   {duesBases.map((b) => {
                     const sim = data.simulations![b]!;
                     const after = data.balance - sim.total;
                     return (
                       <label
                         key={b}
-                        className={`mt-0 flex cursor-pointer gap-3 rounded border p-4 font-normal ${basis === b ? "border-blue-600 bg-blue-50" : "border-zinc-300"}`}
+                        className={`mt-0 flex cursor-pointer gap-3 rounded-box border p-4 font-normal ${basis === b ? "border-primary bg-primary/10" : "border-base-300"}`}
                       >
                         <input type="radio" name="aci-basis" value={b} checked={basis === b} onChange={() => setBasis(b)} className="mt-1" />
                         <span className="grid gap-1">
@@ -166,7 +171,7 @@ export function AciPage() {
                           <span>
                             {sim.memberCount} sócios × {formatBRL(sim.perMember)} = <strong>{formatBRL(sim.total)}</strong>
                           </span>
-                          <span className={after < 0 ? "text-red-700" : "text-zinc-600"}>
+                          <span className={after < 0 ? "text-error" : "text-base-content/70"}>
                             Saldo depois: {formatBRL(after)}
                             {after < 0 && " (falta dinheiro: avalie pedir auxílio ao Conselho)"}
                           </span>
@@ -177,13 +182,13 @@ export function AciPage() {
                 </div>
               </fieldset>
 
-              <div className="mt-4 max-w-3xl">
+              <div className="grid gap-2">
                 <label className="mt-0 flex items-center gap-2 font-normal">
                   <input type="checkbox" checked={useCustom} onChange={(e) => setUseCustom(e.target.checked)} />
                   Usar outro valor (diferente do calculado)
                 </label>
                 {useCustom && (
-                  <div className="mt-2 grid gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+                  <div className="alert alert-warning alert-soft grid-cols-1 items-start gap-2 text-sm text-base-content">
                     <p role="note">
                       <strong>Recomendamos usar o valor calculado ({formatBRL(calculated)}).</strong> Use outro valor só para algum ajuste cobrado pela Federação
                       (o arredondamento por sócio já está no cálculo).
@@ -194,10 +199,9 @@ export function AciPage() {
                       recalculada.
                     </p>
                     <div className="flex flex-wrap items-end gap-3">
-                      <div className="grid gap-1">
-                        <label htmlFor="aci-custom" className="mt-0">Valor pago (R$)</label>
-                        <input id="aci-custom" inputMode="decimal" placeholder="0,00" className="w-32 text-right" value={customText} onChange={(e) => setCustomText(e.target.value)} />
-                      </div>
+                      <Field id="aci-custom" label="Valor pago (R$)">
+                        <input inputMode="decimal" placeholder="0,00" className="w-32 bg-base-100 text-right" value={customText} onChange={(e) => setCustomText(e.target.value)} />
+                      </Field>
                       {informed !== null && informed !== calculated && (
                         <span>
                           {formatBRL(Math.abs(informed - calculated))} {informed > calculated ? "a mais" : "a menos"} que o calculado. Saldo depois:{" "}
@@ -209,15 +213,15 @@ export function AciPage() {
                 )}
               </div>
 
-              <div className="mt-4 flex flex-wrap items-end gap-3">
-                <div className="grid gap-1">
-                  <label htmlFor="aci-account" className="mt-0">Pago pela conta</label>
-                  <select id="aci-account" value={accountId || accounts.data?.[0]?.id || ""} onChange={(e) => setAccountId(e.target.value)}>
+              <div className="flex flex-wrap items-end gap-3">
+                <Field id="aci-account" label="Pago pela conta" className="min-w-48">
+                  <select value={accountId || accounts.data?.[0]?.id || ""} onChange={(e) => setAccountId(e.target.value)}>
                     {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>
-                </div>
+                </Field>
                 <button
                   type="button"
+                  className="btn-primary"
                   disabled={confirm.isPending || !accounts.data?.length}
                   onClick={() => {
                     if (useCustom && !informed) return setError("Informe o valor pago (ex.: 162,00) ou desmarque \"Usar outro valor\".");
@@ -234,21 +238,22 @@ export function AciPage() {
                 </button>
               </div>
               {accounts.data?.length === 0 && (
-                <p className="mt-2 text-sm">
-                  Cadastre uma conta em <Link to="/orgs/$orgId/accounts" params={{ orgId }}>Contas</Link> antes de confirmar.
+                <p role="note" className="alert alert-warning alert-soft text-sm">
+                  <span>Cadastre uma conta em <Link to="/orgs/$orgId/accounts" params={{ orgId }}>Contas</Link> antes de confirmar.</span>
                 </p>
               )}
+              </div>
             </section>
           )}
         </>
       )}
 
-      {error && <p role="alert" className="mt-3">{error}</p>}
+      {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
 
       {undone.length > 0 && (
-        <details className="mt-6 max-w-2xl">
-          <summary className="cursor-pointer font-semibold">Confirmações desfeitas ({undone.length})</summary>
-          <ul className="mt-2 list-disc pl-5 text-sm">
+        <details className="collapse collapse-arrow border border-base-300 bg-base-100">
+          <summary className="collapse-title font-semibold">Confirmações desfeitas ({undone.length})</summary>
+          <ul className="collapse-content list-disc pl-9 text-sm">
             {undone.map((p) => (
               <li key={p.id}>
                 {formatBRL(p.total)} ({p.memberCount} sócios, {duesBasisLabels[p.basis].toLowerCase()}), confirmada por {p.createdByEmail}
@@ -257,6 +262,7 @@ export function AciPage() {
           </ul>
         </details>
       )}
+      </div>
     </main>
   );
 }

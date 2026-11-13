@@ -4,6 +4,8 @@ Plataforma para centralizar a gestão de sociedades internas: sócios, caixa, co
 
 Acompanhamento das tarefas: [checklist.md](checklist.md).
 
+Guia da reforma visual do app web: [guia-visual.md](guia-visual.md).
+
 ## Problema
 
 Cada ano usou um formato diferente: formulário com planilha em 2023, documento Word mês a mês em 2025 e planilha com uma aba por sócio em 2026. Os mesmos problemas aparecem em todos:

@@ -12,13 +12,16 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { api, apiError } from "../api";
+import { Field, FormErrors, fieldsetClass } from "../components/Field";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { formatDate } from "./people";
 
 type FormState = { title: string; startDate: string; endDate: string; location: string; emphasis: string; partners: string; description: string; recurring: boolean };
 const emptyForm: FormState = { title: "", startDate: today(), endDate: "", location: "", emphasis: "", partners: "", description: "", recurring: false };
-const formClass = "grid max-w-xl gap-1 [&>button]:mt-4 [&>button]:justify-self-start";
 
 function toInput(f: FormState): unknown {
   return { ...f, endDate: f.endDate || null };
@@ -32,30 +35,31 @@ function ActivityFields({ form, setForm }: { form: FormState; setForm: (f: FormS
   });
   return (
     <>
-      <label htmlFor="activity-title">Nome</label>
-      <input {...bind("title")} placeholder="Ex.: 1ª Plenária e churrasco" />
-      <div className="flex flex-wrap gap-3">
-        <div className="grid gap-1">
-          <label htmlFor="activity-startDate">Data</label>
-          <input {...bind("startDate")} type="date" />
-        </div>
-        <div className="grid gap-1">
-          <label htmlFor="activity-endDate">Até (se durar mais de um dia)</label>
-          <input {...bind("endDate")} type="date" />
-        </div>
-      </div>
-      <label htmlFor="activity-location">Local</label>
-      <input {...bind("location")} />
-      <label htmlFor="activity-emphasis">Ênfase / tema</label>
-      <input {...bind("emphasis")} placeholder="Ex.: Vocação" />
-      <label htmlFor="activity-partners">Em conjunto com</label>
-      <input {...bind("partners")} placeholder="Ex.: UPA, Federação" />
-      <label className="mt-2 flex items-center gap-2 font-normal">
+      <Field id="activity-title" label="Nome" hint="Ex.: 1ª Plenária e churrasco" className="md:col-span-2">
+        <input {...bind("title")} />
+      </Field>
+      <Field id="activity-startDate" label="Data">
+        <input {...bind("startDate")} type="date" />
+      </Field>
+      <Field id="activity-endDate" label="Até" hint="Só se durar mais de um dia.">
+        <input {...bind("endDate")} type="date" />
+      </Field>
+      <Field id="activity-location" label="Local">
+        <input {...bind("location")} />
+      </Field>
+      <Field id="activity-emphasis" label="Ênfase / tema" hint="Ex.: Vocação">
+        <input {...bind("emphasis")} />
+      </Field>
+      <Field id="activity-partners" label="Em conjunto com" hint="Ex.: UPA, Federação">
+        <input {...bind("partners")} />
+      </Field>
+      <label className="mt-0 flex items-center gap-2 self-center font-normal">
         <input type="checkbox" checked={form.recurring} onChange={(e) => setForm({ ...form, recurring: e.target.checked })} />
         Atividade recorrente (ex.: EBD semanal, pequenos grupos)
       </label>
-      <label htmlFor="activity-description">O que aconteceu</label>
-      <textarea {...bind("description")} rows={6} className="rounded border border-zinc-300 px-2 py-1" placeholder="Resumo para o relatório: quem conduziu, o que foi abordado, destaques." />
+      <Field id="activity-description" label="O que aconteceu" hint="Resumo para o relatório: quem conduziu, o que foi abordado, destaques." className="md:col-span-2">
+        <textarea {...bind("description")} rows={6} />
+      </Field>
     </>
   );
 }
@@ -70,12 +74,14 @@ function useValidated(form: FormState) {
   return { errors, validate };
 }
 
-function Errors({ messages }: { messages: string[] }) {
-  if (messages.length === 0) return null;
+function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
   return (
-    <ul role="alert" className="mt-2 list-disc pl-5">
-      {messages.map((m) => <li key={m}>{m}</li>)}
-    </ul>
+    <div className="breadcrumbs mb-2 py-0 text-sm">
+      <ul>
+        <li><Link to="/orgs/$orgId/activities" params={{ orgId }}>Atividades</Link></li>
+        <li>{current}</li>
+      </ul>
+    </div>
   );
 }
 
@@ -106,13 +112,20 @@ export function NewActivityPage() {
 
   return (
     <main>
-      <p><Link to="/orgs/$orgId/activities" params={{ orgId }}>← Atividades</Link></p>
-      <h1>Nova atividade</h1>
-      <form onSubmit={submit} className={formClass}>
-        <ActivityFields form={form} setForm={setForm} />
-        <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar"}</button>
-        <Errors messages={errors} />
-        {create.isError && <p role="alert">{create.error.message}</p>}
+      <Breadcrumbs orgId={orgId} current="Nova atividade" />
+      <PageHeader title="Nova atividade" description="Uma programação do calendário da sociedade. Depois de cadastrar, dá para marcar quem participou." />
+      <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
+        <div className="card-body gap-4">
+          <fieldset className={fieldsetClass}>
+            <legend className="fieldset-legend text-base">Dados da atividade</legend>
+            <ActivityFields form={form} setForm={setForm} />
+          </fieldset>
+          <FormErrors messages={errors} />
+          {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
+          <div className="card-actions justify-end">
+            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar"}</button>
+          </div>
+        </div>
       </form>
     </main>
   );
@@ -178,37 +191,56 @@ export function ActivityPage() {
     if (input) save.mutate(input);
   }
 
-  if (activity.isPending) return <main><p>Carregando…</p></main>;
-  if (activity.isError) return <main><p role="alert">{activity.error.message}</p></main>;
+  if (activity.isPending) return <main><Loading /></main>;
+  if (activity.isError) return <main><p role="alert" className="alert alert-error alert-soft">{activity.error.message}</p></main>;
   const a = activity.data;
 
   return (
-    <main className="min-w-0">
-      <p><Link to="/orgs/$orgId/activities" params={{ orgId }}>← Atividades</Link></p>
-      <h1>{a.title}</h1>
+    <main>
+      <Breadcrumbs orgId={orgId} current={a.title} />
+      <PageHeader title={a.title} description="Os dados da atividade para o calendário e o relatório anual, quem participou e o dinheiro ligado a ela." />
 
-      <form onSubmit={submit} className={formClass}>
-        <ActivityFields form={form} setForm={setForm} />
-        <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
-        <Errors messages={errors} />
-        {save.isError && <p role="alert">{save.error.message}</p>}
-        {save.isSuccess && <p role="status">Atividade salva.</p>}
-      </form>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <form onSubmit={submit} className="card card-border self-start bg-base-100 lg:col-span-2">
+          <div className="card-body gap-4">
+            <fieldset className={fieldsetClass}>
+              <legend className="fieldset-legend text-base">Dados da atividade</legend>
+              <ActivityFields form={form} setForm={setForm} />
+            </fieldset>
+            <FormErrors messages={errors} />
+            {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
+            {save.isSuccess && <p role="status" className="alert alert-success alert-soft">Atividade salva.</p>}
+            {remove.isError && <p role="alert" className="alert alert-error alert-soft">{remove.error.message}</p>}
+            <div className="card-actions justify-between">
+              <button
+                type="button"
+                className="btn-error btn-outline"
+                disabled={remove.isPending}
+                onClick={() => void ask({ message: `Excluir "${a.title}"? A presença é apagada e os lançamentos continuam no Caixa, sem a ligação.`, confirmLabel: "Excluir atividade", danger: true }).then((ok) => ok && remove.mutate())}
+              >
+                <Trash2 aria-hidden className="size-4" /> Excluir atividade
+              </button>
+              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
+            </div>
+          </div>
+        </form>
 
-      <Attendance orgId={orgId} activityId={activityId} attendees={a.attendees} guestsCount={a.guestsCount} onSaved={refresh} />
+        <div className="grid content-start gap-6">
+          <Attendance orgId={orgId} activityId={activityId} attendees={a.attendees} guestsCount={a.guestsCount} onSaved={refresh} />
 
-      <section aria-labelledby="money-title" className="max-w-2xl">
-        <h2 id="money-title">Entradas e gastos</h2>
+      <section aria-labelledby="money-title" className="card card-border bg-base-100">
+        <div className="card-body gap-2">
+        <h2 id="money-title" className="card-title mt-0">Entradas e gastos</h2>
         {a.transactions.length === 0 ? (
-          <p className="text-sm text-zinc-600">Nenhum lançamento ligado. No Caixa, escolha esta atividade na coluna "Atividade" dos lançamentos dela.</p>
+          <p className="text-sm text-base-content/70">Nenhum lançamento ligado. No Caixa, escolha esta atividade na coluna "Atividade" dos lançamentos dela.</p>
         ) : (
           <>
             <ul className="text-sm">
               {a.transactions.map((t) => (
-                <li key={t.id} className="flex gap-3 border-b border-zinc-200 py-1">
-                  <span className="w-24 shrink-0 text-zinc-600">{formatDate(t.date)}</span>
+                <li key={t.id} className="flex gap-3 border-b border-base-300 py-1">
+                  <span className="w-24 shrink-0 text-base-content/70">{formatDate(t.date)}</span>
                   <span className="flex-1">{t.description}</span>
-                  <span className={`tabular-nums ${t.direction === "in" ? "text-green-700" : ""}`}>
+                  <span className={`tabular-nums ${t.direction === "in" ? "text-success" : ""}`}>
                     {t.direction === "in" ? "+" : "−"}
                     {formatBRL(t.amount)}
                   </span>
@@ -219,15 +251,15 @@ export function ActivityPage() {
               Entradas {formatBRL(a.totals.income)} · Gastos {formatBRL(a.totals.expense)} · <strong>Resultado {formatBRL(a.totals.result)}</strong>
             </p>
             {a.funding.expenses > 0 && (
-              <div className="mt-3 rounded border border-zinc-200 p-3 text-sm">
+              <div className="mt-3 rounded-box border border-base-300 p-3 text-sm">
                 <h3 className="font-semibold">De onde veio o dinheiro dos gastos ({formatBRL(a.funding.expenses)})</h3>
                 <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
                   <dt>Pago com verba do Conselho</dt>
                   <dd className="text-right tabular-nums">{formatBRL(a.funding.paidByGrant)}</dd>
                   <dt>Pago com inscrições e outras entradas da atividade</dt>
                   <dd className="text-right tabular-nums">{formatBRL(a.funding.paidByOwnIncome)}</dd>
-                  <dt className={a.funding.paidBySocietyCash > 0 ? "font-semibold text-red-700" : ""}>Saiu do caixa da sociedade</dt>
-                  <dd className={`text-right tabular-nums ${a.funding.paidBySocietyCash > 0 ? "font-semibold text-red-700" : ""}`}>{formatBRL(a.funding.paidBySocietyCash)}</dd>
+                  <dt className={a.funding.paidBySocietyCash > 0 ? "font-semibold text-error" : ""}>Saiu do caixa da sociedade</dt>
+                  <dd className={`text-right tabular-nums ${a.funding.paidBySocietyCash > 0 ? "font-semibold text-error" : ""}`}>{formatBRL(a.funding.paidBySocietyCash)}</dd>
                 </dl>
 
                 <h3 className="mt-3 font-semibold">O que sobrou</h3>
@@ -246,36 +278,29 @@ export function ActivityPage() {
                       <dd className="text-right tabular-nums">−{formatBRL(a.funding.paidBySocietyCash)}</dd>
                     </>
                   )}
-                  <dt className="border-t border-zinc-200 pt-1 font-semibold">Resultado da atividade</dt>
-                  <dd className="border-t border-zinc-200 pt-1 text-right font-semibold tabular-nums">{formatBRL(a.totals.result)}</dd>
+                  <dt className="border-t border-base-300 pt-1 font-semibold">Resultado da atividade</dt>
+                  <dd className="border-t border-base-300 pt-1 text-right font-semibold tabular-nums">{formatBRL(a.totals.result)}</dd>
                 </dl>
                 {a.funding.grantLeftover > 0 && (
-                  <p className="mt-2 text-xs text-zinc-600">O saldo da verba pertence à verba: veja em Verbas se ele ainda será usado ou devolvido ao Conselho.</p>
+                  <p className="mt-2 text-xs text-base-content/70">O saldo da verba pertence à verba: veja em Verbas se ele ainda será usado ou devolvido ao Conselho.</p>
                 )}
                 {a.funding.grantLeftover < 0 && (
-                  <p className="mt-2 text-xs text-zinc-600">
+                  <p className="mt-2 text-xs text-base-content/70">
                     {formatBRL(-a.funding.grantLeftover)} pagos com verba foram recebidos em lançamento que não está ligado a esta atividade, por isso o
                     resultado acima fica menor que a soma das sobras.
                   </p>
                 )}
-                <p className="mt-2 text-xs text-zinc-600">
+                <p className="mt-2 text-xs text-base-content/70">
                   Gastos ligados a uma verba contam como pagos por ela. Um gasto pago em parte pela verba pode ser dividido no Caixa (botão "Dividir").
                 </p>
               </div>
             )}
           </>
         )}
+        </div>
       </section>
-
-      <button
-        type="button"
-        className="mt-8"
-        disabled={remove.isPending}
-        onClick={() => void ask({ message: `Excluir "${a.title}"? A presença é apagada e os lançamentos continuam no Caixa, sem a ligação.`, confirmLabel: "Excluir atividade", danger: true }).then((ok) => ok && remove.mutate())}
-      >
-        Excluir atividade
-      </button>
-      {remove.isError && <p role="alert">{remove.error.message}</p>}
+        </div>
+      </div>
     </main>
   );
 }
@@ -346,28 +371,31 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
   const total = selected.size + Number(guests || "0");
 
   return (
-    <section aria-labelledby="attendance-title" className="max-w-2xl">
-      <h2 id="attendance-title">Quem participou</h2>
+    <section aria-labelledby="attendance-title" className="card card-border bg-base-100">
+      <div className="card-body gap-3">
+      <h2 id="attendance-title" className="card-title mt-0">Quem participou</h2>
       <p className="text-sm">
         <strong>{total}</strong> {plural(total, "pessoa", "pessoas")}: {memberCount} {plural(memberCount, "sócio", "sócios")},{" "}
         {selected.size - memberCount} {plural(selected.size - memberCount, "não sócio cadastrado", "não sócios cadastrados")} e {Number(guests || "0")} sem cadastro.
       </p>
 
-      <label htmlFor="attendance-filter" className="mt-3 block">Procurar pessoa</label>
-      <input id="attendance-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Digite parte do nome" className="w-full max-w-sm" />
+      <Field id="attendance-filter" label="Procurar pessoa" hint="Digite parte do nome.">
+        <input value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </Field>
 
-      <ul className="mt-2 max-h-80 overflow-y-auto rounded border border-zinc-200">
+      <ul className="max-h-80 overflow-y-auto rounded-box border border-base-300">
         {visible.map((p) => {
           const checked = selected.has(p.id);
           return (
-            <li key={p.id} className="flex flex-wrap items-center gap-2 border-b border-zinc-100 px-2 py-1">
+            <li key={p.id} className="flex flex-wrap items-center gap-2 border-b border-base-300 px-2 py-1 last:border-b-0">
               <label className="mt-0 flex flex-1 items-center gap-2 font-normal">
                 <input type="checkbox" checked={checked} onChange={(e) => toggle(p.id, e.target.checked)} />
                 {p.fullName}
-                <span className="text-xs text-zinc-500">{p.currentMembership ? membershipTypeLabels[p.currentMembership.type] : "não sócio"}</span>
+                <span className="text-xs text-base-content/70">{p.currentMembership ? membershipTypeLabels[p.currentMembership.type] : "não sócio"}</span>
               </label>
               {checked && (
                 <select
+                  className="select-sm w-auto"
                   aria-label={`Papel de ${p.fullName}`}
                   value={selected.get(p.id)}
                   onChange={(e) => setSelected(new Map(selected).set(p.id, e.target.value as AttendanceRole))}
@@ -378,28 +406,29 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
             </li>
           );
         })}
-        {visible.length === 0 && <li className="px-2 py-1 text-sm text-zinc-600">Ninguém encontrado.</li>}
+        {visible.length === 0 && <li className="px-2 py-1 text-sm text-base-content/70">Ninguém encontrado.</li>}
       </ul>
 
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <div className="grid gap-1">
-          <label htmlFor="attendance-new" className="mt-0">Visitante que não está no cadastro</label>
-          <input id="attendance-new" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome completo" />
-        </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field id="attendance-new" label="Visitante que não está no cadastro" className="min-w-0 flex-1 basis-48">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} />
+        </Field>
         <button type="button" disabled={addPerson.isPending || newName.trim().length < 3} onClick={() => addPerson.mutate(newName.trim())}>
-          Cadastrar e marcar
+          <Plus aria-hidden className="size-4" /> Cadastrar e marcar
         </button>
       </div>
 
-      <div className="mt-3 grid max-w-xs gap-1">
-        <label htmlFor="attendance-guests" className="mt-0">Outros participantes sem cadastro (quantidade)</label>
-        <input id="attendance-guests" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value.replace(/\D/g, ""))} className="w-24" />
-      </div>
+      <Field id="attendance-guests" label="Outros participantes sem cadastro (quantidade)">
+        <input inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value.replace(/\D/g, ""))} className="w-24" />
+      </Field>
 
-      <button type="button" className="mt-4" disabled={save.isPending} onClick={() => save.mutate()}>
-        {save.isPending ? "Salvando…" : "Salvar presença"}
-      </button>
-      {message && <p role={message.kind === "error" ? "alert" : "status"} className="mt-2">{message.text}</p>}
+      {message && <p role={message.kind === "error" ? "alert" : "status"} className={`alert alert-soft ${message.kind === "error" ? "alert-error" : "alert-success"}`}>{message.text}</p>}
+      <div className="card-actions justify-end">
+        <button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? "Salvando…" : "Salvar presença"}
+        </button>
+      </div>
+      </div>
     </section>
   );
 }

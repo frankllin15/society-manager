@@ -2,7 +2,12 @@ import { formatBRL } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { CalendarDays, Check, HandCoins, Plus, Users, Wallet, Zap, type LucideIcon } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
+import { Stat, StatGrid } from "../components/StatGrid";
 import { currentYear, useOrgYear } from "../org-year";
 import { dateRange } from "./activities";
 import type { OrgPath } from "./org-layout";
@@ -24,8 +29,20 @@ export function OrgHomePage() {
     },
   });
 
-  if (dashboard.isPending) return <main><h1>Início</h1><p>Carregando…</p></main>;
-  if (dashboard.isError) return <main><h1>Início</h1><p role="alert">{dashboard.error.message}</p></main>;
+  // Lançamento rápido no topo: no celular, os atalhos ficam lá embaixo, depois das pendências.
+  const header = (
+    <PageHeader
+      title="Início"
+      description={`O que precisa da sua atenção em ${year} e atalhos para o dia a dia.`}
+      actions={
+        <Link to="/orgs/$orgId/cash/new" params={{ orgId }} className="btn btn-primary">
+          <Zap aria-hidden className="size-4" /> Lançamento rápido
+        </Link>
+      }
+    />
+  );
+  if (dashboard.isPending) return <main>{header}<Loading /></main>;
+  if (dashboard.isError) return <main>{header}<p role="alert" className="alert alert-error alert-soft">{dashboard.error.message}</p></main>;
   const d = dashboard.data;
   const a = d.attention;
   const charges = d.feeModel !== "none";
@@ -75,87 +92,87 @@ export function OrgHomePage() {
   const nextStep = steps.find((s) => !s.done);
 
   return (
-    <main className="grid max-w-5xl gap-6">
-      <div>
-        <h1 className="mb-1">Início</h1>
-        <p className="text-base-content/70">O que precisa da sua atenção em {year} e atalhos para o dia a dia.</p>
-      </div>
-
+    <main>
+      {header}
+      <div className="grid gap-6">
       {!setupDone && (
-        <section aria-labelledby="setup-title" className="rounded-box border border-base-300 bg-base-100 p-4">
-          <h2 id="setup-title" className="mt-0">Primeiros passos</h2>
+        <section aria-labelledby="setup-title" className="card card-border bg-base-100">
+          <div className="card-body gap-2">
+          <h2 id="setup-title" className="card-title mt-0">Primeiros passos</h2>
           <p className="text-sm text-base-content/70">Para começar a usar, faça estes passos na ordem. Cada um fica marcado quando estiver feito.</p>
-          <ol className="mt-3 grid gap-3">
-            {steps.map((s, i) => (
-              <li key={s.title} className="flex flex-wrap items-center gap-3">
-                <span
-                  className={`badge ${s.done ? "badge-success" : "badge-ghost"} shrink-0`}
-                  aria-label={s.done ? "Feito" : "A fazer"}
-                >
-                  {s.done ? "✓" : i + 1}
-                </span>
-                <span className="min-w-48 flex-1">
-                  <strong>{s.title}.</strong> {s.text}
-                </span>
-                {!s.done && (
-                  <Link to={s.to} params={{ orgId }} className={`btn btn-sm no-underline ${s === nextStep ? "btn-primary" : ""}`}>{s.action}</Link>
-                )}
+          <ol className="steps steps-vertical">
+            {steps.map((s) => (
+              <li key={s.title} className={`step ${s.done ? "step-success" : ""}`} data-content={s.done ? "✓" : undefined}>
+                <div className="flex flex-wrap items-center gap-3 py-2 text-left">
+                  <span className="min-w-48 flex-1">
+                    <span className="sr-only">{s.done ? "Feito: " : "A fazer: "}</span>
+                    <strong>{s.title}.</strong> {s.text}
+                  </span>
+                  {!s.done && (
+                    <Link to={s.to} params={{ orgId }} className={`btn btn-sm ${s === nextStep ? "btn-primary" : ""}`}>{s.action}</Link>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
+          </div>
         </section>
       )}
 
-      <section aria-labelledby="attention-title">
+      <section aria-labelledby="attention-title" className="grid gap-2">
         <h2 id="attention-title" className="mt-0">Precisa de atenção</h2>
         {attention.length === 0 ? (
-          <p className="alert alert-success">Tudo em dia. Nada pendente em {year}.</p>
+          <p role="status" className="alert alert-success alert-soft"><Check aria-hidden className="size-5" /> Tudo em dia. Nada pendente em {year}.</p>
         ) : (
-          <ul className="grid gap-2">
+          <ul className="list rounded-box border border-base-300 bg-base-100">
             {attention.map((item) => (
-              <li
-                key={item.key}
-                className={`flex flex-wrap items-center gap-3 rounded-box border border-base-300 border-l-4 bg-base-100 p-3 ${item.tone === "warning" ? "border-l-warning" : "border-l-info"}`}
-              >
-                {/* Cor só na borda e no selo: o texto fica escuro para ser fácil de ler. */}
-                <span className={`badge ${item.tone === "warning" ? "badge-warning" : "badge-info badge-soft"}`}>{item.tone === "warning" ? "Pendente" : "Lembrete"}</span>
+              // flex em vez da grade do list-row: no celular o texto precisa da linha toda.
+              <li key={item.key} className="list-row flex flex-wrap items-center gap-3">
+                {/* Cor só no selo: o texto fica escuro para ser fácil de ler. */}
+                <span className={`badge badge-soft ${item.tone === "warning" ? "badge-warning" : "badge-info"}`}>{item.tone === "warning" ? "Pendente" : "Lembrete"}</span>
                 <span className="min-w-48 flex-1">{item.text}</span>
-                <Link to={item.to} params={{ orgId }} onClick={item.onClick} className="btn btn-sm no-underline">{item.action}</Link>
+                <Link to={item.to} params={{ orgId }} onClick={item.onClick} className="btn btn-sm">{item.action}</Link>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <section aria-labelledby="actions-title">
+      <section aria-labelledby="actions-title" className="grid gap-2">
         <h2 id="actions-title" className="mt-0">O que você quer fazer?</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <QuickAction to="/orgs/$orgId/cash" orgId={orgId} title="Lançar entrada ou saída" text="No Caixa, como numa planilha" />
-          {charges && <QuickAction to="/orgs/$orgId/monthly-fees" orgId={orgId} title="Registrar contribuição" text={d.feeModel === "annual" ? "Anuidade de um sócio" : "Mensalidade de um sócio"} />}
-          <QuickAction to="/orgs/$orgId/activities/new" orgId={orgId} title="Nova atividade" text="Programação do calendário" />
-          <QuickAction to="/orgs/$orgId/people/new" orgId={orgId} title="Cadastrar pessoa" text="Sócio, cooperador ou visitante" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
+          <QuickAction to="/orgs/$orgId/cash/new" orgId={orgId} icon={Zap} title="Lançamento rápido" text="Uma entrada ou saída pelo celular, em poucos toques" />
+          <QuickAction to="/orgs/$orgId/cash" orgId={orgId} icon={Wallet} title="Lançar entrada ou saída" text="No Caixa, como numa planilha" />
+          {charges && <QuickAction to="/orgs/$orgId/monthly-fees" orgId={orgId} icon={HandCoins} title="Registrar contribuição" text={d.feeModel === "annual" ? "Anuidade de um sócio" : "Mensalidade de um sócio"} />}
+          <QuickAction to="/orgs/$orgId/activities/new" orgId={orgId} icon={CalendarDays} title="Nova atividade" text="Programação do calendário" />
+          <QuickAction to="/orgs/$orgId/people/new" orgId={orgId} icon={Users} title="Cadastrar pessoa" text="Sócio, cooperador ou visitante" />
         </div>
       </section>
 
-      <section aria-labelledby="numbers-title">
+      <section aria-labelledby="numbers-title" className="grid gap-2">
         <h2 id="numbers-title" className="mt-0">Números de {year}</h2>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatGrid>
           <Stat label={year < currentYear ? `Saldo no fim de ${year}` : "Saldo hoje"} value={formatBRL(d.numbers.balance)} note={d.setup.hasParams ? undefined : "Sem saldo inicial cadastrado"} />
           <Stat label="Entradas" value={formatBRL(d.numbers.income)} tone="text-success" />
           <Stat label="Saídas" value={formatBRL(d.numbers.expense)} tone="text-error" />
           {charges && <Stat label="Contribuições recebidas" value={formatBRL(d.numbers.collected)} />}
-        </dl>
-        <p className="mt-2 text-xs text-base-content/70">Entradas e saídas não incluem transferências entre contas nem dinheiro de terceiros.</p>
+        </StatGrid>
+        <p className="text-xs text-base-content/70">Entradas e saídas não incluem transferências entre contas nem dinheiro de terceiros.</p>
       </section>
 
-      <section aria-labelledby="next-title">
+      <section aria-labelledby="next-title" className="grid gap-2">
         <h2 id="next-title" className="mt-0">Próximas atividades</h2>
         {d.upcomingActivities.length === 0 ? (
-          <p>Nenhuma atividade marcada. <Link to="/orgs/$orgId/activities/new" params={{ orgId }}>Cadastrar uma atividade</Link></p>
+          <EmptyState
+            icon={CalendarDays}
+            action={<Link to="/orgs/$orgId/activities/new" params={{ orgId }} className="btn"><Plus aria-hidden className="size-4" /> Cadastrar uma atividade</Link>}
+          >
+            <p>Nenhuma atividade marcada.</p>
+          </EmptyState>
         ) : (
-          <ul className="grid gap-1">
+          <ul className="list rounded-box border border-base-300 bg-base-100">
             {d.upcomingActivities.map((act) => (
-              <li key={act.id} className="flex flex-wrap gap-x-3 border-b border-base-300 py-2">
+              <li key={act.id} className="list-row flex flex-wrap gap-x-3">
                 <span className="w-44 text-sm text-base-content/70">{dateRange(act.startDate, act.endDate)}</span>
                 <Link to="/orgs/$orgId/activities/$activityId" params={{ orgId, activityId: act.id }} className="font-semibold">{act.title}</Link>
                 {act.location && <span className="text-sm text-base-content/70">{act.location}</span>}
@@ -163,31 +180,24 @@ export function OrgHomePage() {
             ))}
           </ul>
         )}
-        <p className="mt-2"><Link to="/orgs/$orgId/activities" params={{ orgId }}>Ver o calendário completo</Link></p>
+        <p><Link to="/orgs/$orgId/activities" params={{ orgId }}>Ver o calendário completo</Link></p>
       </section>
+      </div>
     </main>
   );
 }
 
-function QuickAction(props: { to: OrgPath | "/orgs/$orgId/activities/new" | "/orgs/$orgId/people/new"; orgId: string; title: string; text: string }) {
+function QuickAction(props: { to: OrgPath | "/orgs/$orgId/cash/new" | "/orgs/$orgId/activities/new" | "/orgs/$orgId/people/new"; orgId: string; icon: LucideIcon; title: string; text: string }) {
   return (
     <Link
       to={props.to}
       params={{ orgId: props.orgId }}
       className="flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-4 text-base-content no-underline shadow-sm transition hover:border-primary hover:no-underline hover:shadow"
     >
-      <span className="font-semibold text-primary">{props.title} →</span>
+      <span className="flex items-center gap-2 font-semibold text-primary">
+        <props.icon aria-hidden className="size-5" /> {props.title}
+      </span>
       <span className="text-sm text-base-content/70">{props.text}</span>
     </Link>
-  );
-}
-
-function Stat(props: { label: string; value: string; tone?: string; note?: string }) {
-  return (
-    <div className="rounded-box border border-base-300 bg-base-100 p-4">
-      <dt className="text-sm text-base-content/70">{props.label}</dt>
-      <dd className={`text-xl font-bold tabular-nums ${props.tone ?? ""}`}>{props.value}</dd>
-      {props.note && <dd className="text-xs text-base-content/70">{props.note}</dd>}
-    </div>
   );
 }

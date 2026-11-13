@@ -1,7 +1,11 @@
 import { membershipTypeLabels, roleLabels } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Users } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 
 const currentYear = new Date().getFullYear();
 
@@ -28,47 +32,53 @@ export function HomePage() {
 
   return (
     <main>
-      {loading && <p>Carregando…</p>}
-      {mandates.isError && <p role="alert">{mandates.error.message}</p>}
-      {nothing && (
-        <p>
-          Seu e-mail ainda não está ligado a nenhuma sociedade. Se você é sócio, peça à diretoria para cadastrar este e-mail na sua ficha. Se é da
-          diretoria, peça para ser incluído na tela Diretoria.
-        </p>
-      )}
+      <PageHeader title="Suas sociedades" description="Escolha a sociedade em que você vai trabalhar hoje." />
+      <div className="grid gap-6">
+        {loading && <Loading />}
+        {mandates.isError && <p role="alert" className="alert alert-error alert-soft">{mandates.error.message}</p>}
+        {nothing && (
+          <EmptyState icon={Users}>
+            <p>
+              Seu e-mail ainda não está ligado a nenhuma sociedade. Se você é sócio, peça à diretoria para cadastrar este e-mail na sua ficha. Se é da
+              diretoria, peça para ser incluído na tela Diretoria.
+            </p>
+          </EmptyState>
+        )}
 
-      {mandates.data && mandates.data.length > 0 && (
-        <section aria-labelledby="board-title">
-          <h1 id="board-title">Diretoria</h1>
-          <ul className="list-disc space-y-1 pl-5">
-            {mandates.data.map((m) => (
-              <li key={`${m.organizationId}-${m.year}`}>
-                {m.year === currentYear ? (
-                  <Link to="/orgs/$orgId" params={{ orgId: m.organizationId }}>{m.organizationName}</Link>
-                ) : (
-                  m.organizationName
-                )}{" "}
-                · {roleLabels[m.role]} ({m.year})
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        {mandates.data && mandates.data.length > 0 && (
+          <section aria-labelledby="board-title" className="grid gap-2">
+            <h2 id="board-title" className="mt-0">Diretoria</h2>
+            <ul className="list rounded-box border border-base-300 bg-base-100">
+              {mandates.data.map((m) => (
+                <li key={`${m.organizationId}-${m.year}`} className="list-row items-center">
+                  {m.year === currentYear ? (
+                    <Link to="/orgs/$orgId" params={{ orgId: m.organizationId }} className="font-semibold">{m.organizationName}</Link>
+                  ) : (
+                    <span className="font-semibold">{m.organizationName}</span>
+                  )}
+                  <span className="text-sm text-base-content/70">{roleLabels[m.role]} ({m.year})</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      {memberships.data && memberships.data.length > 0 && (
-        <section aria-labelledby="member-title">
-          <h2 id="member-title">Área do sócio</h2>
-          <ul className="list-disc space-y-1 pl-5">
-            {memberships.data.map((m) => (
-              <li key={m.organizationId}>
-                <Link to="/member/$orgId" params={{ orgId: m.organizationId }}>{m.organizationName}</Link>
-                {" · "}
-                {m.people.map((p) => (p.membershipType ? membershipTypeLabels[p.membershipType] : "não sócio")).join(", ")}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        {memberships.data && memberships.data.length > 0 && (
+          <section aria-labelledby="member-title" className="grid gap-2">
+            <h2 id="member-title" className="mt-0">Área do sócio</h2>
+            <ul className="list rounded-box border border-base-300 bg-base-100">
+              {memberships.data.map((m) => (
+                <li key={m.organizationId} className="list-row items-center">
+                  <Link to="/member/$orgId" params={{ orgId: m.organizationId }} className="font-semibold">{m.organizationName}</Link>
+                  <span className="text-sm text-base-content/70">
+                    {m.people.map((p) => (p.membershipType ? membershipTypeLabels[p.membershipType] : "não sócio")).join(", ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </main>
   );
 }

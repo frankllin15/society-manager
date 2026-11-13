@@ -14,6 +14,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { Field, FormErrors, fieldsetClass } from "../components/Field";
+import { PageHeader } from "../components/PageHeader";
 import { useOrgYear } from "../org-year";
 
 const currentYear = new Date().getFullYear();
@@ -99,52 +101,56 @@ export function YearPage() {
 
   return (
     <main>
-      <h1>Parâmetros de {year}</h1>
-      <form onSubmit={submit} className="grid max-w-sm gap-1 [&>button]:mt-4 [&>button]:justify-self-start">
+      <PageHeader title={`Parâmetros de ${year}`} description="Os valores decididos em plenária, que valem para o ano inteiro: contribuição dos sócios, base da ACI e saldo inicial do Caixa." />
+      <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
+        <div className="card-body gap-4">
+          <fieldset className={fieldsetClass}>
+            <legend className="fieldset-legend text-base">Contribuição dos sócios ativos</legend>
+            <Field id="feeModel" label="Como os sócios contribuem">
+              <select value={form.feeModel} onChange={(e) => setForm({ ...form, feeModel: e.target.value as FeeModel })}>
+                {feeModels.map((m) => <option key={m} value={m}>{feeModelLabels[m]}</option>)}
+              </select>
+            </Field>
+            {form.feeModel === "monthly" && (
+              <Field id="monthlyFee" label={`${fieldLabels.monthlyFee} (R$)`} hint="Ex.: 10,00">
+                <input inputMode="decimal" value={form.monthlyFee} onChange={set("monthlyFee")} />
+              </Field>
+            )}
+            {form.feeModel === "annual" && (
+              <p className="text-sm text-base-content/70 md:col-span-2">
+                Anuidade por sócio:{" "}
+                {aci === null ? (
+                  "preencha o salário mínimo e o % da ACI"
+                ) : (
+                  <>
+                    <strong>{formatBRL(aci.perMember)}</strong> ({formatBRL(aci.exactPerMember)} arredondado ao real mais próximo)
+                  </>
+                )}{" "}
+                — o mesmo valor por sócio da ACI paga à Federação.
+              </p>
+            )}
+          </fieldset>
 
-        <label htmlFor="feeModel">Contribuição dos sócios ativos</label>
-        <select id="feeModel" value={form.feeModel} onChange={(e) => setForm({ ...form, feeModel: e.target.value as FeeModel })}>
-          {feeModels.map((m) => <option key={m} value={m}>{feeModelLabels[m]}</option>)}
-        </select>
+          <fieldset className={fieldsetClass}>
+            <legend className="fieldset-legend text-base">ACI e Caixa</legend>
+            <Field id="minimumWage" label={`${fieldLabels.minimumWage} (R$)`} hint="Base do cálculo da ACI. Ex.: 1.621,00">
+              <input inputMode="decimal" value={form.minimumWage} onChange={set("minimumWage")} />
+            </Field>
+            <Field id="duesRate" label={fieldLabels.duesRateBps} hint="Percentual do salário mínimo por sócio. Ex.: 2">
+              <input inputMode="decimal" value={form.duesRate} onChange={set("duesRate")} />
+            </Field>
+            <Field id="openingBalance" label={`${fieldLabels.openingBalance} (R$)`} hint={`Quanto havia em caixa no começo de ${year}.`}>
+              <input inputMode="decimal" value={form.openingBalance} onChange={set("openingBalance")} />
+            </Field>
+          </fieldset>
 
-        {form.feeModel === "monthly" && (
-          <>
-            <label htmlFor="monthlyFee">{fieldLabels.monthlyFee} (R$)</label>
-            <input id="monthlyFee" inputMode="decimal" value={form.monthlyFee} onChange={set("monthlyFee")} placeholder="10,00" />
-          </>
-        )}
-
-        <label htmlFor="minimumWage">{fieldLabels.minimumWage} (R$)</label>
-        <input id="minimumWage" inputMode="decimal" value={form.minimumWage} onChange={set("minimumWage")} placeholder="1.621,00" />
-
-        <label htmlFor="duesRate">{fieldLabels.duesRateBps}</label>
-        <input id="duesRate" inputMode="decimal" value={form.duesRate} onChange={set("duesRate")} placeholder="2" />
-
-        {form.feeModel === "annual" && (
-          <p className="text-sm text-zinc-600">
-            Anuidade por sócio:{" "}
-            {aci === null ? (
-              "preencha o salário mínimo e o % da ACI"
-            ) : (
-              <>
-                <strong>{formatBRL(aci.perMember)}</strong> ({formatBRL(aci.exactPerMember)} arredondado ao real mais próximo)
-              </>
-            )}{" "}
-            — o mesmo valor por sócio da ACI paga à Federação.
-          </p>
-        )}
-
-        <label htmlFor="openingBalance">{fieldLabels.openingBalance} (R$)</label>
-        <input id="openingBalance" inputMode="decimal" value={form.openingBalance} onChange={set("openingBalance")} />
-
-        <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
-        {errors.length > 0 && (
-          <ul role="alert" className="mt-2 list-disc pl-5">
-            {errors.map((m) => <li key={m}>{m}</li>)}
-          </ul>
-        )}
-        {save.isError && <p role="alert">{save.error.message}</p>}
-        {save.isSuccess && <p role="status">Parâmetros de {year} salvos.</p>}
+          <FormErrors messages={errors} />
+          {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
+          {save.isSuccess && <p role="status" className="alert alert-success alert-soft">Parâmetros de {year} salvos.</p>}
+          <div className="card-actions justify-end">
+            <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar"}</button>
+          </div>
+        </div>
       </form>
     </main>
   );

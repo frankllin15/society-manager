@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
-import { api, apiError } from "../api";
-import { currentYear, OrgYearProvider, useOrgYear, yearOptions } from "../org-year";
+import { CalendarDays, FileText, House, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
+import { currentYear, useOrgYear } from "../org-year";
+import { pageClass } from "../components/PageHeader";
 
 export type OrgPath =
   | "/orgs/$orgId"
@@ -19,10 +19,11 @@ export type OrgPath =
   | "/orgs/$orgId/history";
 
 // Menu por assunto. Tudo fica à vista: o assunto escolhido mostra suas telas logo abaixo, sem menu escondido.
-const groups: { label: string; items: { to: OrgPath; label: string }[] }[] = [
-  { label: "Início", items: [{ to: "/orgs/$orgId", label: "Início" }] },
+const groups: { label: string; icon: LucideIcon; items: { to: OrgPath; label: string }[] }[] = [
+  { label: "Início", icon: House, items: [{ to: "/orgs/$orgId", label: "Início" }] },
   {
     label: "Dinheiro",
+    icon: Wallet,
     items: [
       { to: "/orgs/$orgId/cash", label: "Caixa" },
       { to: "/orgs/$orgId/monthly-fees", label: "Contribuições" },
@@ -32,15 +33,17 @@ const groups: { label: string; items: { to: OrgPath; label: string }[] }[] = [
   },
   {
     label: "Pessoas",
+    icon: Users,
     items: [
       { to: "/orgs/$orgId/people", label: "Cadastro de pessoas" },
       { to: "/orgs/$orgId/registrations", label: "Fichas recebidas" },
     ],
   },
-  { label: "Atividades", items: [{ to: "/orgs/$orgId/activities", label: "Atividades" }] },
-  { label: "Relatório anual", items: [{ to: "/orgs/$orgId/report", label: "Relatório anual" }] },
+  { label: "Atividades", icon: CalendarDays, items: [{ to: "/orgs/$orgId/activities", label: "Atividades" }] },
+  { label: "Relatório anual", icon: FileText, items: [{ to: "/orgs/$orgId/report", label: "Relatório anual" }] },
   {
     label: "Configurações",
+    icon: Settings,
     items: [
       { to: "/orgs/$orgId/year", label: "Parâmetros do ano" },
       { to: "/orgs/$orgId/accounts", label: "Contas" },
@@ -53,26 +56,18 @@ const groups: { label: string; items: { to: OrgPath; label: string }[] }[] = [
 export function OrgLayout() {
   const { orgId } = useParams({ from: "/authed/orgs/$orgId" });
   return (
-    <OrgYearProvider orgId={orgId}>
-      <OrgHeader orgId={orgId} />
-      <Outlet />
-    </OrgYearProvider>
+    <>
+      <OrgMenu orgId={orgId} />
+      <div className={pageClass}>
+        <Outlet />
+      </div>
+    </>
   );
 }
 
-function OrgHeader({ orgId }: { orgId: string }) {
+function OrgMenu({ orgId }: { orgId: string }) {
   const { year, setYear } = useOrgYear();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const mandates = useQuery({
-    queryKey: ["me", "mandates"],
-    queryFn: async () => {
-      const res = await api.me.mandates.$get();
-      if (!res.ok) throw await apiError(res);
-      return res.json();
-    },
-  });
-  const orgName = mandates.data?.find((m) => m.organizationId === orgId)?.organizationName;
-  const multipleOrgs = new Set(mandates.data?.map((m) => m.organizationId)).size > 1;
 
   const rest = pathname.slice(`/orgs/${orgId}`.length).replace(/\/$/, "");
   const isActive = (to: OrgPath) => {
@@ -82,66 +77,46 @@ function OrgHeader({ orgId }: { orgId: string }) {
   const activeGroup = groups.find((g) => g.items.some((i) => isActive(i.to)));
 
   return (
-    <div className="mb-4 print:hidden">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="m-0 text-lg font-bold">{orgName ?? "Sociedade"}</p>
-        {multipleOrgs && <Link to="/" className="text-sm">Trocar de sociedade</Link>}
-        <div className="ml-auto flex items-center gap-2">
-          <label htmlFor="org-year" className="m-0">Ano</label>
-          <select id="org-year" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-describedby="year-hint">
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-                {y === currentYear ? " (atual)" : y === currentYear + 1 ? " (próximo)" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-        <span id="year-hint" className="sr-only">Vale para todas as telas</span>
-      </div>
-
-      <nav aria-label="Menu da sociedade" className="mt-3">
-        {/* O daisyUI só estiliza .tab filho direto de .tabs, por isso sem lista aqui. */}
-        <div className="tabs tabs-box flex-wrap bg-base-100">
+    <div className="border-b border-base-300 bg-base-100 print:hidden">
+      <nav aria-label="Menu da sociedade" className="mx-auto grid max-w-screen-2xl gap-2 px-4 py-2 lg:px-6">
+        {/* O daisyUI só estiliza .tab filho direto de .tabs, por isso sem lista aqui. No celular as abas rolam em vez de quebrar linha. */}
+        <div className="tabs tabs-box flex-nowrap overflow-x-auto">
           {groups.map((g) => {
             const active = g === activeGroup;
             return (
-                <Link
-                  key={g.label}
-                  to={g.items[0]!.to}
-                  params={{ orgId }}
-                  aria-current={active ? "page" : undefined}
-                  className={`tab font-semibold no-underline hover:no-underline ${active ? "tab-active" : "text-base-content"}`}
-                >
-                  {g.label}
-                </Link>
+              <Link
+                key={g.label}
+                to={g.items[0]!.to}
+                params={{ orgId }}
+                // exact: sem isso o Link marca aria-current em toda rota "pai" (o Início ficava ativo em todas as telas, e o daisyUI pinta a aba).
+                activeOptions={{ exact: true }}
+                aria-current={active ? "page" : undefined}
+                className={`tab shrink-0 gap-2 font-semibold whitespace-nowrap ${active ? "tab-active" : "text-base-content"}`}
+              >
+                <g.icon aria-hidden className="size-4" />
+                {g.label}
+              </Link>
             );
           })}
         </div>
         {activeGroup && activeGroup.items.length > 1 && (
-          <ul aria-label={`Telas de ${activeGroup.label}`} className="menu menu-horizontal mt-2 gap-1 rounded-box bg-base-100 p-1">
+          <ul aria-label={`Telas de ${activeGroup.label}`} className="menu menu-horizontal flex-wrap gap-1 p-0">
             {activeGroup.items.map((i) => (
               <li key={i.to}>
-                <Link
-                  to={i.to}
-                  params={{ orgId }}
-                  aria-current={isActive(i.to) ? "page" : undefined}
-                  className={`no-underline hover:no-underline ${isActive(i.to) ? "menu-active" : "text-base-content"}`}
-                >
+                <Link to={i.to} params={{ orgId }} aria-current={isActive(i.to) ? "page" : undefined} className={isActive(i.to) ? "menu-active" : "text-base-content"}>
                   {i.label}
                 </Link>
               </li>
             ))}
           </ul>
         )}
+        {year !== currentYear && (
+          <div role="note" className="alert alert-warning">
+            <span>Você está vendo <strong>{year}</strong>. Tudo o que fizer agora vale para {year}.</span>
+            <button type="button" className="btn-neutral" onClick={() => setYear(currentYear)}>Voltar para {currentYear}</button>
+          </div>
+        )}
       </nav>
-
-      {year !== currentYear && (
-        <div role="note" className="alert alert-warning mt-3">
-          <span>Você está vendo <strong>{year}</strong>. Tudo o que fizer agora vale para {year}.</span>
-          <button type="button" className="btn-neutral" onClick={() => setYear(currentYear)}>Voltar para {currentYear}</button>
-        </div>
-      )}
     </div>
   );
 }

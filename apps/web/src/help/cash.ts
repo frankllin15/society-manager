@@ -10,10 +10,10 @@ export const cashHelp: HelpTopic = {
     "A categoria define se o valor é entrada ou saída.",
     "Mensalidades e anuidades são registradas na tela Contribuições (para ficarem ligadas aos períodos pagos) e aparecem aqui sozinhas.",
     "Para mover dinheiro entre contas (ex.: depositar no banco o dinheiro em espécie), use \"Transferir entre contas\". Ela aparece como duas linhas e não conta como entrada nem saída.",
-    "Se um gasto foi pago em parte com a verba e em parte com outro dinheiro, use \"Dividir\" na linha: ele vira duas partes com o mesmo comprovante, cada uma com a sua verba.",
+    "Se um gasto foi pago em parte com a verba e em parte com outro dinheiro, use \"Ações › Dividir em duas partes\" na linha: ele vira duas partes com o mesmo comprovante, cada uma com a sua verba.",
     "Na coluna \"Verba\", ligue o recebimento, os gastos e a devolução de uma verba do Conselho. A execução aparece em Verbas.",
     "Na coluna \"Atividade\", ligue as compras e contribuições de uma programação (ex.: churrasco da plenária). O resultado aparece na página da atividade.",
-    "Marque \"Terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição.",
+    "Use \"Ações › Marcar como dinheiro de terceiros\" quando o dinheiro só passa pelo caixa, como doações arrecadadas para outra instituição. A linha fica cinza, com o selo \"terceiros\". Isso se marca depois de lançar, pelo menu Ações da linha.",
     "Para anexar o comprovante (foto ou PDF, até 10 MB), clique em \"Anexar\" na linha do lançamento. No celular, dá para tirar a foto na hora.",
     "Depois de conferir o mês com o extrato, escolha o mês e clique em \"Fechar mês\". Para corrigir algo depois, use \"Reabrir mês\".",
     "Toda alteração e exclusão fica registrada no histórico, com quem fez e quando.",
@@ -25,5 +25,22 @@ export const cashHelp: HelpTopic = {
     Excluir: "O lançamento some do caixa, mas fica guardado no histórico de alterações.",
     Transferência: "Saída de uma conta e entrada em outra, ligadas. Mudar valor ou data em uma muda na outra; excluir uma exclui as duas.",
     "Mês fechado": "Mês já conferido. Nada com data nele pode ser lançado, alterado ou excluído (inclusive mensalidades e transferências) até alguém da diretoria reabrir. Comprovantes ainda podem ser anexados.",
+  },
+};
+
+export const quickCashHelp: HelpTopic = {
+  title: "Lançamento rápido",
+  purpose: "Lançar uma entrada ou saída pelo celular, sem abrir a tabela do Caixa. O lançamento vai para o Caixa como qualquer outro.",
+  steps: [
+    "Toque em Entrada (dinheiro que chegou) ou Saída (dinheiro que saiu).",
+    "Digite o valor, uma descrição curta e escolha a categoria. Use vírgula para os centavos (ex.: 25,50).",
+    "Confira a data e a conta e toque em \"Lançar\".",
+    "Depois de lançar, toque em \"Anexar foto do comprovante\" para fotografar a nota ou o recibo.",
+    "\"Lançar outro\" mantém o tipo, a categoria, a data e a conta, para lançar uma série do mesmo dia.",
+    "Para corrigir um lançamento, marcar dinheiro de terceiros ou dividir, use o Caixa.",
+  ],
+  glossary: {
+    Categoria: "O tipo de entrada ou saída (doação, compra, reembolso...). Ela organiza o relatório anual.",
+    "Mais detalhes": "Ligações opcionais: a pessoa que pagou ou recebeu, a atividade e a verba do Conselho.",
   },
 };

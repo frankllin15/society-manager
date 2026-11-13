@@ -7,7 +7,8 @@ export function EditableCell(props: {
   initial: string;
   onSave: (value: string) => void;
   input?: "text" | "date";
-  options?: { value: string; label: string }[];
+  /** Com group, as opções saem agrupadas (ex.: Entradas e Saídas). */
+  options?: { value: string; label: string; group?: string }[];
   align?: "left" | "right";
   /** Só exibe o valor (ex.: lançamento de mês fechado). */
   readOnly?: boolean;
@@ -21,8 +22,15 @@ export function EditableCell(props: {
   const refocus = useRef(false);
 
   useEffect(() => {
-    if (editing) ref.current?.focus();
-    else if (refocus.current) {
+    if (editing) {
+      ref.current?.focus();
+      // Abre a lista já no primeiro clique; sem isso a lista de opções pedia um segundo clique.
+      try {
+        if (ref.current instanceof HTMLSelectElement) ref.current.showPicker();
+      } catch {
+        // Sem gesto do usuário (ou navegador antigo): fica só com o foco.
+      }
+    } else if (refocus.current) {
       refocus.current = false;
       button.current?.focus();
     }
@@ -30,11 +38,11 @@ export function EditableCell(props: {
 
   // Enter e o blur que vem logo depois chamariam commit duas vezes; salva só uma vez por edição.
   const closed = useRef(false);
-  const commit = () => {
+  const commit = (next = value) => {
     if (closed.current) return;
     closed.current = true;
     setEditing(false);
-    if (value !== initial) onSave(value);
+    if (next !== initial) onSave(next);
   };
   const cancel = () => {
     closed.current = true;
@@ -42,6 +50,8 @@ export function EditableCell(props: {
     setEditing(false);
   };
   const keys = (e: React.KeyboardEvent) => {
+    // Teclas dentro da lista aberta do select (opção em foco) são da lista: Enter escolhe, Esc fecha.
+    if (e.target !== e.currentTarget) return;
     if (e.key !== "Enter" && e.key !== "Escape") return;
     // Sem isso, o mesmo Enter "clica" na célula que recebe o foco e reabre o editor.
     e.preventDefault();
@@ -66,19 +76,40 @@ export function EditableCell(props: {
           setEditing(true);
         }}
         data-bare
-        className={`w-full min-h-8 cursor-pointer rounded-none border-0 bg-transparent px-2 py-1 hover:bg-blue-50 ${align === "right" ? "text-right" : "text-left"}`}
+        className={`w-full min-h-8 cursor-pointer rounded-none border-0 bg-transparent px-2 py-1 hover:bg-primary/10 ${align === "right" ? "text-right" : "text-left"}`}
       >
         {display}
       </button>
     );
   }
 
-  const common = { ref, "aria-label": label, value, onBlur: commit, onKeyDown: keys, className: "w-full" };
+  // No select do daisyUI 5.8 (appearance: base-select), abrir a lista leva o foco para uma opção dentro do próprio select: isso não é sair do campo.
+  const onBlur = (e: React.FocusEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) commit();
+  };
+  const common = { ref, "aria-label": label, value, onBlur, onKeyDown: keys };
   return options ? (
-    <select {...common} onChange={(e) => setValue(e.target.value)}>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    // Escolher na lista já salva, como Enter: a lista fechada não deixa claro que falta sair do campo.
+    <select
+      {...common}
+      className="select-sm"
+      onChange={(e) => {
+        refocus.current = true;
+        commit(e.target.value);
+      }}
+    >
+      {optionList(options)}
     </select>
   ) : (
-    <input {...common} type={input} inputMode={align === "right" ? "decimal" : undefined} onChange={(e) => setValue(e.target.value)} />
+    <input {...common} className="input-sm" type={input} inputMode={align === "right" ? "decimal" : undefined} onChange={(e) => setValue(e.target.value)} />
   );
+}
+
+/** Opções do select, em grupos quando elas trazem group. */
+export function optionList(options: { value: string; label: string; group?: string }[]) {
+  const render = (list: typeof options) => list.map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
+  if (!options.some((o) => o.group)) return render(options);
+  return [...Map.groupBy(options, (o) => o.group ?? "")].map(([group, list]) => (
+    <optgroup key={group} label={group}>{render(list)}</optgroup>
+  ));
 }

@@ -16,7 +16,11 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
+import { History as HistoryIcon } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
 import { formatDate } from "./people";
 
 const fieldLabels: Record<string, string> = {
@@ -129,21 +133,27 @@ export function HistoryPage() {
   const rows = history.data?.pages.flatMap((p) => p.rows) ?? [];
 
   return (
-    <main className="min-w-0 max-w-4xl">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">Histórico de alterações</h1>
-        <label htmlFor="history-entity" className="mt-0">Mostrar</label>
-        <select id="history-entity" value={entity} onChange={(e) => setEntity(e.target.value)}>
+    <main>
+      <PageHeader title="Histórico de alterações" description="Tudo o que foi criado, alterado ou excluído, por quem e quando. Nada some daqui." />
+
+      <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="history-entity" className="m-0">Mostrar</label>
+        <select id="history-entity" className="w-auto" value={entity} onChange={(e) => setEntity(e.target.value)}>
           <option value="">Tudo</option>
           {Object.entries(auditEntityLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
 
-      {history.isPending && <p>Carregando…</p>}
-      {history.isError && <p role="alert">{history.error.message}</p>}
-      {history.data && rows.length === 0 && <p className="mt-4">Nenhuma alteração registrada.</p>}
+      {history.isPending && <Loading />}
+      {history.isError && <p role="alert" className="alert alert-error alert-soft">{history.error.message}</p>}
+      {history.data && rows.length === 0 && (
+        <EmptyState icon={HistoryIcon}>
+          <p>Nenhuma alteração registrada.</p>
+        </EmptyState>
+      )}
 
-      <ol className="mt-4 grid gap-2">
+      {rows.length > 0 && <ol className="list rounded-box border border-base-300 bg-base-100">
         {rows.map((r) => {
           const subject = auditSubject(r.before, r.after);
           // Alteração: tudo o que mudou. Criação e exclusão: os principais campos do registro criado ou excluído.
@@ -154,20 +164,20 @@ export function HistoryPage() {
                   .filter((c) => fieldLabels[c.field] && c.field !== "deletedAt")
                   .slice(0, 6);
           return (
-            <li key={r.id} className="rounded border border-zinc-200 p-3 text-sm">
+            <li key={r.id} className="list-row block text-sm">
               <p>
-                <span className="text-zinc-600">{new Date(r.createdAt).toLocaleString("pt-BR")}</span> · <strong>{r.userEmail}</strong>{" "}
+                <span className="text-base-content/70">{new Date(r.createdAt).toLocaleString("pt-BR")}</span> · <strong>{r.userEmail}</strong>{" "}
                 {auditActionLabels[r.action] ?? r.action} <span className="font-semibold">{auditEntityLabels[r.entity] ?? r.entity}</span>
                 {subject && <> “{subject}”</>}
               </p>
               {shown.length > 0 && (
-                <ul className="mt-1 grid gap-0.5 text-zinc-700">
+                <ul className="mt-1 grid gap-0.5 text-base-content/70">
                   {shown.map((c) => (
                     <li key={c.field}>
                       {fieldLabels[c.field] ?? c.field}:{" "}
                       {r.action === "update" ? (
                         <>
-                          <span className="line-through decoration-zinc-400">{show(c.field, c.before)}</span> → <span>{show(c.field, c.after)}</span>
+                          <span className="line-through decoration-base-content/50">{show(c.field, c.before)}</span> → <span>{show(c.field, c.after)}</span>
                         </>
                       ) : (
                         show(c.field, r.action === "delete" ? c.before : c.after)
@@ -179,13 +189,16 @@ export function HistoryPage() {
             </li>
           );
         })}
-      </ol>
+      </ol>}
 
       {history.hasNextPage && (
-        <button type="button" className="mt-4" disabled={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
-          {history.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
-        </button>
+        <div>
+          <button type="button" disabled={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
+            {history.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
+          </button>
+        </div>
       )}
+      </div>
     </main>
   );
 }

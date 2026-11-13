@@ -12,7 +12,14 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { Check, HandCoins, Plus, Users, X } from "lucide-react";
 import { api, apiError } from "../api";
+import { EmptyState } from "../components/EmptyState";
+import { Field } from "../components/Field";
+import { FormDialog } from "../components/FormDialog";
+import { Loading } from "../components/Loading";
+import { PageHeader } from "../components/PageHeader";
+import { Stat, StatGrid } from "../components/StatGrid";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
 import { formatDate } from "./people";
@@ -30,101 +37,105 @@ export function MonthlyFeesPage() {
 
   const grid = useFeeGrid(orgId, year);
 
-  return (
-    <main className="min-w-0">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="mb-0">{titles[grid.data?.feeModel ?? "monthly"]}</h1>
-      </div>
+  const title = titles[grid.data?.feeModel ?? "monthly"];
+  const paying = grid.data?.rows.find((r) => r.personId === payingFor);
 
-      {grid.isPending && <p>Carregando…</p>}
-      {grid.isError && <p role="alert">{grid.error.message}</p>}
+  return (
+    <main>
+      <PageHeader title={title} description={`Quem já pagou e quem está em aberto em ${year}. Cada pagamento registrado aqui vira uma entrada no Caixa.`} />
+
+      {grid.isPending && <Loading />}
+      {grid.isError && <p role="alert" className="alert alert-error alert-soft">{grid.error.message}</p>}
       {grid.data?.feeModel === "none" && (
-        <p className="mt-4 max-w-xl">
-          Em {year}, a sociedade não cobra contribuição dos sócios. Para mudar, ajuste a contribuição em{" "}
-          <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link>.
-        </p>
+        <EmptyState
+          icon={HandCoins}
+          action={<Link to="/orgs/$orgId/year" params={{ orgId }} className="btn">Ajustar em Parâmetros do ano</Link>}
+        >
+          <p>Em {year}, a sociedade não cobra contribuição dos sócios. Para mudar, ajuste a contribuição em Parâmetros do ano.</p>
+        </EmptyState>
       )}
       {grid.data && grid.data.feeModel !== "none" && (
-        <>
+        <div className="grid gap-4">
           {grid.data.feeModel === "monthly" && grid.data.monthlyFee === null && (
-            <p className="mt-2 text-amber-800">
-              O valor da mensalidade de {year} não foi cadastrado. Cadastre em{" "}
-              <Link to="/orgs/$orgId/year" params={{ orgId }}>Parâmetros do ano</Link> para o valor ser sugerido.
-            </p>
+            <div role="note" className="alert alert-warning alert-soft">
+              <span>O valor da mensalidade de {year} não foi cadastrado. Cadastre para o valor ser sugerido.</span>
+              <Link to="/orgs/$orgId/year" params={{ orgId }} className="btn btn-sm">Cadastrar em Parâmetros do ano</Link>
+            </div>
           )}
 
-          <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded border border-zinc-200 p-3">
-              <dt className="text-xs text-zinc-600">Arrecadado em {year}</dt>
-              <dd className="font-semibold tabular-nums">{formatBRL(grid.data.collected)}</dd>
-            </div>
+          <StatGrid>
+            <Stat label={`Arrecadado em ${year}`} value={formatBRL(grid.data.collected)} />
             {engagementOrder.map((e) => (
-              <div key={e} className="rounded border border-zinc-200 p-3">
-                <dt className="text-xs text-zinc-600">{feeEngagementLabels[e]}</dt>
-                <dd className="font-semibold">{grid.data.summary[e]} {grid.data.summary[e] === 1 ? "sócio" : "sócios"}</dd>
-              </div>
+              <Stat key={e} label={feeEngagementLabels[e]} value={`${grid.data.summary[e]} ${grid.data.summary[e] === 1 ? "sócio" : "sócios"}`} />
             ))}
-          </dl>
+          </StatGrid>
 
           {grid.data.rows.length === 0 ? (
-            <p>
-              Nenhum sócio ativo em {year}. Cadastre e arrole os sócios em{" "}
-              <Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link>.
-            </p>
+            <EmptyState
+              icon={Users}
+              action={<Link to="/orgs/$orgId/people" params={{ orgId }} className="btn btn-primary">Ir para Pessoas</Link>}
+            >
+              <p>Nenhum sócio ativo em {year}. Cadastre e arrole os sócios em Pessoas.</p>
+            </EmptyState>
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="w-full min-w-[56rem] border-collapse text-sm">
+            // relative: o texto sr-only das células fica preso a esta caixa. Altura limitada para o cabeçalho ficar fixo ao rolar.
+            <div className="relative max-h-[75vh] overflow-auto rounded-box border border-base-300 bg-base-100">
+              <table className="table table-sm table-pin-rows w-full min-w-[56rem]">
                 <thead>
                   <tr>
-                    <th scope="col" className="border-b border-zinc-300 px-2 py-2 text-left">Sócio</th>
+                    {/* Primeira coluna fixa à mão: o table-pin-cols do daisyUI fixaria todo <th>, inclusive os meses. */}
+                    <th scope="col" className="sticky left-0 z-20 bg-base-100">Sócio</th>
                     {periodsOf(grid.data.feeModel).map((m) => (
-                      <th key={m} scope="col" className="border-b border-zinc-300 px-1 py-2 text-center">{periodName(m, year)}</th>
+                      <th key={m} scope="col" className="px-1 text-center">{periodName(m, year)}</th>
                     ))}
-                    <th scope="col" className="border-b border-zinc-300 px-2 py-2 text-left">Pagos</th>
-                    <th scope="col" className="border-b border-zinc-300 px-2 py-2"><span className="sr-only">Ações</span></th>
+                    <th scope="col">Pagos</th>
+                    <th scope="col"><span className="sr-only">Ações</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {grid.data.rows.map((r) => (
                     <tr key={r.personId}>
-                      <th scope="row" className="border-b border-zinc-200 px-2 py-1 text-left font-normal">{r.fullName}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-base-100 font-normal">{r.fullName}</th>
                       {periodsOf(grid.data.feeModel).map((m) => {
                         const state = r.paid[m]
-                          ? { mark: "✓", text: "pago", cls: "text-green-700" }
+                          ? { mark: "✓", text: "pago", cls: "text-success" }
                           : !r.payable.includes(m)
-                            ? { mark: "–", text: "não era sócio ativo", cls: "text-zinc-400" }
+                            ? { mark: "–", text: "não era sócio ativo", cls: "text-base-content/50" }
                             : r.due > r.paidDue && (m === ANNUAL_PERIOD || m <= grid.data.cutoffMonth)
-                              ? { mark: "✗", text: "vencido sem pagamento", cls: "font-bold text-red-700" }
+                              ? { mark: "✗", text: "vencido sem pagamento", cls: "font-bold text-error" }
                               : { mark: "", text: "a vencer", cls: "" };
                         const paidBy = r.paid[m];
                         return (
-                          <td key={m} className={`border-b border-zinc-200 px-1 py-1 text-center ${state.cls}`}>
+                          <td key={m} className={`px-1 text-center ${state.cls}`}>
                             {paidBy ? (
                               // O ✓ abre o pagamento, para conferir ou desfazer.
                               <button
                                 type="button"
                                 data-bare
-                                className="cursor-pointer border-0 bg-transparent px-1 text-green-700 hover:underline"
+                                aria-haspopup="dialog"
+                                className="inline-flex cursor-pointer rounded-field border-0 bg-transparent p-1 text-success hover:bg-success/10"
                                 onClick={() => { setPayingFor(null); setViewing(paidBy); }}
                                 aria-label={`${r.fullName}, ${periodName(m, year)}: pago. Ver pagamento`}
                               >
-                                ✓
+                                <Check aria-hidden className="size-4" />
                               </button>
                             ) : (
                               <>
-                                <span aria-hidden="true">{state.mark}</span>
+                                {state.mark === "✗" ? <X aria-hidden className="mx-auto size-4" /> : <span aria-hidden="true">{state.mark}</span>}
                                 <span className="sr-only">{`${periodName(m, year)}: ${state.text}`}</span>
                               </>
                             )}
                           </td>
                         );
                       })}
-                      <td className="border-b border-zinc-200 px-2 py-1 tabular-nums">
-                        {r.paidDue}/{r.due}
+                      <td>
+                        <span className={`badge badge-soft tabular-nums ${r.paidDue >= r.due ? "badge-success" : "badge-error"}`}>
+                          {r.paidDue}/{r.due}
+                        </span>
                       </td>
-                      <td className="border-b border-zinc-200 px-2 py-1">
-                        <button type="button" onClick={() => { setViewing(null); setPayingFor(r.personId); }} aria-label={`Registrar pagamento de ${r.fullName}`}>
-                          Registrar pagamento
+                      <td>
+                        <button type="button" aria-haspopup="dialog" onClick={() => { setViewing(null); setPayingFor(r.personId); }} aria-label={`Registrar pagamento de ${r.fullName}`}>
+                          <Plus aria-hidden className="size-4" /> Registrar pagamento
                         </button>
                       </td>
                     </tr>
@@ -134,18 +145,15 @@ export function MonthlyFeesPage() {
             </div>
           )}
 
-          {payingFor && (
-            <PaymentForm
-              key={payingFor}
-              orgId={orgId}
-              year={year}
-              personId={payingFor}
-              grid={grid.data}
-              onDone={() => setPayingFor(null)}
-            />
-          )}
-          {viewing && <PaymentDetail key={viewing} orgId={orgId} transactionId={viewing} onDone={() => setViewing(null)} />}
-        </>
+          <FormDialog title={`Pagamento de ${paying?.fullName ?? ""}`} open={!!paying} onClose={() => setPayingFor(null)}>
+            {payingFor && (
+              <PaymentForm key={payingFor} orgId={orgId} year={year} personId={payingFor} grid={grid.data} onDone={() => setPayingFor(null)} />
+            )}
+          </FormDialog>
+          <FormDialog title="Pagamento registrado" open={!!viewing} onClose={() => setViewing(null)}>
+            {viewing && <PaymentDetail key={viewing} orgId={orgId} transactionId={viewing} onDone={() => setViewing(null)} />}
+          </FormDialog>
+        </div>
       )}
     </main>
   );
@@ -195,22 +203,21 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
   const p = payment.data;
   const byPerson = Map.groupBy(p?.coverages ?? [], (cv) => cv.fullName);
   return (
-    <section aria-labelledby="payment-detail-title" className="mt-6 max-w-xl rounded border border-zinc-300 p-4">
-      <h2 id="payment-detail-title" className="mt-0">Pagamento registrado</h2>
-      {payment.isPending && <p>Carregando…</p>}
-      {payment.isError && <p role="alert">{payment.error.message}</p>}
+    <div className="grid gap-3">
+      {payment.isPending && <Loading />}
+      {payment.isError && <p role="alert" className="alert alert-error alert-soft">{payment.error.message}</p>}
       {p && (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-zinc-600">Data</dt>
+            <dt className="text-base-content/70">Data</dt>
             <dd>{formatDate(p.date)}</dd>
-            <dt className="text-zinc-600">Conta</dt>
+            <dt className="text-base-content/70">Conta</dt>
             <dd>{p.accountName}</dd>
-            <dt className="text-zinc-600">Valor</dt>
+            <dt className="text-base-content/70">Valor</dt>
             <dd className="tabular-nums">{formatBRL(p.amount)}</dd>
-            <dt className="text-zinc-600">Descrição</dt>
+            <dt className="text-base-content/70">Descrição</dt>
             <dd>{p.description}</dd>
-            <dt className="text-zinc-600">Cobre</dt>
+            <dt className="text-base-content/70">Cobre</dt>
             <dd>
               <ul>
                 {[...byPerson].map(([name, cvs]) => (
@@ -219,12 +226,14 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
               </ul>
             </dd>
           </dl>
-          <p className="mt-3 text-xs text-zinc-600">
+          <p className="text-sm text-base-content/70">
             Algo errado (mês, pessoa, valor)? Desfaça e registre de novo. O lançamento sai do Caixa, os meses voltam a ficar em aberto e o histórico guarda o que foi desfeito.
           </p>
-          <div className="mt-3 flex gap-2">
+          {undo.isError && <p role="alert" className="alert alert-error alert-soft">{undo.error.message}</p>}
+          <div className="modal-action mt-2 justify-between">
             <button
               type="button"
+              className="btn-error btn-outline"
               disabled={undo.isPending}
               onClick={() => void ask({ message: `Desfazer o pagamento de ${formatBRL(p.amount)} de ${formatDate(p.date)}? O lançamento sai do Caixa e os meses voltam a ficar em aberto.`, confirmLabel: "Desfazer pagamento", danger: true }).then((ok) => ok && undo.mutate())}
             >
@@ -232,10 +241,9 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
             </button>
             <button type="button" onClick={onDone}>Fechar</button>
           </div>
-          {undo.isError && <p role="alert">{undo.error.message}</p>}
         </>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -341,23 +349,22 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   }
 
   return (
-    <section aria-labelledby="payment-title" className="mt-6 max-w-xl rounded border border-zinc-300 p-4">
-      <h2 id="payment-title" className="mt-0">Pagamento de {person.fullName}</h2>
-      <form onSubmit={submit} className="grid gap-1">
-        <label htmlFor="partner">Pago junto com (opcional)</label>
-        <select id="partner" value={partner} onChange={(e) => setPartner(e.target.value)}>
-          <option value="">Ninguém</option>
-          {grid.rows.filter((r) => r.personId !== personId).map((r) => <option key={r.personId} value={r.personId}>{r.fullName}</option>)}
-        </select>
+    <form onSubmit={submit} className="grid gap-3">
+        <Field id="partner" label="Pago junto com (opcional)">
+          <select value={partner} onChange={(e) => setPartner(e.target.value)}>
+            <option value="">Ninguém</option>
+            {grid.rows.filter((r) => r.personId !== personId).map((r) => <option key={r.personId} value={r.personId}>{r.fullName}</option>)}
+          </select>
+        </Field>
 
         {annual ? (
-          <p className="mt-2 text-sm">Anuidade de {year}{chosen.length === 0 ? " (já paga por alguém escolhido)" : ""}.</p>
+          <p className="text-sm">Anuidade de {year}{chosen.length === 0 ? " (já paga por alguém escolhido)" : ""}.</p>
         ) : (
-        <fieldset className="mt-2">
+        <fieldset>
           <legend className="text-sm font-semibold">Meses pagos</legend>
-          <div className="mt-1 grid grid-cols-6 gap-1">
+          <div className="mt-1 grid grid-cols-4 gap-1 sm:grid-cols-6">
             {allMonths.map((m) => (
-              <label key={m} className={`mt-0 flex items-center gap-1 font-normal ${selectable(m) ? "" : "text-zinc-400"}`}>
+              <label key={m} className={`mt-0 flex items-center gap-1 font-normal ${selectable(m) ? "" : "text-base-content/50"}`}>
                 <input
                   type="checkbox"
                   disabled={!selectable(m)}
@@ -371,26 +378,25 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
         </fieldset>
         )}
 
-        <label htmlFor="other-year">Também cobre períodos de outro ano (opcional)</label>
-        <select
+        <Field
           id="other-year"
-          value={otherYear ?? ""}
-          onChange={(e) => { setOtherYear(e.target.value ? Number(e.target.value) : null); setOtherMonths([]); }}
-          aria-describedby="other-year-hint"
+          label="Também cobre períodos de outro ano (opcional)"
+          hint="Ex.: um PIX em janeiro que paga dezembro do ano anterior e janeiro. Fica um lançamento só no Caixa."
         >
-          <option value="">Não</option>
-          <option value={year - 1}>{year - 1}</option>
-          <option value={year + 1}>{year + 1}</option>
-        </select>
-        <p id="other-year-hint" className="text-xs text-zinc-600">Ex.: um PIX em janeiro que paga dezembro do ano anterior e janeiro. Fica um lançamento só no Caixa.</p>
-        {otherYear !== null && other.isPending && <p className="text-sm">Carregando {otherYear}…</p>}
+          <select value={otherYear ?? ""} onChange={(e) => { setOtherYear(e.target.value ? Number(e.target.value) : null); setOtherMonths([]); }}>
+            <option value="">Não</option>
+            <option value={year - 1}>{year - 1}</option>
+            <option value={year + 1}>{year + 1}</option>
+          </select>
+        </Field>
+        {otherYear !== null && other.isPending && <Loading />}
         {otherGrid?.feeModel === "none" && <p className="text-sm">Em {otherYear}, a sociedade não cobra contribuição.</p>}
         {otherGrid && otherGrid.feeModel !== "none" && (
-          <fieldset className="mt-1">
+          <fieldset>
             <legend className="text-sm font-semibold">Períodos de {otherYear}</legend>
-            <div className="mt-1 grid grid-cols-6 gap-1">
+            <div className="mt-1 grid grid-cols-4 gap-1 sm:grid-cols-6">
               {periodsOf(otherGrid.feeModel).map((m) => (
-                <label key={m} className={`mt-0 flex items-center gap-1 font-normal ${otherSelectable(m) ? "" : "text-zinc-400"} ${m === ANNUAL_PERIOD ? "col-span-6" : ""}`}>
+                <label key={m} className={`mt-0 flex items-center gap-1 font-normal ${otherSelectable(m) ? "" : "text-base-content/50"} ${m === ANNUAL_PERIOD ? "col-span-full" : ""}`}>
                   <input
                     type="checkbox"
                     disabled={!otherSelectable(m)}
@@ -404,29 +410,37 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
           </fieldset>
         )}
 
-        <label htmlFor="payment-date">Data do pagamento</label>
-        <input id="payment-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-
-        <label htmlFor="payment-account">Conta</label>
-        <select id="payment-account" value={accountId || accounts.data?.[0]?.id || ""} onChange={(e) => setAccountId(e.target.value)}>
-          {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-
-        <label htmlFor="payment-amount">Valor pago (R$)</label>
-        <input id="payment-amount" inputMode="decimal" value={amountShown} onChange={(e) => setAmountText(e.target.value)} aria-describedby="payment-amount-hint" />
-        <p id="payment-amount-hint" className="text-xs text-zinc-600">
-          {annual
-            ? "Sugerido: anuidade × pessoas"
-            : `Sugerido: mensalidade × meses × pessoas${grid.monthlyFee === null ? " (mensalidade do ano não cadastrada)" : ""}`}
-          {otherChosen.length > 0 && `, somando os períodos de ${otherYear} pelo valor daquele ano`}.
-        </p>
-
-        <div className="mt-3 flex gap-2">
-          <button type="submit" disabled={pay.isPending}>{pay.isPending ? "Registrando…" : "Registrar pagamento"}</button>
-          <button type="button" onClick={onDone}>Cancelar</button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field id="payment-date" label="Data do pagamento">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field id="payment-account" label="Conta">
+            <select value={accountId || accounts.data?.[0]?.id || ""} onChange={(e) => setAccountId(e.target.value)}>
+              {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Field>
         </div>
-        {error && <p role="alert">{error}</p>}
-      </form>
-    </section>
+
+        <Field
+          id="payment-amount"
+          label="Valor pago (R$)"
+          hint={
+            <>
+              {annual
+                ? "Sugerido: anuidade × pessoas"
+                : `Sugerido: mensalidade × meses × pessoas${grid.monthlyFee === null ? " (mensalidade do ano não cadastrada)" : ""}`}
+              {otherChosen.length > 0 && `, somando os períodos de ${otherYear} pelo valor daquele ano`}.
+            </>
+          }
+        >
+          <input inputMode="decimal" value={amountShown} onChange={(e) => setAmountText(e.target.value)} />
+        </Field>
+
+        {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+        <div className="modal-action mt-2">
+          <button type="button" onClick={onDone}>Cancelar</button>
+          <button type="submit" disabled={pay.isPending}>{pay.isPending ? "Registrando…" : "Registrar pagamento"}</button>
+        </div>
+    </form>
   );
 }
