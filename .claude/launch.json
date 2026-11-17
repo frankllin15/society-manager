@@ -9,6 +9,19 @@
         "dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "web-preview",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
+      "cwd": "apps/web",
+      "port": 4173
     }
   ]
 }
