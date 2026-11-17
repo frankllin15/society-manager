@@ -51,7 +51,7 @@
   h1 { @apply mb-4 text-2xl font-bold; }
   h2 { @apply mt-6 mb-2 text-lg font-semibold; }
   /* Links com cara de botão, aba ou item de menu não sublinham. */
-  a:not(.btn, .tab, .menu a) { @apply text-primary underline-offset-2 hover:underline; }
+  a:not(.btn, .tab, .menu a, .dock a) { @apply text-primary underline-offset-2 hover:underline; }
   label { @apply mt-2 text-sm font-semibold; }
   [role="alert"] { @apply text-error; }
   [role="status"] { @apply text-success; }
@@ -80,4 +80,6 @@
   .alert-warning.alert-soft, .badge-warning.badge-soft { color: var(--color-warning-content); }
   /* O daisyUI faz todo <p> do card-body crescer; um aviso em <p> num cartão alto virava um bloco enorme. */
   .card-body > .alert { flex-grow: 0; }
+  /* Avisos sobem acima do menu inferior do celular, senão cobrem os botões dele. */
+  @media (width < 48rem) { body:has(.dock) .toast { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
 }
