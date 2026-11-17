@@ -23,8 +23,9 @@ services:
     environment:
       DATABASE_URL: postgres://sm:sm@postgres:5432/society_manager
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
-      BETTER_AUTH_URL: http://localhost:8080
-      WEB_URL: http://localhost:8080
+      # Com o túnel (bun run tunnel), PUBLIC_URL é o endereço público: os links dos e-mails usam ele.
+      BETTER_AUTH_URL: ${PUBLIC_URL:-http://localhost:8080}
+      WEB_URL: ${PUBLIC_URL:-http://localhost:8080}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
@@ -47,6 +48,16 @@ services:
       - "8080:80"
     restart: unless-stopped
     profiles: ["full"]
+
+  # Túnel rápido da Cloudflare (bun run tunnel): HTTPS em xxxx.trycloudflare.com, sem conta, domínio nem porta aberta.
+  # A URL muda a cada reinício do container; scripts/tunnel.ts descobre a nova e a repassa para a API.
+  tunnel:
+    image: cloudflare/cloudflared:2025.2.0
+    command: tunnel --no-autoupdate --url http://web:80
+    depends_on:
+      - web
+    restart: unless-stopped
+    profiles: ["tunnel"]
 
 volumes:
   pgdata:

@@ -57,6 +57,18 @@ As imagens têm duas etapas: a de build instala as dependências e gera o bundle
 
 Não usamos `docker compose watch`: no Windows ele dispara reconstruções duplicadas que deixam containers presos. Para acompanhar em tempo real, use `bun run dev`. As duas formas usam o mesmo banco.
 
+### Acesso externo (túnel da Cloudflare)
+
+```bash
+bun run tunnel
+```
+
+Sobe a instância e um túnel rápido da Cloudflare, que publica o front em HTTPS num endereço `https://xxxx.trycloudflare.com`. Não precisa de conta, domínio nem porta aberta no roteador. O endereço aparece no fim do comando. HTTPS é o que permite instalar o app (PWA) no celular.
+
+- O endereço **muda** sempre que o túnel reinicia (inclusive ao reiniciar o computador ou o Docker). Rode `bun run tunnel` de novo para ver o novo endereço: o login funciona em qualquer um, mas os links dos e-mails só usam o novo depois desse comando. No celular, o app instalado pelo endereço antigo precisa ser instalado de novo.
+- `bun run instance` volta os links dos e-mails para `http://localhost:8080`; com o túnel, use `bun run tunnel`.
+- Para parar só o túnel: `docker compose stop tunnel`.
+
 ### Backup
 
 ```bash

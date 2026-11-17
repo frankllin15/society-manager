@@ -18,7 +18,12 @@ export const auth = betterAuth({
       verification: schema.authVerifications,
     },
   }),
-  trustedOrigins: [process.env.WEB_URL ?? "http://localhost:5173"],
+  // Também aceita o endereço que serviu a página (Host repassado pelo nginx): a URL do túnel rápido muda a cada
+  // reinício e o acesso local (localhost:8080) segue valendo. Site de terceiros continua barrado: a origem dele não bate.
+  trustedOrigins: (request) => {
+    const host = request?.headers.get("host");
+    return [process.env.WEB_URL ?? "http://localhost:5173", ...(host ? [`https://${host}`, `http://${host}`] : [])];
+  },
   // Senha: só quem a diretoria deu acesso (ou quem criou a sociedade) tem conta; não existe cadastro aberto.
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 8, maxPasswordLength: 128 },
   session: {
