@@ -400,8 +400,8 @@ export function CashPage() {
     <main>
       {header(
         <>
-          {/* Sem btn-primary: no computador o botão principal é o "Lançar" da linha nova da tabela. */}
-          <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} className="btn btn-sm min-h-10 font-medium">
+          {/* Principal: no celular é o único jeito de lançar (o "Lançar" da linha nova só existe na tabela do computador). */}
+          <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} className="btn btn-primary btn-sm min-h-10 font-medium">
             <Zap aria-hidden className="size-4" /> Lançamento rápido
           </Link>
           {accountOptions.length > 1 && (
