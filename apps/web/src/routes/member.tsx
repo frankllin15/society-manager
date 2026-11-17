@@ -12,7 +12,7 @@ import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from
 const monthShort = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 export function MemberPage() {
-  const { orgId } = useParams({ from: "/authed/member/$orgId" });
+  const { orgId } = useParams({ from: "/authed/socio/$orgId" });
   const overview = useQuery({
     queryKey: ["member", orgId],
     queryFn: async () => {

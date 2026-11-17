@@ -16,7 +16,7 @@ const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Jul
 export const dateRange = (start: string, end: string | null) => (end && end !== start ? `${formatDate(start)} a ${formatDate(end)}` : formatDate(start));
 
 export function ActivitiesPage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/activities/" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/" });
   const { year, setYear } = useOrgYear();
   const [view, setView] = useState<"list" | "month">("list");
   const [month, setMonth] = useState(new Date().getMonth());
@@ -44,7 +44,7 @@ export function ActivitiesPage() {
   const item = (a: NonNullable<typeof list.data>[number]) => (
     <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-base-300 px-4 py-3 last:border-b-0">
       <span className="w-44 shrink-0 text-sm text-base-content/70">{dateRange(a.startDate, a.endDate)}</span>
-      <Link to="/orgs/$orgId/activities/$activityId" params={{ orgId, activityId: a.id }} className="font-semibold">{a.title}</Link>
+      <Link to="/sociedades/$orgId/atividades/$activityId" params={{ orgId, activityId: a.id }} className="font-semibold">{a.title}</Link>
       {a.location && <span className="text-sm text-base-content/70">{a.location}</span>}
       {a.recurring && <span className="badge badge-soft badge-sm">recorrente</span>}
       <span className="ml-auto text-sm">{a.attendeesCount} {a.attendeesCount === 1 ? "pessoa" : "pessoas"}</span>
@@ -57,7 +57,7 @@ export function ActivitiesPage() {
         title="Atividades"
         description="O calendário da sociedade: o que está marcado e o que já aconteceu, com quem participou."
         actions={
-          <Link to="/orgs/$orgId/activities/new" params={{ orgId }} className="btn btn-primary">
+          <Link to="/sociedades/$orgId/atividades/nova" params={{ orgId }} className="btn btn-primary">
             <Plus aria-hidden className="size-4" /> Nova atividade
           </Link>
         }
@@ -94,7 +94,7 @@ export function ActivitiesPage() {
       {view === "list" && list.data?.length === 0 && (
         <EmptyState
           icon={CalendarDays}
-          action={<Link to="/orgs/$orgId/activities/new" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar atividade</Link>}
+          action={<Link to="/sociedades/$orgId/atividades/nova" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar atividade</Link>}
         >
           <p>Nenhuma atividade em {year}. Cadastre o calendário do ano.</p>
         </EmptyState>
@@ -161,7 +161,7 @@ function MonthGrid({ orgId, year, month, activities }: { orgId: string; year: nu
                       {on(day).map((a) => (
                         <li key={a.id}>
                           <Link
-                            to="/orgs/$orgId/activities/$activityId"
+                            to="/sociedades/$orgId/atividades/$activityId"
                             params={{ orgId, activityId: a.id }}
                             title={a.title}
                             className="block truncate rounded bg-base-200 px-1 text-xs"

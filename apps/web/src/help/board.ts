@@ -5,9 +5,10 @@ export const boardHelp: HelpTopic = {
   purpose: "Quem faz parte da diretoria em cada ano e, por isso, pode acessar e editar os dados da sociedade.",
   steps: [
     "Escolha o ano: o atual ou o próximo. Depois da eleição, já cadastre a diretoria eleita no ano seguinte.",
-    "Qualquer membro da diretoria inclui os demais pelo e-mail e cargo. A pessoa recebe um convite por e-mail.",
-    "Para entrar, a pessoa acessa o sistema, informa o e-mail e recebe um link de acesso. Não há senha.",
+    "Antes de incluir alguém, dê acesso à pessoa: em Pessoas, abra a ficha dela e clique em \"Gerar acesso\". Envie o login e a senha provisória pelo WhatsApp.",
+    "Depois, aqui, escolha a pessoa e o cargo e clique em \"Incluir na diretoria\". Ela entra com o login e a senha dela.",
     "O acesso de cada membro vale só no ano do mandato. Em janeiro, a diretoria nova assume sozinha.",
+    "Para trocar o cargo de alguém (inclusive o seu), escolha o novo cargo na lista. Vale na hora e fica no histórico.",
     "Ninguém pode remover o próprio mandato: peça a outro membro da diretoria.",
   ],
   glossary: {

@@ -80,6 +80,8 @@ export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query"
   const balance = untilToday.reduce((acc, t) => acc + (t.direction === "in" ? t.amount : -t.amount), params?.openingBalance ?? 0);
   const { income, expense } = summarize(transactions);
   const thisYear = new Date().getFullYear();
+  // Primeiro passo de sociedade nova: além de quem criou, mais alguém na diretoria do ano.
+  const [board] = await db.select({ n: count() }).from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, thisYear)));
 
   return c.json({
     year,
@@ -87,6 +89,7 @@ export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query"
       hasParams: !!params,
       hasAccounts: accounts!.n > 0,
       hasPeople: people!.n > 0,
+      hasBoard: board!.n > 1,
       hasTransactions: transactions.length > 0,
     },
     numbers: { balance, income, expense, collected: fees.collected },

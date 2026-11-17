@@ -20,8 +20,11 @@ import {
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Copy, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
+import { authClient } from "../auth-client";
+import { FormDialog } from "../components/FormDialog";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -217,7 +220,7 @@ function useValidated(form: FormState) {
 
 export function NewPersonPage() {
   const { toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/people/new" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/nova" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
@@ -233,7 +236,7 @@ export function NewPersonPage() {
     onSuccess: async (person) => {
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
       toast(`${person.fullName} cadastrado(a).`);
-      navigate({ to: "/orgs/$orgId/people/$personId", params: { orgId, personId: person.id } });
+      navigate({ to: "/sociedades/$orgId/pessoas/$personId", params: { orgId, personId: person.id } });
     },
   });
 
@@ -280,7 +283,7 @@ function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
   return (
     <div className="breadcrumbs mb-2 py-0 text-sm">
       <ul>
-        <li><Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link></li>
+        <li><Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link></li>
         <li>{current}</li>
       </ul>
     </div>
@@ -288,9 +291,10 @@ function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
 }
 
 export function PersonPage() {
-  const { toast } = useFeedback();
-  const { orgId, personId } = useParams({ from: "/authed/orgs/$orgId/people/$personId" });
+  const { confirm: ask, toast } = useFeedback();
+  const { orgId, personId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/$personId" });
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const queryKey = ["orgs", orgId, "people", personId];
   const [form, setForm] = useState(emptyForm);
   const { errors, validate } = useValidated(form);
@@ -312,6 +316,20 @@ export function PersonPage() {
 
   const refresh = () =>
     Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"], exact: true })]);
+
+  // Remover o cadastro (ex.: pessoa cadastrada duas vezes). A API recusa quem tem lançamento ou contribuição no Caixa.
+  const remove = useMutation({
+    mutationFn: async () => {
+      const res = await api.orgs[":orgId"].people[":id"].$delete({ param: { orgId, id: personId } });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: async () => {
+      toast(`${person.data?.fullName ?? "Pessoa"} removido(a) do cadastro.`);
+      queryClient.removeQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
+      await navigate({ to: "/sociedades/$orgId/pessoas", params: { orgId } });
+    },
+  });
 
   const save = useMutation({
     mutationFn: async (json: PersonInput) => {
@@ -343,18 +361,155 @@ export function PersonPage() {
             <PersonFields form={form} setForm={setForm} />
             <FormErrors messages={errors} />
             {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
-            <div className="card-actions justify-end">
+            {remove.isError && <p role="alert" className="alert alert-error alert-soft">{remove.error.message}</p>}
+            <div className="card-actions justify-between">
+              <button
+                type="button"
+                className="btn-error btn-outline"
+                disabled={remove.isPending}
+                onClick={() =>
+                  void ask({
+                    title: "Remover do cadastro?",
+                    message: `Remover ${person.data.fullName}? Saem junto o vínculo de sócio, a presença nas atividades e as doações. Use para cadastro duplicado ou feito por engano; quem saiu da sociedade deve ser desarrolado, não removido. Fica registrado no histórico.`,
+                    confirmLabel: "Remover pessoa",
+                    danger: true,
+                  }).then((ok) => ok && remove.mutate())
+                }
+              >
+                <Trash2 aria-hidden className="size-4" /> Remover pessoa
+              </button>
               <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar dados"}</button>
             </div>
           </div>
         </form>
         <div className="grid content-start gap-6">
           <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} onChange={refresh} />
+          <AccessCard orgId={orgId} personId={personId} fullName={person.data.fullName} userId={person.data.userId} access={person.data.access} onChange={refresh} />
           <YearSummary orgId={orgId} personId={personId} />
           <Donations orgId={orgId} personId={personId} />
         </div>
       </div>
     </main>
+  );
+}
+
+type Access = { username: string | null; email: string | null; mustChangePassword: boolean; tempPasswordExpiresAt: string | null } | null;
+type Generated = { username: string; password: string; expiresAt: string; reset: boolean };
+
+/** Login e senha da pessoa: gerar o acesso, redefinir a senha e a mensagem pronta para mandar pelo WhatsApp. */
+function AccessCard(props: { orgId: string; personId: string; fullName: string; userId: string | null; access: Access; onChange: () => Promise<unknown> }) {
+  const { orgId, personId, fullName, access } = props;
+  const { confirm: ask, toast } = useFeedback();
+  const session = authClient.useSession();
+  const [generated, setGenerated] = useState<Generated | null>(null);
+  const isSelf = !!props.userId && props.userId === session.data?.user.id;
+
+  const generate = useMutation({
+    mutationFn: async () => {
+      const res = await api.orgs[":orgId"].people[":id"].access.$post({ param: { orgId, id: personId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setGenerated(data);
+      return props.onChange();
+    },
+  });
+
+  const firstName = fullName.split(" ")[0];
+  const message = generated
+    ? `Olá, ${firstName}! Este é o seu acesso ao sistema da sociedade:\n\n` +
+      `Endereço: ${window.location.origin}\nLogin: ${generated.username}\nSenha provisória: ${generated.password}\n\n` +
+      `No primeiro acesso você cria a sua própria senha. A senha provisória vale até ${formatDate(generated.expiresAt.slice(0, 10))}.`
+    : "";
+
+  return (
+    <section aria-labelledby="access-title" className="card card-border bg-base-100">
+      <div className="card-body gap-3">
+        <h2 id="access-title" className="card-title mt-0">Acesso ao sistema</h2>
+        {!access ? (
+          <p className="text-sm text-base-content/70">Sem acesso. Gere um login e uma senha provisória para a pessoa entrar no sistema (Área do sócio ou, se for da diretoria, a gestão).</p>
+        ) : (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+            <dt className="text-base-content/70">Login</dt>
+            <dd className="font-semibold">{access.username ?? "—"}</dd>
+            {access.email && (
+              <>
+                <dt className="text-base-content/70">E-mail</dt>
+                <dd className="break-all">{access.email}</dd>
+              </>
+            )}
+            <dt className="text-base-content/70">Situação</dt>
+            <dd>
+              {access.mustChangePassword ? (
+                <span className="badge badge-soft badge-warning h-auto whitespace-normal py-0.5">
+                  Aguardando o primeiro acesso{access.tempPasswordExpiresAt ? ` (até ${formatDate(access.tempPasswordExpiresAt.slice(0, 10))})` : ""}
+                </span>
+              ) : (
+                <span className="badge badge-soft badge-success">Senha criada</span>
+              )}
+            </dd>
+          </dl>
+        )}
+        {generate.isError && <p role="alert" className="alert alert-error alert-soft">{generate.error.message}</p>}
+        {isSelf ? (
+          <p className="text-sm text-base-content/70">Este é o seu acesso. Para trocar a sua senha, use "Trocar senha" no topo da tela.</p>
+        ) : (
+          <div className="card-actions">
+            {access?.username ? (
+              <button
+                type="button"
+                disabled={generate.isPending}
+                onClick={() =>
+                  void ask({
+                    title: "Redefinir a senha?",
+                    message: `${fullName} recebe uma senha provisória nova e sai dos aparelhos onde estava conectado(a). A senha atual deixa de valer.`,
+                    confirmLabel: "Redefinir senha",
+                  }).then((ok) => ok && generate.mutate())
+                }
+              >
+                <KeyRound aria-hidden className="size-4" /> Redefinir senha
+              </button>
+            ) : (
+              <button type="button" disabled={generate.isPending} onClick={() => generate.mutate()}>
+                <KeyRound aria-hidden className="size-4" /> {generate.isPending ? "Gerando…" : "Gerar acesso"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <FormDialog title={generated?.reset ? "Senha redefinida" : "Acesso gerado"} open={!!generated} onClose={() => setGenerated(null)}>
+        {generated && (
+          <div className="grid gap-3">
+            <p className="text-sm">Envie para {firstName} pelo WhatsApp. <strong>A senha só aparece agora:</strong> depois de fechar, para mandar de novo é preciso redefinir.</p>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-box bg-base-200 p-3">
+              <dt className="text-base-content/70">Login</dt>
+              <dd className="font-mono font-semibold">{generated.username}</dd>
+              <dt className="text-base-content/70">Senha provisória</dt>
+              <dd className="font-mono font-semibold">{generated.password}</dd>
+            </dl>
+            <label htmlFor="access-message" className="mt-0">Mensagem pronta</label>
+            <textarea id="access-message" readOnly rows={7} value={message} className="text-sm" />
+            <div className="modal-action mt-0 justify-between">
+              <button type="button" onClick={() => setGenerated(null)}>Fechar</button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() =>
+                  void navigator.clipboard.writeText(message).then(
+                    () => toast("Mensagem copiada. Cole no WhatsApp da pessoa."),
+                    () => toast("Não foi possível copiar. Selecione o texto da mensagem e copie.", "error"),
+                  )
+                }
+              >
+                <Copy aria-hidden className="size-4" /> Copiar mensagem
+              </button>
+            </div>
+          </div>
+        )}
+      </FormDialog>
+    </section>
   );
 }
 
@@ -472,8 +627,8 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
                     : `Pagou ${row.paidDue} de ${row.due} ${row.due === 1 ? "mês vencido" : "meses vencidos"}.`}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} search={{ payFor: personId }} className="btn btn-sm">Registrar pagamento</Link>
-                <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }} className="btn btn-sm btn-ghost">Ver em Contribuições</Link>
+                <Link to="/sociedades/$orgId/contribuicoes" params={{ orgId }} search={{ pagar: personId }} className="btn btn-sm">Registrar pagamento</Link>
+                <Link to="/sociedades/$orgId/contribuicoes" params={{ orgId }} className="btn btn-sm btn-ghost">Ver em Contribuições</Link>
               </div>
             </>
           )}
@@ -491,7 +646,7 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
               {activities.data.map((a) => (
                 <li key={a.id} className="flex gap-3">
                   <span className="w-20 shrink-0 text-base-content/70">{formatDate(a.startDate)}</span>
-                  <Link to="/orgs/$orgId/activities/$activityId" params={{ orgId, activityId: a.id }}>{a.title}</Link>
+                  <Link to="/sociedades/$orgId/atividades/$activityId" params={{ orgId, activityId: a.id }}>{a.title}</Link>
                 </li>
               ))}
             </ul>

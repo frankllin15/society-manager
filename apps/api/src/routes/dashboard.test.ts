@@ -8,6 +8,7 @@ const f = createFixture();
 const year = new Date().getFullYear() - 1;
 let org = "";
 let empty = "";
+let emptyPresident = "";
 let user = "";
 
 type Dashboard = {
@@ -20,7 +21,7 @@ beforeAll(async () => {
   org = await f.org("Painel");
   empty = await f.org("Nova");
   user = await f.user(org, "treasurer");
-  await f.user(empty, "president");
+  emptyPresident = await f.user(empty, "president");
   await db.insert(schema.socialYears).values({ organizationId: org, year, feeModel: "monthly", monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 300, openingBalance: 10_000 });
   const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Banco", kind: "bank" }).returning();
   const [person] = await db.insert(schema.people).values({ organizationId: org, fullName: "Sócio Atrasado" }).returning();
@@ -61,11 +62,11 @@ test("the dashboard gathers what needs attention in the year", async () => {
 test("numbers ignore deleted entries and start from the opening balance", async () => {
   const d = await get(org);
   expect(d.numbers).toEqual({ balance: 12_000, income: 5_000, expense: 3_000, collected: 0 });
-  expect(d.setup).toEqual({ hasParams: true, hasAccounts: true, hasPeople: true, hasTransactions: true });
+  expect(d.setup).toMatchObject({ hasParams: true, hasAccounts: true, hasPeople: true, hasTransactions: true });
 });
 
 test("a new society sees every first step still open", async () => {
-  const president = await f.user(empty, "president");
+  const president = emptyPresident;
   const d = await get(empty, president);
-  expect(d.setup).toEqual({ hasParams: false, hasAccounts: false, hasPeople: false, hasTransactions: false });
+  expect(d.setup).toEqual({ hasParams: false, hasAccounts: false, hasPeople: false, hasBoard: false, hasTransactions: false });
 });

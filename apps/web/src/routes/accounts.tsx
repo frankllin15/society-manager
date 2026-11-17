@@ -12,7 +12,7 @@ import { useFeedback } from "../components/Feedback";
 
 export function AccountsPage() {
   const { toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/accounts" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/contas" });
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "accounts"];
   const [draft, setDraft] = useState<AccountInput>({ name: "", kind: "bank" });

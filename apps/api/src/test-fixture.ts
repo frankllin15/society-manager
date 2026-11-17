@@ -35,8 +35,17 @@ export function createFixture() {
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
       });
     },
+    /** Para os testes que criam sociedades ou contas pela própria API (criar sociedade, gerar acesso). */
+    track(ids: { orgId?: string; userId?: string }) {
+      if (ids.orgId) orgIds.push(ids.orgId);
+      if (ids.userId) userIds.push(ids.userId);
+    },
     async cleanup() {
       if (orgIds.length) {
+        // Contas criadas por "Gerar acesso" ficam ligadas às pessoas das sociedades de teste.
+        const linked = await db.select({ userId: schema.people.userId }).from(schema.people).where(inArray(schema.people.organizationId, orgIds));
+        for (const { userId } of linked) if (userId) userIds.push(userId);
+        await db.delete(schema.orgSetupInvites).where(inArray(schema.orgSetupInvites.organizationId, orgIds));
         for (const t of [schema.auditLogs, schema.annualReportTexts, schema.activityAttendance, schema.aciPayments, schema.monthClosings, schema.registrationRequests, schema.personDonations, schema.attachments, schema.feeCoverages, schema.transactions, schema.councilGrants, schema.activities, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
           await db.delete(t).where(inArray(t.organizationId, orgIds));
         }

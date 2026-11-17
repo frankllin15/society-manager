@@ -17,7 +17,7 @@ export const monthlyFeesHelp: HelpTopic = {
     Mensalidade: "Valor fixo por mês para cada sócio ativo, definido em plenária.",
     Anuidade: "Um pagamento por ano, igual ao valor da ACI por sócio (o % do salário mínimo pago à Federação). Vence no primeiro mês em que a pessoa foi sócia ativa.",
     "Sem cobrança": "A sociedade não cobra dos sócios naquele ano. A tela só informa isso.",
-    "Pagou metade ou mais": "Na mensalidade, pagou pelo menos 50% dos meses vencidos, mas não todos.",
+    "Pagou metade ou mais (sem completar)": "Na mensalidade, pagou pelo menos 50% dos meses vencidos, mas não todos. Quem pagou todos conta só em \"Pagou todos os meses\": cada sócio entra em uma faixa só.",
     "Arrecadado no ano": "Soma dos pagamentos que cobrem períodos do ano. Se um pagamento cobre dois anos, cada ano fica com a parte proporcional aos períodos dele.",
     Cooperador: "Não contribui. Se um cooperador entregar dinheiro, lance no Caixa como doação.",
   },

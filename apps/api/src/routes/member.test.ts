@@ -60,14 +60,14 @@ test("a member cannot open another society nor the board routes", async () => {
   expect((await f.request(`/api/orgs/${org}/people`, memberUser)).status).toBe(403);
 });
 
-test("updating the profile creates a pending form for the board, keeping the login email", async () => {
+test("updating the profile creates a pending form for the board, keeping the e-mail on file", async () => {
   const res = await f.request(`/api/me/member/${org}/profile`, memberUser, {
     method: "POST",
     body: { fullName: "Sócia Teste", email: "outro@exemplo.com", birthDate: "2000-05-10", consent: true },
   });
   expect(res.status).toBe(201);
   const [request] = await db.select().from(schema.registrationRequests).where(eq(schema.registrationRequests.organizationId, org));
-  expect(request).toMatchObject({ status: "pending", payload: expect.objectContaining({ birthDate: "2000-05-10", email: `Socia-${tag}@Test.Local` }) });
+  expect(request).toMatchObject({ status: "pending", payload: expect.objectContaining({ birthDate: "2000-05-10", email: `socia-${tag}@test.local` }) });
 });
 
 test("someone without a matching person sees nothing", async () => {

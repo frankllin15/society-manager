@@ -69,7 +69,7 @@ const boardSentence = (list: { role: MandateRole; name: string; email: string }[
 
 export function ReportPage() {
   const { toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/report" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/relatorio" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);

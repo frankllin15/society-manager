@@ -65,3 +65,23 @@ test("a president of another organization cannot touch this board", async () => 
   const target = board[0]!;
   expect((await f.request(`${url(otherOrg)}/${target.id}`, outsider, { method: "DELETE" })).status).toBe(404);
 });
+
+test("any board member changes a role, their own included, only in the current or elected year", async () => {
+  const mandates = (await (await f.request(`${url()}?year=${currentYear}`, secretary)).json()) as (Member & { userId: string })[];
+  const own = mandates.find((m) => m.userId === secretary)!;
+  const change = (id: string, role: string, user = secretary, o = org) => f.request(`${url(o)}/${id}`, user, { method: "PATCH", body: { role } });
+
+  expect((await change(own.id, "vice_president")).status).toBe(200);
+  const presidentMandate = mandates.find((m) => m.userId === president)!;
+  expect((await change(presidentMandate.id, "second_secretary")).status).toBe(200);
+  const after = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & { userId: string })[];
+  expect(after.find((m) => m.userId === secretary)!.role).toBe("vice_president");
+  expect(after.find((m) => m.userId === president)!.role).toBe("second_secretary");
+
+  expect((await change(own.id, "king")).status).toBe(400);
+  const outsider = await f.user(otherOrg, "president");
+  expect((await change(own.id, "treasurer", outsider, otherOrg)).status).toBe(404);
+
+  const [old] = await db.insert(schema.mandates).values({ organizationId: org, userId: president, role: "treasurer", year: currentYear - 1 }).returning();
+  expect((await change(old!.id, "president")).status).toBe(400);
+});

@@ -27,12 +27,16 @@ export const personHelp: HelpTopic = {
     "Em \"Vínculo\", arrole, mude o tipo (ativo ou cooperador) ou desarrole informando a data.",
     "Mudar o tipo encerra o vínculo atual na data e abre outro. O histórico fica guardado.",
     "Em \"Doações em\", marque o que a pessoa doou no ano escolhido no topo e clique em \"Salvar doações\". Cada ano tem a sua lista.",
+    "Em \"Acesso ao sistema\", \"Gerar acesso\" cria o login e uma senha provisória (vale 7 dias). Copie a mensagem pronta e envie pelo WhatsApp: no primeiro acesso a pessoa cria a própria senha.",
+    "Se a pessoa esquecer a senha, clique em \"Redefinir senha\": sai uma senha provisória nova e ela sai dos aparelhos onde estava conectada.",
+    "Cadastro duplicado ou feito por engano? \"Remover pessoa\" apaga o cadastro, se ele não tiver lançamentos nem contribuições no Caixa. Quem saiu da sociedade deve ser desarrolado, não removido.",
   ],
   glossary: {
     ...membershipGlossary,
     Deficiência: "Dado sensível pela LGPD (Lei Geral de Proteção de Dados). Só a diretoria vê.",
     "Cadastrado como doador": "Se a pessoa está inscrita como doadora de sangue, medula ou órgãos. Fica no cadastro, não muda a cada ano.",
     "Oficial da igreja": "Presbítero ou diácono.",
+    "Senha provisória": "Senha legível (ex.: girassol-trigo-472) que só aparece uma vez, ao gerar. Vale 7 dias e precisa ser trocada no primeiro acesso.",
   },
 };
 

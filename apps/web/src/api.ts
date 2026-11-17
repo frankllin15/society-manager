@@ -14,8 +14,20 @@ export async function apiError(res: Response): Promise<Error> {
       `Este ano já tem ${body.count} período(s) de contribuição pagos no modelo atual. Para trocar o modelo, desfaça esses pagamentos na tela Contribuições (clique no ✓ de cada um) e registre de novo depois da troca.`,
     );
   }
+  if (body.error === "weak_password" && "message" in body) return new Error(String((body as { message: unknown }).message));
   const messages: Record<string, string> = {
     unauthenticated: "Sua sessão expirou. Entre novamente.",
+    password_change_required: "Antes de continuar, crie a sua senha.",
+    wrong_password: "A senha atual não confere.",
+    same_password: "A senha nova precisa ser diferente da atual.",
+    own_access: "Para trocar a sua própria senha, use \"Trocar senha\" no topo da tela.",
+    email_in_use: "O e-mail desta pessoa já é usado pelo acesso de outra pessoa da sociedade. Corrija o e-mail no cadastro.",
+    person_without_access: "Esta pessoa ainda não tem acesso. Gere o acesso na ficha dela e depois inclua na diretoria.",
+    already_in_board: "Esta pessoa já está na diretoria deste ano.",
+    person_has_money: "Esta pessoa tem lançamentos ou contribuições no Caixa, por isso o cadastro não pode ser removido. Se ela saiu da sociedade, use \"Desarrolar\" no vínculo. Se é um cadastro duplicado, mude os lançamentos para o cadastro certo no Caixa e tente de novo.",
+    username_taken: "Este login já existe. Escolha outro (ex.: acrescente um número).",
+    email_taken: "Este e-mail já tem acesso ao sistema. Deixe em branco ou use outro.",
+    invite_invalid: "Este link já foi usado ou venceu. Peça um novo.",
     forbidden: "Você não tem acesso a esta sociedade neste ano.",
     not_found: "Registro não encontrado.",
     invalid_reference: "Conta ou pessoa inválida para esta sociedade.",

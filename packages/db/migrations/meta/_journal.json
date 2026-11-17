@@ -127,6 +127,27 @@
       "when": 1794576169500,
       "tag": "0017_modern_timeslip",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794577845884,
+      "tag": "0018_true_baron_strucker",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794582779384,
+      "tag": "0019_lush_cerise",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794588113741,
+      "tag": "0020_verify_board_emails",
+      "breakpoints": true
     }
   ]
 }

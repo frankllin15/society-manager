@@ -134,7 +134,7 @@ function show(field: string, value: unknown, names: Record<string, string>): str
 }
 
 export function HistoryPage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/history" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/historico" });
   const [entity, setEntity] = useState("");
 
   const history = useInfiniteQuery({

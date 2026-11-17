@@ -1,5 +1,9 @@
 import {
   formatBRL,
+  matchesFilters,
+  noFilters,
+  NONE,
+  type CashFilters,
   parseBRL,
   isTransfer,
   runningBalances,
@@ -14,7 +18,7 @@ import {
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, Zap, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Filter, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, X, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
@@ -54,12 +58,12 @@ type Draft = { date: string; description: string; category: TransactionCategory;
 
 export function CashPage() {
   const { confirm: ask } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa" });
   const queryClient = useQueryClient();
   const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
-  const search = useSearch({ from: "/authed/orgs/$orgId/cash" });
-  const [month, setMonth] = useState(search.month ? search.month - 1 : new Date().getMonth()); // 0-11, ou -1 para o ano todo
+  const search = useSearch({ from: "/authed/sociedades/$orgId/caixa" });
+  const [month, setMonth] = useState(search.mes ? search.mes - 1 : new Date().getMonth()); // 0-11, ou -1 para o ano todo
   const queryKey = ["orgs", orgId, "transactions", year];
 
   const book = useQuery({
@@ -106,6 +110,7 @@ export function CashPage() {
   const [error, setError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
+  const [filters, setFilters] = useState<CashFilters>(noFilters);
   // md do Tailwind: abaixo disso a tabela não cabe e o Caixa vira uma lista de cartões.
   const wide = useMediaQuery("(min-width: 768px)");
   const { toast } = useFeedback();
@@ -186,8 +191,67 @@ export function CashPage() {
   const balances = runningBalances(book.data.openingBalance ?? 0, all);
   const inMonth = (date: string) => month === -1 || Number(date.slice(5, 7)) - 1 === month;
   const indexes = all.map((_, i) => i).filter((i) => inMonth(all[i]!.date));
+  const filtering = Object.values(filters).some(Boolean);
+  const shown = filtering ? indexes.filter((i) => matchesFilters(all[i]!, filters)) : indexes;
+  const shownTotals = summarize(shown.map((i) => all[i]!));
+  const setFilter = <K extends keyof CashFilters>(key: K) => (value: CashFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  // Um campo por coluna; o mesmo conjunto aparece na linha de filtros da tabela e no bloco do celular.
+  const linkOptions = (options: { value: string; label: string }[], none: string) => [
+    <option key="" value="">Todas</option>,
+    <option key={NONE} value={NONE}>{none}</option>,
+    ...options.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>),
+  ];
+  const filterFields = {
+    text: <input type="search" aria-label="Filtrar pela descrição" placeholder="Buscar…" className="input-sm" value={filters.text} onChange={(e) => setFilter("text")(e.target.value)} />,
+    category: (
+      <select aria-label="Filtrar pela categoria" className="select-sm" value={filters.category} onChange={(e) => setFilter("category")(e.target.value)}>
+        {selectedValue}
+        <option value="">Todas</option>
+        {optionList(Object.entries(transactionCategories).map(([value, c]) => ({ value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" })))}
+      </select>
+    ),
+    direction: (
+      <select aria-label="Filtrar entradas ou saídas" className="select-sm" value={filters.direction} onChange={(e) => setFilter("direction")(e.target.value as CashFilters["direction"])}>
+        <option value="">Entradas e saídas</option>
+        <option value="in">Só entradas</option>
+        <option value="out">Só saídas</option>
+      </select>
+    ),
+    account: (
+      <select aria-label="Filtrar pela conta" className="select-sm" value={filters.account} onChange={(e) => setFilter("account")(e.target.value)}>
+        {selectedValue}
+        <option value="">Todas</option>
+        {accountOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    ),
+    person: (
+      <select aria-label="Filtrar pela pessoa" className="select-sm" value={filters.person} onChange={(e) => setFilter("person")(e.target.value)}>
+        {selectedValue}
+        {linkOptions(personOptions, "Sem pessoa")}
+      </select>
+    ),
+    activity: (
+      <select aria-label="Filtrar pela atividade" className="select-sm" value={filters.activity} onChange={(e) => setFilter("activity")(e.target.value)}>
+        {selectedValue}
+        {linkOptions(activityOptions, "Sem atividade")}
+      </select>
+    ),
+    grant: (
+      <select aria-label="Filtrar pela verba" className="select-sm" value={filters.grant} onChange={(e) => setFilter("grant")(e.target.value)}>
+        {selectedValue}
+        {linkOptions(grantOptions, "Sem verba")}
+      </select>
+    ),
+    receipt: (
+      <select aria-label="Filtrar pelos comprovantes" className="select-sm" value={filters.receipt} onChange={(e) => setFilter("receipt")(e.target.value as CashFilters["receipt"])}>
+        <option value="">Todos</option>
+        <option value="with">Com comprovante</option>
+        <option value="without">Sem comprovante</option>
+      </select>
+    ),
+  };
   // Campos de cada lançamento, montados uma vez: a tabela (computador) e o cartão (celular) usam os mesmos.
-  const rows = indexes.map((i) => {
+  const rows = shown.map((i) => {
     const t = all[i]!;
     const locked = closedMonths.has(Number(t.date.slice(5, 7)));
     const canSplit = !locked && !t.transferId && t.category !== "monthly_fee";
@@ -321,7 +385,7 @@ export function CashPage() {
         {header()}
         <EmptyState
           icon={Wallet}
-          action={<Link to="/orgs/$orgId/accounts" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar conta</Link>}
+          action={<Link to="/sociedades/$orgId/contas" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar conta</Link>}
         >
           <p>Antes de lançar, cadastre pelo menos uma conta (por exemplo, a conta do banco e o dinheiro em espécie).</p>
         </EmptyState>
@@ -337,7 +401,7 @@ export function CashPage() {
       {header(
         <>
           {/* Sem btn-primary: no computador o botão principal é o "Lançar" da linha nova da tabela. */}
-          <Link to="/orgs/$orgId/cash/new" params={{ orgId }} className="btn btn-sm min-h-10 font-medium">
+          <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} className="btn btn-sm min-h-10 font-medium">
             <Zap aria-hidden className="size-4" /> Lançamento rápido
           </Link>
           {accountOptions.length > 1 && (
@@ -383,7 +447,7 @@ export function CashPage() {
         {book.data.openingBalance === null && (
           <div role="note" className="alert alert-warning alert-soft">
             <span>O saldo inicial de {year} não foi cadastrado, então os saldos partem de zero.</span>
-            <Link to="/orgs/$orgId/year" params={{ orgId }} className="btn btn-sm">Cadastrar em Parâmetros do ano</Link>
+            <Link to="/sociedades/$orgId/parametros" params={{ orgId }} className="btn btn-sm">Cadastrar em Parâmetros do ano</Link>
           </div>
         )}
 
@@ -417,6 +481,35 @@ export function CashPage() {
             </button>
           </div>
         )}
+
+      {!wide && (
+        <details className="collapse collapse-arrow border border-base-300 bg-base-100" open={filtering || undefined}>
+          <summary className="collapse-title font-semibold">
+            <Filter aria-hidden className="mr-1 inline size-4" /> Filtrar lançamentos{filtering && " (filtro ativo)"}
+          </summary>
+          <div className="collapse-content grid gap-3 sm:grid-cols-2">
+            <Field id="filter-text" label="Descrição">{filterFields.text}</Field>
+            <Field id="filter-direction" label="Entrada ou saída">{filterFields.direction}</Field>
+            <Field id="filter-category" label="Categoria">{filterFields.category}</Field>
+            <Field id="filter-account" label="Conta">{filterFields.account}</Field>
+            <Field id="filter-person" label="Pessoa">{filterFields.person}</Field>
+            <Field id="filter-activity" label="Atividade">{filterFields.activity}</Field>
+            <Field id="filter-grant" label="Verba">{filterFields.grant}</Field>
+            <Field id="filter-receipt" label="Comprovantes">{filterFields.receipt}</Field>
+          </div>
+        </details>
+      )}
+
+      {filtering && (
+        <p role="status" className="alert alert-info alert-soft flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content">
+          <span>
+            <strong>Filtro ativo:</strong> {shown.length} de {indexes.length} lançamentos do período · Entradas {formatBRL(shownTotals.income)} · Saídas {formatBRL(shownTotals.expense)}
+          </span>
+          <button type="button" className="btn-sm" onClick={() => setFilters(noFilters)}>
+            <X aria-hidden className="size-4" /> Limpar filtros
+          </button>
+        </p>
+      )}
 
       {!wide ? (
         // Celular: um cartão por lançamento, com os mesmos campos da tabela (toque num campo para corrigir). Lançar é pelo Lançamento rápido.
@@ -463,7 +556,7 @@ export function CashPage() {
             </ul>
           )}
           {!(month !== -1 && closedMonths.has(month + 1)) && (
-            <Link to="/orgs/$orgId/cash/new" params={{ orgId }} className="btn btn-primary">
+            <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} className="btn btn-primary">
               <Plus aria-hidden className="size-4" /> Novo lançamento
             </Link>
           )}
@@ -487,6 +580,26 @@ export function CashPage() {
               <th scope="col" className={`${headClass} w-px text-right`}>Saldo</th>
               <th scope="col" className={headClass}>Comprovantes</th>
               <th scope="col" className={`${headClass} w-px`}><span className="sr-only">Ações</span></th>
+            </tr>
+            {/* Filtros alinhados às colunas: ficam fixos junto com o cabeçalho ao rolar. */}
+            <tr className="[&>td]:bg-base-200 [&>td]:px-1 [&>td]:py-1 [&>td]:font-normal">
+              <td><span className="sr-only">Filtros</span></td>
+              <td>{filterFields.text}</td>
+              <td>{filterFields.category}</td>
+              <td colSpan={2}>{filterFields.direction}</td>
+              <td>{filterFields.account}</td>
+              <td>{filterFields.person}</td>
+              <td>{filterFields.activity}</td>
+              <td>{filterFields.grant}</td>
+              <td />
+              <td>{filterFields.receipt}</td>
+              <td>
+                {filtering && (
+                  <button type="button" className="btn-ghost btn-xs min-h-8 whitespace-nowrap" onClick={() => setFilters(noFilters)}>
+                    <X aria-hidden className="size-4" /> Limpar
+                  </button>
+                )}
+              </td>
             </tr>
           </thead>
           <tbody>
@@ -525,11 +638,12 @@ export function CashPage() {
       </div>
       )}
       <div className="grid gap-1 text-sm text-base-content/70">
+        {indexes.length > 0 && shown.length === 0 && <p>Nenhum lançamento do período passa nos filtros.</p>}
         {indexes.length === 0 && (
           <p>{monthClosing ? "Nenhum lançamento neste mês." : `Nenhum lançamento neste período. ${wide ? "Use a linha em branco para lançar." : "Toque em \"Novo lançamento\" para lançar."}`}</p>
         )}
         <p>
-          Mensalidades e anuidades são registradas em <Link to="/orgs/$orgId/monthly-fees" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
+          Mensalidades e anuidades são registradas em <Link to="/sociedades/$orgId/contribuicoes" params={{ orgId }}>Contribuições</Link> e aparecem aqui automaticamente.
         </p>
       </div>
       </div>

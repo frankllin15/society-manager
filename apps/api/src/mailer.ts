@@ -47,7 +47,7 @@ export function magicLinkMail(to: string, url: string): Mail {
 }
 
 export function boardInviteMail(to: string, organization: string, role: string, year: number): Mail {
-  const loginUrl = `${process.env.WEB_URL ?? "http://localhost:5173"}/login`;
+  const loginUrl = `${process.env.WEB_URL ?? "http://localhost:5173"}/entrar`;
   return {
     to,
     subject: `Você foi incluído na diretoria ${year} de ${organization}`,

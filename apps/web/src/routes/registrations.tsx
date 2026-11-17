@@ -48,7 +48,7 @@ function Fields({ payload }: { payload: Payload }) {
 
 export function RegistrationsPage() {
   const { confirm: ask, toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/registrations" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/fichas" });
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "registrations"];
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +178,7 @@ export function RegistrationsPage() {
                     {r.personId && (
                       <>
                         {" · "}
-                        <Link to="/orgs/$orgId/people/$personId" params={{ orgId, personId: r.personId }}>ver cadastro</Link>
+                        <Link to="/sociedades/$orgId/pessoas/$personId" params={{ orgId, personId: r.personId }}>ver cadastro</Link>
                       </>
                     )}
                   </li>

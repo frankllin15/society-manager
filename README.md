@@ -25,7 +25,15 @@ bun run dev          # api :3000 e web :5173
 
 **E-mail:** com `SMTP_HOST` preenchido no `.env`, o link de acesso e os convites da diretoria são enviados por e-mail (veja o exemplo do Gmail no `.env.example`). Sem ele, aparecem no console da API.
 
-**Primeiro acesso:** entre pelo `/login` com seu e-mail. Depois, conceda o mandato de presidente a você. A partir daí, o restante da diretoria é incluído pela tela **Diretoria**:
+**Sociedade nova:** gere um link de uso único e envie a quem vai presidir. Quem abre cria a sociedade, o próprio login e a senha, e entra como presidente do ano. O primeiro argumento é a validade em dias (padrão 14) e o segundo, o endereço do site (padrão `WEB_URL` ou `http://localhost:5173`):
+
+```bash
+cd packages/db && bun --env-file=../../.env run create-org-invite 14 http://localhost:8080
+```
+
+**Acesso das pessoas:** na ficha da pessoa, **Gerar acesso** cria o login (ex.: `ana.souza`) e uma senha provisória legível, que vale 7 dias. A tela mostra uma mensagem pronta para mandar pelo WhatsApp. No primeiro acesso a pessoa cria a própria senha. **Redefinir senha** gera outra senha provisória e desconecta a pessoa dos outros aparelhos. Depois, a pessoa entra na tela **Diretoria** pelo nome. Quem tem e-mail também pode entrar pelo link no e-mail.
+
+Para dar um mandato direto pelo terminal (ex.: recuperar o acesso de quem ficou sem nenhum presidente):
 
 ```bash
 cd packages/db && bun --env-file=../../.env run grant-mandate voce@email.com president 2026 "UMP IPN"

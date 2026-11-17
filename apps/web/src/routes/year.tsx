@@ -32,7 +32,7 @@ const fieldLabels: Record<string, string> = {
 
 export function YearPage() {
   const { toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/year" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/parametros" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [form, setForm] = useState(empty);

@@ -28,7 +28,8 @@ export type FeeEngagement = "full" | "regular" | "partial" | "none";
 
 export const feeEngagementLabels: Record<FeeEngagement, string> = {
   full: "Pagou todos os meses",
-  regular: "Pagou metade ou mais",
+  // Faixas que não se somam: quem pagou todos os meses conta só em "full".
+  regular: "Pagou metade ou mais (sem completar)",
   partial: "Pagou menos da metade",
   none: "Não pagou",
 };

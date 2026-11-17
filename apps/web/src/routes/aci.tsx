@@ -27,7 +27,7 @@ async function aciError(res: Response) {
 
 export function AciPage() {
   const { confirm: ask, toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/aci" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/aci" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
@@ -109,7 +109,7 @@ export function AciPage() {
       {data && !data.params && (
         <EmptyState
           icon={Landmark}
-          action={<Link to="/orgs/$orgId/year" params={{ orgId }} className="btn btn-primary">Cadastrar em Parâmetros do ano</Link>}
+          action={<Link to="/sociedades/$orgId/parametros" params={{ orgId }} className="btn btn-primary">Cadastrar em Parâmetros do ano</Link>}
         >
           <p>Para calcular a ACI de {year}, cadastre o salário mínimo e o % da ACI em Parâmetros do ano.</p>
         </EmptyState>
@@ -212,7 +212,7 @@ export function AciPage() {
                       </p>
                       <p>
                         Se a diferença vem do <strong>número de sócios</strong> ({data.simulations![basis]!.memberCount} na base escolhida), não digite outro valor:
-                        corrija o cadastro em <Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link> (arrolar ou desarrolar, com a data certa) e a ACI será
+                        corrija o cadastro em <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link> (arrolar ou desarrolar, com a data certa) e a ACI será
                         recalculada.
                       </p>
                       <Field id="aci-custom" label="Valor pago (R$)">
@@ -245,7 +245,7 @@ export function AciPage() {
                 </Field>
                 {accounts.data?.length === 0 && (
                   <p role="note" className="alert alert-warning alert-soft text-sm">
-                    <span>Cadastre uma conta em <Link to="/orgs/$orgId/accounts" params={{ orgId }}>Contas</Link> antes de confirmar.</span>
+                    <span>Cadastre uma conta em <Link to="/sociedades/$orgId/contas" params={{ orgId }}>Contas</Link> antes de confirmar.</span>
                   </p>
                 )}
                 {errorAlert}

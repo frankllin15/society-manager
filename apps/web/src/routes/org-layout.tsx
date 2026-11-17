@@ -4,57 +4,57 @@ import { currentYear, useOrgYear } from "../org-year";
 import { pageClass } from "../components/PageHeader";
 
 export type OrgPath =
-  | "/orgs/$orgId"
-  | "/orgs/$orgId/cash"
-  | "/orgs/$orgId/monthly-fees"
-  | "/orgs/$orgId/aci"
-  | "/orgs/$orgId/grants"
-  | "/orgs/$orgId/people"
-  | "/orgs/$orgId/registrations"
-  | "/orgs/$orgId/activities"
-  | "/orgs/$orgId/report"
-  | "/orgs/$orgId/year"
-  | "/orgs/$orgId/accounts"
-  | "/orgs/$orgId/board"
-  | "/orgs/$orgId/history";
+  | "/sociedades/$orgId"
+  | "/sociedades/$orgId/caixa"
+  | "/sociedades/$orgId/contribuicoes"
+  | "/sociedades/$orgId/aci"
+  | "/sociedades/$orgId/verbas"
+  | "/sociedades/$orgId/pessoas"
+  | "/sociedades/$orgId/fichas"
+  | "/sociedades/$orgId/atividades"
+  | "/sociedades/$orgId/relatorio"
+  | "/sociedades/$orgId/parametros"
+  | "/sociedades/$orgId/contas"
+  | "/sociedades/$orgId/diretoria"
+  | "/sociedades/$orgId/historico";
 
 // Menu por assunto. Tudo fica à vista: o assunto escolhido mostra suas telas logo abaixo, sem menu escondido.
 const groups: { label: string; icon: LucideIcon; items: { to: OrgPath; label: string }[] }[] = [
-  { label: "Início", icon: House, items: [{ to: "/orgs/$orgId", label: "Início" }] },
+  { label: "Início", icon: House, items: [{ to: "/sociedades/$orgId", label: "Início" }] },
   {
     label: "Dinheiro",
     icon: Wallet,
     items: [
-      { to: "/orgs/$orgId/cash", label: "Caixa" },
-      { to: "/orgs/$orgId/monthly-fees", label: "Contribuições" },
-      { to: "/orgs/$orgId/aci", label: "ACI" },
-      { to: "/orgs/$orgId/grants", label: "Verbas" },
+      { to: "/sociedades/$orgId/caixa", label: "Caixa" },
+      { to: "/sociedades/$orgId/contribuicoes", label: "Contribuições" },
+      { to: "/sociedades/$orgId/aci", label: "ACI" },
+      { to: "/sociedades/$orgId/verbas", label: "Verbas" },
     ],
   },
   {
     label: "Pessoas",
     icon: Users,
     items: [
-      { to: "/orgs/$orgId/people", label: "Cadastro de pessoas" },
-      { to: "/orgs/$orgId/registrations", label: "Fichas recebidas" },
+      { to: "/sociedades/$orgId/pessoas", label: "Cadastro de pessoas" },
+      { to: "/sociedades/$orgId/fichas", label: "Fichas recebidas" },
     ],
   },
-  { label: "Atividades", icon: CalendarDays, items: [{ to: "/orgs/$orgId/activities", label: "Atividades" }] },
-  { label: "Relatório anual", icon: FileText, items: [{ to: "/orgs/$orgId/report", label: "Relatório anual" }] },
+  { label: "Atividades", icon: CalendarDays, items: [{ to: "/sociedades/$orgId/atividades", label: "Atividades" }] },
+  { label: "Relatório anual", icon: FileText, items: [{ to: "/sociedades/$orgId/relatorio", label: "Relatório anual" }] },
   {
     label: "Configurações",
     icon: Settings,
     items: [
-      { to: "/orgs/$orgId/year", label: "Parâmetros do ano" },
-      { to: "/orgs/$orgId/accounts", label: "Contas" },
-      { to: "/orgs/$orgId/board", label: "Diretoria" },
-      { to: "/orgs/$orgId/history", label: "Histórico de alterações" },
+      { to: "/sociedades/$orgId/parametros", label: "Parâmetros do ano" },
+      { to: "/sociedades/$orgId/contas", label: "Contas" },
+      { to: "/sociedades/$orgId/diretoria", label: "Diretoria" },
+      { to: "/sociedades/$orgId/historico", label: "Histórico de alterações" },
     ],
   },
 ];
 
 export function OrgLayout() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId" });
   return (
     <>
       <OrgMenu orgId={orgId} />
@@ -69,9 +69,9 @@ function OrgMenu({ orgId }: { orgId: string }) {
   const { year, setYear } = useOrgYear();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  const rest = pathname.slice(`/orgs/${orgId}`.length).replace(/\/$/, "");
+  const rest = pathname.slice(`/sociedades/${orgId}`.length).replace(/\/$/, "");
   const isActive = (to: OrgPath) => {
-    const suffix = to.slice("/orgs/$orgId".length);
+    const suffix = to.slice("/sociedades/$orgId".length);
     return suffix === "" ? rest === "" : rest === suffix || rest.startsWith(`${suffix}/`);
   };
   const activeGroup = groups.find((g) => g.items.some((i) => isActive(i.to)));

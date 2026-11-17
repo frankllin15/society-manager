@@ -78,4 +78,6 @@
 /* O âmbar do tema é claro: no estilo "soft" o texto âmbar sobre fundo claro fica ilegível. Em utilities porque o daisyUI 5.8 usa uma camada própria, depois de components. */
 @layer utilities {
   .alert-warning.alert-soft, .badge-warning.badge-soft { color: var(--color-warning-content); }
+  /* O daisyUI faz todo <p> do card-body crescer; um aviso em <p> num cartão alto virava um bloco enorme. */
+  .card-body > .alert { flex-grow: 0; }
 }

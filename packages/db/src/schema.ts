@@ -85,10 +85,22 @@ export const people = pgTable(
     umpRole: text("ump_role"),
     churchOfficer: churchOfficer("church_officer"),
     registeredDonor: donorRegistry("registered_donor").array().notNull().default([]),
+    // Conta de acesso da pessoa (gerada pela diretoria): é por aqui que a Área do sócio reconhece quem entrou.
+    userId: text("user_id").references(() => authUsers.id),
     ...timestamps,
   },
-  (t) => [index("people_org_name_idx").on(t.organizationId, t.fullName)],
+  (t) => [index("people_org_name_idx").on(t.organizationId, t.fullName), unique().on(t.organizationId, t.userId)],
 );
+
+// Link de uso único para criar uma sociedade nova (gerado pelo administrador da plataforma por script).
+export const orgSetupInvites = pgTable("org_setup_invites", {
+  id: id(),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  organizationId: uuid("organization_id").references(() => organizations.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const donationKind = pgEnum("donation_kind", donationKinds);
 

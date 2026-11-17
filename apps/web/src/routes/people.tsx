@@ -34,7 +34,7 @@ const statusBadge: Record<Exclude<Filter, "all">, string> = {
 export const formatDate = (iso: string) => iso.split("-").reverse().join("/");
 
 export function PeoplePage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/people/" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/" });
   const [filter, setFilter] = useState<Filter>("all");
 
   const people = useQuery({
@@ -57,10 +57,10 @@ export function PeoplePage() {
         description="Todas as pessoas da sociedade: sócios ativos, cooperadores, desligados e visitantes. Clique no nome para ver ou corrigir a ficha."
         actions={
           <>
-            <Link to="/orgs/$orgId/people/import" params={{ orgId }} className="btn">
+            <Link to="/sociedades/$orgId/pessoas/importar" params={{ orgId }} className="btn">
               <Upload aria-hidden className="size-4" /> Importar planilha
             </Link>
-            <Link to="/orgs/$orgId/people/new" params={{ orgId }} className="btn btn-primary">
+            <Link to="/sociedades/$orgId/pessoas/nova" params={{ orgId }} className="btn btn-primary">
               <Plus aria-hidden className="size-4" /> Nova pessoa
             </Link>
           </>
@@ -83,7 +83,7 @@ export function PeoplePage() {
         {people.data?.length === 0 && (
           <EmptyState
             icon={Users}
-            action={<Link to="/orgs/$orgId/people/new" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar pessoa</Link>}
+            action={<Link to="/sociedades/$orgId/pessoas/nova" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar pessoa</Link>}
           >
             <p>Nenhuma pessoa cadastrada ainda. Cadastre uma a uma ou importe a planilha de sócios.</p>
           </EmptyState>
@@ -117,7 +117,7 @@ export function PeoplePage() {
                   return (
                     <tr key={p.id}>
                       <td>
-                        <Link to="/orgs/$orgId/people/$personId" params={{ orgId, personId: p.id }}>{p.fullName}</Link>
+                        <Link to="/sociedades/$orgId/pessoas/$personId" params={{ orgId, personId: p.id }}>{p.fullName}</Link>
                       </td>
                       <td><span className={`badge badge-soft whitespace-nowrap ${statusBadge[status]}`}>{statusLabels[status]}</span></td>
                       <td>{p.currentMembership ? formatDate(p.currentMembership.enrolledAt) : "—"}</td>

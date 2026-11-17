@@ -18,7 +18,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 type Attention = { key: string; tone: "warning" | "info"; text: ReactNode; to: OrgPath; action: string; onClick?: () => void };
 
 export function OrgHomePage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/" });
   const { year, setYear } = useOrgYear();
   const dashboard = useQuery({
     queryKey: ["orgs", orgId, "dashboard", year],
@@ -35,7 +35,7 @@ export function OrgHomePage() {
       title="Início"
       description={`O que precisa da sua atenção em ${year} e atalhos para o dia a dia.`}
       actions={
-        <Link to="/orgs/$orgId/cash/new" params={{ orgId }} className="btn btn-primary">
+        <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} className="btn btn-primary">
           <Zap aria-hidden className="size-4" /> Lançamento rápido
         </Link>
       }
@@ -50,10 +50,10 @@ export function OrgHomePage() {
   // Ordem de importância: o que trava o trabalho de outros (fichas) e o dinheiro vêm antes dos lembretes.
   const attention: Attention[] = [];
   if (a.pendingRegistrations > 0) {
-    attention.push({ key: "fichas", tone: "warning", text: <>{plural(a.pendingRegistrations, "ficha cadastral aguarda", "fichas cadastrais aguardam")} aprovação.</>, to: "/orgs/$orgId/registrations", action: "Conferir fichas" });
+    attention.push({ key: "fichas", tone: "warning", text: <>{plural(a.pendingRegistrations, "ficha cadastral aguarda", "fichas cadastrais aguardam")} aprovação.</>, to: "/sociedades/$orgId/fichas", action: "Conferir fichas" });
   }
   if (charges && a.overdueMembers > 0) {
-    attention.push({ key: "atrasos", tone: "warning", text: <>{plural(a.overdueMembers, "sócio está", "sócios estão")} com a contribuição em atraso.</>, to: "/orgs/$orgId/monthly-fees", action: "Ver contribuições" });
+    attention.push({ key: "atrasos", tone: "warning", text: <>{plural(a.overdueMembers, "sócio está", "sócios estão")} com a contribuição em atraso.</>, to: "/sociedades/$orgId/contribuicoes", action: "Ver contribuições" });
   }
   if (a.openMonths.length > 0) {
     const last = monthNames[a.openMonths.at(-1)! - 1];
@@ -61,32 +61,33 @@ export function OrgHomePage() {
       key: "meses",
       tone: "warning",
       text: a.openMonths.length === 1 ? <>O mês de {last} ainda não foi conferido e fechado.</> : <>{a.openMonths.length} meses ainda não foram conferidos e fechados (o último é {last}).</>,
-      to: "/orgs/$orgId/cash",
+      to: "/sociedades/$orgId/caixa",
       action: "Conferir e fechar",
     });
   }
   if (a.expensesWithoutReceipt > 0) {
-    attention.push({ key: "comprovantes", tone: "warning", text: <>{plural(a.expensesWithoutReceipt, "saída está", "saídas estão")} sem comprovante.</>, to: "/orgs/$orgId/cash", action: "Anexar comprovantes" });
+    attention.push({ key: "comprovantes", tone: "warning", text: <>{plural(a.expensesWithoutReceipt, "saída está", "saídas estão")} sem comprovante.</>, to: "/sociedades/$orgId/caixa", action: "Anexar comprovantes" });
   }
   if (a.nextYearParamsMissing) {
     attention.push({
       key: "proximo-ano",
       tone: "info",
       text: <>Os parâmetros de {year + 1} (contribuição, salário mínimo, % da ACI) ainda não foram cadastrados.</>,
-      to: "/orgs/$orgId/year",
+      to: "/sociedades/$orgId/parametros",
       action: `Cadastrar ${year + 1}`,
       onClick: () => setYear(year + 1),
     });
   }
   if (d.setup.hasParams && !a.aciConfirmed) {
-    attention.push({ key: "aci", tone: "info", text: <>O pagamento da ACI de {year} à Federação ainda não foi confirmado.</>, to: "/orgs/$orgId/aci", action: "Ver ACI" });
+    attention.push({ key: "aci", tone: "info", text: <>O pagamento da ACI de {year} à Federação ainda não foi confirmado.</>, to: "/sociedades/$orgId/aci", action: "Ver ACI" });
   }
 
   const steps: { done: boolean; title: string; text: string; to: OrgPath; action: string }[] = [
-    { done: d.setup.hasParams, title: "Parâmetros do ano", text: `Valor da contribuição, salário mínimo, % da ACI e saldo inicial de ${year}, como decidido em plenária.`, to: "/orgs/$orgId/year", action: "Cadastrar parâmetros" },
-    { done: d.setup.hasAccounts, title: "Contas", text: "Onde o dinheiro fica: a conta do banco e o dinheiro em espécie.", to: "/orgs/$orgId/accounts", action: "Cadastrar contas" },
-    { done: d.setup.hasPeople, title: "Pessoas", text: "Os sócios e demais participantes, um a um ou importando uma planilha.", to: "/orgs/$orgId/people", action: "Cadastrar pessoas" },
-    { done: d.setup.hasTransactions, title: "Primeiro lançamento", text: "Uma entrada ou saída no Caixa, como numa planilha.", to: "/orgs/$orgId/cash", action: "Abrir o Caixa" },
+    { done: d.setup.hasParams, title: "Parâmetros do ano", text: `Valor da contribuição, salário mínimo, % da ACI e saldo inicial de ${year}, como decidido em plenária.`, to: "/sociedades/$orgId/parametros", action: "Cadastrar parâmetros" },
+    { done: d.setup.hasAccounts, title: "Contas", text: "Onde o dinheiro fica: a conta do banco e o dinheiro em espécie.", to: "/sociedades/$orgId/contas", action: "Cadastrar contas" },
+    { done: d.setup.hasPeople, title: "Pessoas", text: "Os sócios e demais participantes, um a um ou importando uma planilha.", to: "/sociedades/$orgId/pessoas", action: "Cadastrar pessoas" },
+    { done: d.setup.hasBoard, title: "Acesso da diretoria", text: "Na ficha de cada membro, \"Gerar acesso\" cria o login e a senha provisória; depois, inclua a pessoa em Diretoria.", to: "/sociedades/$orgId/diretoria", action: "Montar a diretoria" },
+    { done: d.setup.hasTransactions, title: "Primeiro lançamento", text: "Uma entrada ou saída no Caixa, como numa planilha.", to: "/sociedades/$orgId/caixa", action: "Abrir o Caixa" },
   ];
   const setupDone = steps.every((s) => s.done);
   const nextStep = steps.find((s) => !s.done);
@@ -141,10 +142,10 @@ export function OrgHomePage() {
       <section aria-labelledby="actions-title" className="grid gap-2">
         <h2 id="actions-title" className="mt-0">O que você quer fazer?</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
-          <QuickAction to="/orgs/$orgId/cash/new" orgId={orgId} icon={Zap} title="Lançamento rápido" text="Uma entrada ou saída pelo celular, em poucos toques" />
-          {charges && <QuickAction to="/orgs/$orgId/monthly-fees" orgId={orgId} icon={HandCoins} title="Registrar contribuição" text={d.feeModel === "annual" ? "Anuidade de um sócio" : "Mensalidade de um sócio"} />}
-          <QuickAction to="/orgs/$orgId/activities/new" orgId={orgId} icon={CalendarDays} title="Nova atividade" text="Programação do calendário" />
-          <QuickAction to="/orgs/$orgId/people/new" orgId={orgId} icon={Users} title="Cadastrar pessoa" text="Sócio, cooperador ou visitante" />
+          <QuickAction to="/sociedades/$orgId/caixa/lancamento-rapido" orgId={orgId} icon={Zap} title="Lançamento rápido" text="Uma entrada ou saída pelo celular, em poucos toques" />
+          {charges && <QuickAction to="/sociedades/$orgId/contribuicoes" orgId={orgId} icon={HandCoins} title="Registrar contribuição" text={d.feeModel === "annual" ? "Anuidade de um sócio" : "Mensalidade de um sócio"} />}
+          <QuickAction to="/sociedades/$orgId/atividades/nova" orgId={orgId} icon={CalendarDays} title="Nova atividade" text="Programação do calendário" />
+          <QuickAction to="/sociedades/$orgId/pessoas/nova" orgId={orgId} icon={Users} title="Cadastrar pessoa" text="Sócio, cooperador ou visitante" />
         </div>
       </section>
 
@@ -164,7 +165,7 @@ export function OrgHomePage() {
         {d.upcomingActivities.length === 0 ? (
           <EmptyState
             icon={CalendarDays}
-            action={<Link to="/orgs/$orgId/activities/new" params={{ orgId }} className="btn"><Plus aria-hidden className="size-4" /> Cadastrar uma atividade</Link>}
+            action={<Link to="/sociedades/$orgId/atividades/nova" params={{ orgId }} className="btn"><Plus aria-hidden className="size-4" /> Cadastrar uma atividade</Link>}
           >
             <p>Nenhuma atividade marcada.</p>
           </EmptyState>
@@ -173,20 +174,20 @@ export function OrgHomePage() {
             {d.upcomingActivities.map((act) => (
               <li key={act.id} className="list-row flex flex-wrap gap-x-3">
                 <span className="w-44 text-sm text-base-content/70">{dateRange(act.startDate, act.endDate)}</span>
-                <Link to="/orgs/$orgId/activities/$activityId" params={{ orgId, activityId: act.id }} className="font-semibold">{act.title}</Link>
+                <Link to="/sociedades/$orgId/atividades/$activityId" params={{ orgId, activityId: act.id }} className="font-semibold">{act.title}</Link>
                 {act.location && <span className="text-sm text-base-content/70">{act.location}</span>}
               </li>
             ))}
           </ul>
         )}
-        <p><Link to="/orgs/$orgId/activities" params={{ orgId }}>Ver o calendário completo</Link></p>
+        <p><Link to="/sociedades/$orgId/atividades" params={{ orgId }}>Ver o calendário completo</Link></p>
       </section>
       </div>
     </main>
   );
 }
 
-function QuickAction(props: { to: OrgPath | "/orgs/$orgId/cash/new" | "/orgs/$orgId/activities/new" | "/orgs/$orgId/people/new"; orgId: string; icon: LucideIcon; title: string; text: string }) {
+function QuickAction(props: { to: OrgPath | "/sociedades/$orgId/caixa/lancamento-rapido" | "/sociedades/$orgId/atividades/nova" | "/sociedades/$orgId/pessoas/nova"; orgId: string; icon: LucideIcon; title: string; text: string }) {
   return (
     <Link
       to={props.to}

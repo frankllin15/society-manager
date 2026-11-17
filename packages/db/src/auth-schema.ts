@@ -10,6 +10,12 @@ export const authUsers = pgTable("auth_users", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  // Plugin username do Better Auth: login curto (ex.: ana.souza), guardado em minúsculas.
+  username: text("username").unique(),
+  displayUsername: text("display_username"),
+  // Senha provisória gerada pela diretoria: no primeiro acesso a pessoa cria a própria senha.
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
+  tempPasswordExpiresAt: timestamp("temp_password_expires_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -21,6 +27,8 @@ export const authSessions = pgTable("auth_sessions", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: text("user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  // Sessão aberta pelo link no e-mail: logo depois, a pessoa pode criar senha nova sem a anterior (esqueci a senha).
+  signedInWithLink: boolean("signed_in_with_link").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

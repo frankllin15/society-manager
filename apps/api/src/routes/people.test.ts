@@ -1,4 +1,7 @@
+import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { db } from "../db";
 import { createFixture } from "../test-fixture";
 
 const f = createFixture();
@@ -169,4 +172,26 @@ test("donations are kept per year, replaced on save and private to the society",
 
   expect((await save({ items: ["gold"] })).status).toBe(400);
   expect((await f.request(url(2026, otherOrg), outsider)).status).toBe(404);
+});
+
+test("removing a person: only without money in the Caixa, and what is only theirs goes along", async () => {
+  const dup = await createPerson({ fullName: "Pessoa Duplicada", membership: { type: "active", date: "2026-01-01" } });
+  await f.request(`/api/orgs/${org}/people/${dup.id}/donations/2026`, secretary, { method: "PUT", body: { items: ["food"] } });
+  expect((await f.request(`/api/orgs/${org}/people/${dup.id}`, outsider, { method: "DELETE" })).status).toBe(403);
+  expect((await f.request(`/api/orgs/${org}/people/${dup.id}`, secretary, { method: "DELETE" })).status).toBe(200);
+  expect((await f.request(`/api/orgs/${org}/people/${dup.id}`, secretary)).status).toBe(404);
+
+  const payer = await createPerson({ fullName: "Pessoa Com Lançamento" });
+  const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Caixa teste", kind: "cash" }).returning();
+  await db.insert(schema.transactions).values({ organizationId: org, accountId: account!.id, date: "2026-03-01", direction: "in", category: "donation", amount: 1000, description: "Oferta", personId: payer.id });
+  const [tx] = await db.select().from(schema.transactions).where(eq(schema.transactions.personId, payer.id));
+  const res = await f.request(`/api/orgs/${org}/people/${payer.id}`, secretary, { method: "DELETE" });
+  expect(res.status).toBe(409);
+  expect(((await res.json()) as { error: string }).error).toBe("person_has_money");
+
+  // Depois de excluir o lançamento no Caixa, o cadastro pode ser removido; o lançamento excluído perde a ligação.
+  await db.update(schema.transactions).set({ deletedAt: new Date() }).where(eq(schema.transactions.id, tx!.id));
+  expect((await f.request(`/api/orgs/${org}/people/${payer.id}`, secretary, { method: "DELETE" })).status).toBe(200);
+  const [kept] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, tx!.id));
+  expect(kept).toMatchObject({ personId: null });
 });

@@ -1,11 +1,11 @@
 import { boardMemberSchema, mandateRoles, roleLabels, type BoardMemberInput, type MandateRole } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Trash2, Users } from "lucide-react";
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
-import { Field } from "../components/Field";
+import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
@@ -25,14 +25,14 @@ async function boardError(res: Response) {
 
 export function BoardPage() {
   const { confirm: ask, toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/board" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/diretoria" });
   const queryClient = useQueryClient();
   const session = authClient.useSession();
   const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
   // Só a diretoria atual e a eleita podem ser alteradas; as anteriores ficam para consulta.
   const editable = year === currentYear || year === currentYear + 1;
-  const [draft, setDraft] = useState<{ email: string; role: MandateRole }>({ email: "", role: "vice_president" });
+  const [draft, setDraft] = useState<{ personId: string; role: MandateRole }>({ personId: "", role: "vice_president" });
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const queryKey = ["orgs", orgId, "board", year];
 
@@ -45,23 +45,43 @@ export function BoardPage() {
     },
   });
 
+  // Só entra na diretoria quem já tem acesso (login e senha gerados na ficha da pessoa).
+  const people = useQuery({
+    queryKey: ["orgs", orgId, "people"],
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+  const withAccess = (people.data ?? []).filter((p) => p.userId);
+
   const add = useMutation({
     mutationFn: async (json: BoardMemberInput) => {
       const res = await api.orgs[":orgId"].board.$post({ param: { orgId }, json });
       if (!res.ok) throw await boardError(res);
       return res.json();
     },
-    onSuccess: async (created) => {
-      setMessage({
-        kind: "ok",
-        text: {
-          sent: `${draft.email} incluído. O convite foi enviado por e-mail.`,
-          logged: `${draft.email} incluído. O envio de e-mail não está configurado: avise a pessoa para entrar pelo site com este e-mail.`,
-          failed: `${draft.email} incluído, mas o e-mail de convite falhou. Avise a pessoa para entrar pelo site com este e-mail.`,
-        }[created.invite],
-      });
-      setDraft({ email: "", role: draft.role });
+    onSuccess: async () => {
+      setMessage(null);
+      const name = withAccess.find((p) => p.id === draft.personId)?.fullName ?? "Pessoa";
+      toast(`${name} incluído(a) na diretoria ${year}. Ela entra com o login e a senha dela.`);
+      setDraft({ personId: "", role: draft.role });
       await queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
+  });
+
+  // Trocar o cargo direto na lista: o cargo não muda o que a pessoa pode fazer, então não pede confirmação.
+  const changeRole = useMutation({
+    mutationFn: async ({ id, role }: { id: string; role: MandateRole; name: string }) => {
+      const res = await api.orgs[":orgId"].board[":id"].$patch({ param: { orgId, id }, json: { role } });
+      if (!res.ok) throw await boardError(res);
+    },
+    onSuccess: (_, { role, name }) => {
+      setMessage(null);
+      toast(`${name}: cargo alterado para ${roleLabels[role]}.`);
+      return queryClient.invalidateQueries({ queryKey });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
@@ -107,7 +127,8 @@ export function BoardPage() {
                 <thead>
                   <tr>
                     <th scope="col">Cargo</th>
-                    <th scope="col">E-mail</th>
+                    <th scope="col">Pessoa</th>
+                    <th scope="col">Login</th>
                     <th scope="col"><span className="sr-only">Ações</span></th>
                   </tr>
                 </thead>
@@ -116,15 +137,30 @@ export function BoardPage() {
                     .sort((a, b) => mandateRoles.indexOf(a.role) - mandateRoles.indexOf(b.role))
                     .map((m) => (
                       <tr key={m.id}>
-                        <td>{roleLabels[m.role]}</td>
-                        <td className="break-all">{m.email}</td>
+                        <td>
+                          {editable ? (
+                            <select
+                              className="select-sm w-auto"
+                              aria-label={`Cargo de ${m.personName ?? m.username ?? m.email}`}
+                              value={m.role}
+                              disabled={changeRole.isPending}
+                              onChange={(e) => changeRole.mutate({ id: m.id, role: e.target.value as MandateRole, name: m.personName ?? m.username ?? m.email ?? "" })}
+                            >
+                              {mandateRoles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
+                            </select>
+                          ) : (
+                            roleLabels[m.role]
+                          )}
+                        </td>
+                        <td>{m.personName || (m.name && m.name !== m.email ? m.name : "") || m.email || "—"}</td>
+                        <td className="break-all text-sm text-base-content/70">{m.username ?? m.email ?? "—"}</td>
                         <td className="text-right">
                           {editable && m.userId !== session.data?.user.id && (
                             <button
                               type="button"
                               className="btn-error btn-outline"
-                              aria-label={`Remover ${m.email} da diretoria ${year}`}
-                              onClick={() => void ask({ message: `Remover ${m.email} da diretoria ${year}?`, confirmLabel: "Remover", danger: true }).then((ok) => ok && remove.mutate(m.id))}
+                              aria-label={`Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}`}
+                              onClick={() => void ask({ message: `Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}?`, confirmLabel: "Remover", danger: true }).then((ok) => ok && remove.mutate(m.id))}
                             >
                               <Trash2 aria-hidden className="size-4" /> Remover
                             </button>
@@ -147,16 +183,25 @@ export function BoardPage() {
           <form onSubmit={submit} aria-labelledby="board-add-title" className="card card-border self-start bg-base-100">
             <div className="card-body gap-3">
               <h2 id="board-add-title" className="card-title mt-0">Incluir na diretoria {year}</h2>
-              <Field id="board-email" label="E-mail" hint="A pessoa recebe um convite neste e-mail.">
-                <input type="email" autoComplete="off" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+              <Field id="board-person" label="Pessoa" hint="Aparecem só as pessoas que já têm acesso. Para dar acesso, abra a ficha da pessoa em Pessoas e clique em “Gerar acesso”.">
+                <select value={draft.personId} onChange={(e) => setDraft({ ...draft, personId: e.target.value })}>
+                  {selectedValue}
+                  <option value="">Escolha a pessoa</option>
+                  {withAccess.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+                </select>
               </Field>
+              {people.data && withAccess.length === 0 && (
+                <p role="note" className="alert alert-info alert-soft text-sm">
+                  <span>Ninguém tem acesso ainda. Abra a ficha da pessoa em <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link> e clique em "Gerar acesso".</span>
+                </p>
+              )}
               <Field id="board-role" label="Cargo">
                 <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as MandateRole })}>
                   {mandateRoles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
                 </select>
               </Field>
               <div className="card-actions justify-end">
-                <button type="submit" disabled={add.isPending}>{add.isPending ? "Incluindo…" : "Incluir e enviar convite"}</button>
+                <button type="submit" disabled={add.isPending}>{add.isPending ? "Incluindo…" : "Incluir na diretoria"}</button>
               </div>
             </div>
           </form>

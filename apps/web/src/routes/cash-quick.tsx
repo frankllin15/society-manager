@@ -22,8 +22,8 @@ const defaultCategory: Record<Direction, TransactionCategory> = { in: "donation"
 
 /** Uma entrada ou saída por vez, pensada para o celular: sem a tabela do Caixa. */
 export function QuickCashPage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/cash/new" });
-  const search = useSearch({ from: "/authed/orgs/$orgId/cash/new" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
+  const search = useSearch({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const { year } = useOrgYear();
   const queryClient = useQueryClient();
   const fetchList = <T,>(key: string, get: () => Promise<Response>) => ({
@@ -57,7 +57,7 @@ export function QuickCashPage() {
     date: year === currentYear ? today() : `${year}-01-01`,
     accountId: "",
     personId: "",
-    activityId: search.activityId ?? "",
+    activityId: search.atividade ?? "",
     grantId: "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export function QuickCashPage() {
     <main className="mx-auto w-full max-w-md">
       <div className="breadcrumbs mb-2 py-0 text-sm">
         <ul>
-          <li><Link to="/orgs/$orgId/cash" params={{ orgId }}>Caixa</Link></li>
+          <li><Link to="/sociedades/$orgId/caixa" params={{ orgId }}>Caixa</Link></li>
           <li>Lançamento rápido</li>
         </ul>
       </div>
@@ -138,7 +138,7 @@ export function QuickCashPage() {
     return shell(
       <EmptyState
         icon={Wallet}
-        action={<Link to="/orgs/$orgId/accounts" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar conta</Link>}
+        action={<Link to="/sociedades/$orgId/contas" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar conta</Link>}
       >
         <p>Antes de lançar, cadastre pelo menos uma conta (por exemplo, a conta do banco e o dinheiro em espécie).</p>
       </EmptyState>,
@@ -170,7 +170,7 @@ export function QuickCashPage() {
           <button type="button" className="btn-primary btn-lg btn-block" onClick={another}>
             <Plus aria-hidden className="size-5" /> Lançar outro
           </button>
-          <Link to="/orgs/$orgId/cash" params={{ orgId }} className="btn btn-ghost btn-block">Ver no Caixa</Link>
+          <Link to="/sociedades/$orgId/caixa" params={{ orgId }} className="btn btn-ghost btn-block">Ver no Caixa</Link>
         </div>
       </section>,
     );
@@ -210,7 +210,7 @@ export function QuickCashPage() {
           </Field>
         </div>
 
-        <details className="collapse collapse-arrow border border-base-300" open={!!search.activityId || undefined}>
+        <details className="collapse collapse-arrow border border-base-300" open={!!search.atividade || undefined}>
           <summary className="collapse-title font-semibold">Mais detalhes (opcional)</summary>
           <div className="collapse-content grid gap-3">
             <Field id="quick-person" label="Pessoa">

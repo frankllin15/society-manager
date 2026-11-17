@@ -30,10 +30,10 @@ const engagementOrder: FeeEngagement[] = ["full", "regular", "partial", "none"];
 const titles: Record<FeeModel, string> = { monthly: "Mensalidades", annual: "Anuidades", none: "Contribuições" };
 
 export function MonthlyFeesPage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/monthly-fees" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/contribuicoes" });
   const { year } = useOrgYear();
-  const search = useSearch({ from: "/authed/orgs/$orgId/monthly-fees" });
-  const [payingFor, setPayingFor] = useState<string | null>(search.payFor ?? null);
+  const search = useSearch({ from: "/authed/sociedades/$orgId/contribuicoes" });
+  const [payingFor, setPayingFor] = useState<string | null>(search.pagar ?? null);
   const [viewing, setViewing] = useState<string | null>(null);
 
   const grid = useFeeGrid(orgId, year);
@@ -50,7 +50,7 @@ export function MonthlyFeesPage() {
       {grid.data?.feeModel === "none" && (
         <EmptyState
           icon={HandCoins}
-          action={<Link to="/orgs/$orgId/year" params={{ orgId }} className="btn">Ajustar em Parâmetros do ano</Link>}
+          action={<Link to="/sociedades/$orgId/parametros" params={{ orgId }} className="btn">Ajustar em Parâmetros do ano</Link>}
         >
           <p>Em {year}, a sociedade não cobra contribuição dos sócios. Para mudar, ajuste a contribuição em Parâmetros do ano.</p>
         </EmptyState>
@@ -60,7 +60,7 @@ export function MonthlyFeesPage() {
           {grid.data.feeModel === "monthly" && grid.data.monthlyFee === null && (
             <div role="note" className="alert alert-warning alert-soft">
               <span>O valor da mensalidade de {year} não foi cadastrado. Cadastre para o valor ser sugerido.</span>
-              <Link to="/orgs/$orgId/year" params={{ orgId }} className="btn btn-sm">Cadastrar em Parâmetros do ano</Link>
+              <Link to="/sociedades/$orgId/parametros" params={{ orgId }} className="btn btn-sm">Cadastrar em Parâmetros do ano</Link>
             </div>
           )}
 
@@ -74,7 +74,7 @@ export function MonthlyFeesPage() {
           {grid.data.rows.length === 0 ? (
             <EmptyState
               icon={Users}
-              action={<Link to="/orgs/$orgId/people" params={{ orgId }} className="btn btn-primary">Ir para Pessoas</Link>}
+              action={<Link to="/sociedades/$orgId/pessoas" params={{ orgId }} className="btn btn-primary">Ir para Pessoas</Link>}
             >
               <p>Nenhum sócio ativo em {year}. Cadastre e arrole os sócios em Pessoas.</p>
             </EmptyState>
@@ -82,7 +82,8 @@ export function MonthlyFeesPage() {
             // relative: o texto sr-only das células fica preso a esta caixa. Altura limitada para o cabeçalho ficar fixo ao rolar.
             <div className="relative max-h-[75vh] overflow-auto rounded-box border border-base-300 bg-base-100">
               <table className="table table-sm table-pin-rows w-full min-w-[56rem]">
-                <thead>
+                {/* z-20: o table-pin-rows deixa o cabeçalho em z-index 1, abaixo dos nomes fixos (z-10), que passariam por cima ao rolar. */}
+                <thead className="z-20">
                   <tr>
                     {/* Primeira coluna fixa à mão: o table-pin-cols do daisyUI fixaria todo <th>, inclusive os meses. */}
                     <th scope="col" className="sticky left-0 z-20 bg-base-100">Sócio</th>
@@ -97,7 +98,7 @@ export function MonthlyFeesPage() {
                   {grid.data.rows.map((r) => (
                     <tr key={r.personId}>
                       <th scope="row" className="sticky left-0 z-10 bg-base-100 font-normal">
-                        <Link to="/orgs/$orgId/people/$personId" params={{ orgId, personId: r.personId }}>{r.fullName}</Link>
+                        <Link to="/sociedades/$orgId/pessoas/$personId" params={{ orgId, personId: r.personId }}>{r.fullName}</Link>
                       </th>
                       {periodsOf(grid.data.feeModel).map((m) => {
                         const state = r.paid[m]
@@ -245,7 +246,7 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
             </button>
             <span className="flex gap-2">
               {/* O ano do Caixa é o do topo: um pagamento de janeiro que cobre dezembro do ano anterior está no Caixa do ano do pagamento. */}
-              <Link to="/orgs/$orgId/cash" params={{ orgId }} search={{ month: Number(p.date.slice(5, 7)) }} onClick={() => setYear(Number(p.date.slice(0, 4)))} className="btn btn-sm">
+              <Link to="/sociedades/$orgId/caixa" params={{ orgId }} search={{ mes: Number(p.date.slice(5, 7)) }} onClick={() => setYear(Number(p.date.slice(0, 4)))} className="btn btn-sm">
                 Ver no Caixa
               </Link>
               <button type="button" onClick={onDone}>Fechar</button>

@@ -241,11 +241,15 @@ export const feePaymentSchema = z.object({
 export type FeePaymentInput = z.infer<typeof feePaymentSchema>;
 
 /** Inclusão de alguém na diretoria (qualquer membro da diretoria pode incluir). */
-export const boardMemberSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email("E-mail inválido")),
-  role: z.enum(mandateRoles),
-  year: z.number().int().min(2000).max(2100),
-});
+// Pela pessoa do cadastro que já tem acesso (personId) ou, como antes, pelo e-mail (entra pelo link no e-mail).
+export const boardMemberSchema = z
+  .object({
+    personId: z.uuid().optional(),
+    email: z.string().trim().toLowerCase().pipe(z.email("E-mail inválido")).optional(),
+    role: z.enum(mandateRoles),
+    year: z.number().int().min(2000).max(2100),
+  })
+  .refine((b) => !!b.personId !== !!b.email, { message: "Escolha a pessoa", path: ["personId"] });
 export type BoardMemberInput = z.infer<typeof boardMemberSchema>;
 
 /** Tipos de comprovante aceitos e tamanho máximo do arquivo. */
@@ -260,6 +264,23 @@ export const attachmentLinkSchema = z.object({
 });
 
 /** Ficha cadastral preenchida pela própria pessoa no link público. */
+/** Login: letras sem acento, números, ponto e sublinhado (regra do Better Auth), guardado em minúsculas. */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_.]{3,30}$/, "O login deve ter de 3 a 30 letras (sem acento), números, ponto ou sublinhado. Ex.: ana.souza");
+
+/** Criar uma sociedade pelo link de criação: a sociedade, a primeira pessoa da diretoria e a senha dela. */
+export const orgSetupSchema = z.object({
+  organizationName: z.string().trim().min(3, "Informe o nome da sociedade").max(120),
+  fullName: z.string().trim().min(3, "Informe seu nome completo").max(120),
+  username: usernameSchema,
+  email: z.email("E-mail inválido").nullable().optional().or(z.literal("").transform(() => null)),
+  password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres.").max(128),
+});
+export type OrgSetupInput = z.infer<typeof orgSetupSchema>;
+
 export const registrationSchema = personSchema.extend({
   consent: z.literal(true, "É preciso concordar com o uso dos dados para enviar a ficha"),
   /** Campo invisível: pessoas não preenchem, robôs sim. */

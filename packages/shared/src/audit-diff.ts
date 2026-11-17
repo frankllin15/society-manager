@@ -15,6 +15,7 @@ export const auditEntityLabels: Record<string, string> = {
   council_grant: "Verba do Conselho",
   registration_link: "Link da ficha",
   annual_report_texts: "Textos do relatório",
+  person_access: "Acesso ao sistema",
   person_donation: "Doações do ano",
 };
 

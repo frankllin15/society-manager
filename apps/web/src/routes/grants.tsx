@@ -67,7 +67,7 @@ function GrantForm(props: { year: number; initial: Draft; submitLabel: string; p
 
 export function GrantsPage() {
   const { confirm: ask, toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/grants" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/verbas" });
   const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [editing, setEditing] = useState<string | null>(null);

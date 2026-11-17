@@ -24,7 +24,7 @@ function downloadTemplate() {
 type Parsed = { fileName: string; rows: ImportRow[]; missingColumns: string[]; ignoredColumns: string[] };
 
 export function PeopleImportPage() {
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/people/import" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/importar" });
   const queryClient = useQueryClient();
   const [parsed, setParsed] = useState<Parsed | null>(null);
 
@@ -55,7 +55,7 @@ export function PeopleImportPage() {
     <main>
       <div className="breadcrumbs mb-2 py-0 text-sm">
         <ul>
-          <li><Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas</Link></li>
+          <li><Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link></li>
           <li>Importar planilha</li>
         </ul>
       </div>
@@ -163,7 +163,7 @@ export function PeopleImportPage() {
             {run.data.skipped.length > 0 && `; ${run.data.skipped.length} já estavam cadastradas`}.
           </p>
           <p>
-            Confira em <Link to="/orgs/$orgId/people" params={{ orgId }}>Pessoas e sócios</Link>. Dados como data de nascimento podem ser completados na ficha de
+            Confira em <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas e sócios</Link>. Dados como data de nascimento podem ser completados na ficha de
             cada pessoa.
           </p>
           </div>

@@ -18,6 +18,9 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ### Base
 - [x] Login com Better Auth (link de acesso por e-mail, sem senha)
+- [x] Login e senha: login curto gerado pelo nome (ex.: ana.souza) ou e-mail; sem cadastro aberto; poucas tentativas por minuto; sessão de 30 dias; "Trocar senha" no topo
+- [x] Gerar acesso e redefinir senha na ficha da pessoa: senha provisória legível (palavra-palavra-número) que vale 7 dias, troca obrigatória no primeiro acesso, mensagem pronta para o WhatsApp; redefinir desconecta os outros aparelhos
+- [x] Esqueci a senha: entrar pelo link no e-mail e, em até 30 minutos, criar a senha nova em "Trocar senha" sem a anterior; conta só com link cria a primeira senha sem "senha atual"
 - [x] Envio real de e-mail por SMTP (link de acesso e convite da diretoria); sem SMTP, sai no console
 - [ ] Configurar o SMTP de verdade (conta de e-mail da sociedade) e testar a entrega
 - [x] Organizações e mandatos (cargo + ano), com script `grant-mandate` para o primeiro acesso
@@ -41,6 +44,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Vínculo de sócio com tipo e período: arrolar, mudar tipo (mantém histórico) e desarrolar
 - [x] Campos da ficha cadastral da UMP: endereço, profissão, quantos filhos, igreja, cargo na igreja, cargo na UMP, oficial da igreja (presbítero/diácono) e "cadastrado como doador" (sangue, medula, órgãos); em grupos como na ficha em papel (identificação, perfil, dados eclesiásticos), também na ficha pública e na área do sócio
 - [x] Doações do ano na ficha da pessoa (sangue, medula, plaqueta, roupa, alimentos, higiene, literatura, cabelo, ofertas, outras), uma lista por ano
+- [x] Remover pessoa (cadastro duplicado ou feito por engano): só sem lançamentos nem contribuições no Caixa; vínculos, presença e doações saem junto; fica no histórico
 - [x] Escolaridade detalhada (fundamental, médio e superior completo/incompleto, técnico, especialização, mestrado, doutorado, pós-doutorado); no relatório, conta nas 5 faixas da Federação pelo nível concluído
 - [x] Lista com filtro por situação (ativo, cooperador, desligado, não sócio)
 - [x] Ficha cadastral por link público (sem login), com autorização LGPD, fila de aprovação, sugestão de atualizar quem já existe, link regenerável ou desativável
@@ -121,7 +125,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ## Fase 3: Área do sócio
 
-- [x] Login do sócio: mesmo link de acesso; o sócio é reconhecido pelo e-mail do cadastro de pessoas
+- [x] Login do sócio: login e senha (ou link no e-mail); o sócio é reconhecido pela conta ligada ao cadastro (ou pelo e-mail, se ainda não tiver conta ligada)
 - [x] Minhas contribuições (mensalidade ou anuidade do ano, por período)
 - [x] Próximas atividades
 - [x] Atualização do próprio cadastro: vira ficha pendente para a diretoria aprovar (o e-mail de login não muda por ali)
@@ -129,7 +133,8 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ## Fase 4: Outras sociedades
 
-- [ ] Cadastro de nova sociedade (onboarding)
+- [x] Cadastro de nova sociedade por link de uso único (`create-org-invite`): quem abre cria a sociedade, o login e a senha e vira presidente; primeiros passos incluem "Acesso da diretoria"
+- [ ] Tela de administrador da plataforma para gerar os links de criação (hoje é por script)
 - [ ] Publicação do app OAuth do Google (verificação da marca)
 - [ ] Notificações de atividades
 - [ ] Visão consolidada da Federação (avaliar)
@@ -147,6 +152,7 @@ Premissa: quem usa pode ter pouca intimidade com tecnologia. Interface amigável
 - [x] Confirmação na própria página (no lugar da janela do navegador), com Cancelar em foco e botão que diz a ação
 - [x] Avisos de sucesso (pagamento registrado, pagamento desfeito)
 - [x] Página sem rolagem lateral no celular (tabelas largas rolam dentro do quadro)
+- [x] Endereços das telas em português (ex.: `/sociedades/…/caixa`, `/pessoas/nova`, `/entrar`, `?mes=11`); os antigos em inglês redirecionam para os novos
 
 ### Reforma visual (`docs/guia-visual.md`)
 - [x] Base de tema: fundo cinza até o fim da janela, campos com o visual do daisyUI, links com cara de botão sem sublinhado; ícones Lucide
@@ -168,6 +174,7 @@ Premissa: quem usa pode ter pouca intimidade com tecnologia. Interface amigável
 - [x] Textos dos botões com verbo + objeto ("Cadastrar pessoa", "Salvar atividade", "Salvar parâmetros de 2026", "Copiar link"...); siglas explicadas onde aparecem (ACI, CSV, LGPD)
 - [x] Lançamento rápido do Caixa pensado para o celular (Entrada/Saída, valor, descrição, categoria, data e conta numa tela só; foto do comprovante depois de lançar), com atalho no topo do Início
 - [x] Caixa em cartões no celular (mesmos campos editáveis ao toque, menu Ações e comprovantes; botão "Novo lançamento" abre o Lançamento rápido)
+- [x] Filtros por coluna no Caixa (descrição, categoria, entrada/saída, conta, pessoa, atividade, verba, comprovante; "sem pessoa/atividade/verba"), com total do filtrado e "Limpar filtros"; no celular, em bloco recolhível
 - [ ] Teste com 2 ou 3 pessoas da diretoria (registrar mensalidade, lançar despesa com comprovante, gerar relatório)
 
 ## Infra e qualidade (contínuo)

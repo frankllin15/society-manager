@@ -52,7 +52,7 @@ export function HomePage() {
               {mandates.data.map((m) => (
                 <li key={`${m.organizationId}-${m.year}`} className="list-row items-center">
                   {m.year === currentYear ? (
-                    <Link to="/orgs/$orgId" params={{ orgId: m.organizationId }} className="font-semibold">{m.organizationName}</Link>
+                    <Link to="/sociedades/$orgId" params={{ orgId: m.organizationId }} className="font-semibold">{m.organizationName}</Link>
                   ) : (
                     <span className="font-semibold">{m.organizationName}</span>
                   )}
@@ -69,7 +69,7 @@ export function HomePage() {
             <ul className="list rounded-box border border-base-300 bg-base-100">
               {memberships.data.map((m) => (
                 <li key={m.organizationId} className="list-row items-center">
-                  <Link to="/member/$orgId" params={{ orgId: m.organizationId }} className="font-semibold">{m.organizationName}</Link>
+                  <Link to="/socio/$orgId" params={{ orgId: m.organizationId }} className="font-semibold">{m.organizationName}</Link>
                   <span className="text-sm text-base-content/70">
                     {m.people.map((p) => (p.membershipType ? membershipTypeLabels[p.membershipType] : "não sócio")).join(", ")}
                   </span>

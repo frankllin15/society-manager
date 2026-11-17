@@ -1,10 +1,12 @@
 import { schema } from "@sm/db";
 import { membershipChangeSchema, membershipLeaveSchema, nameKey, openMembership, personDonationSchema, personSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
+import { setPassword } from "../auth";
+import { isNoEmail, noEmailFor, readablePassword, usernameFromName } from "../passwords";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 
@@ -16,6 +18,38 @@ const importSchema = z.object({ people: z.array(createSchema).min(1).max(500) })
 
 const personWhere = (orgId: string, id: string) =>
   and(eq(schema.people.organizationId, orgId), eq(schema.people.id, id));
+
+/** Dias que a senha provisória vale; depois disso a diretoria gera outra. */
+export const tempPasswordDays = 7;
+
+type Tx0 = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Login livre a partir do sugerido: ana.souza, ana.souza2, ana.souza3... */
+async function freeUsername(tx: Tx0, base: string) {
+  const taken = new Set(
+    (await tx.select({ username: schema.authUsers.username }).from(schema.authUsers).where(sql`${schema.authUsers.username} like ${`${base}%`}`)).map((u) => u.username),
+  );
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}${n}`)) n++;
+  return `${base}${n}`;
+}
+
+/** Situação do acesso da pessoa, sem nada da senha. */
+async function accessOf(userId: string | null) {
+  if (!userId) return null;
+  const [user] = await db
+    .select({
+      username: schema.authUsers.username,
+      email: schema.authUsers.email,
+      mustChangePassword: schema.authUsers.mustChangePassword,
+      tempPasswordExpiresAt: schema.authUsers.tempPasswordExpiresAt,
+    })
+    .from(schema.authUsers)
+    .where(eq(schema.authUsers.id, userId));
+  if (!user) return null;
+  return { ...user, email: isNoEmail(user.email) ? null : user.email };
+}
 
 const donationParam = idParam.extend({ year: z.coerce.number().int().min(2000).max(2100) });
 const donationWhere = (orgId: string, personId: string, year: number) =>
@@ -87,7 +121,109 @@ export const peopleRoutes = new Hono<TenantEnv>()
     const { id } = c.req.valid("param");
     const [person] = await db.select().from(schema.people).where(personWhere(orgId, id));
     if (!person) return c.json({ error: "not_found" }, 404);
-    return c.json({ ...person, memberships: await membershipsOf(orgId, id) });
+    return c.json({ ...person, memberships: await membershipsOf(orgId, id), access: await accessOf(person.userId) });
+  })
+
+  // Remover o cadastro (ex.: pessoa cadastrada duas vezes). Quem tem lançamento ou contribuição no Caixa fica:
+  // apagar quebraria o histórico financeiro. Nesse caso, o certo é desarrolar.
+  .delete("/:id", zValidator("param", idParam), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { id } = c.req.valid("param");
+    const result = await db.transaction(async (tx) => {
+      const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
+      if (!person) return { error: "not_found" as const };
+      // Só contam os lançamentos que ainda estão no Caixa; os excluídos ficam guardados só para o histórico.
+      const [money] = await tx
+        .select({ n: count() })
+        .from(schema.transactions)
+        .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.personId, id), isNull(schema.transactions.deletedAt)));
+      const [fees] = await tx.select({ n: count() }).from(schema.feeCoverages).where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.personId, id)));
+      if (money!.n > 0 || fees!.n > 0) return { error: "person_has_money" as const };
+
+      // O que é só desta pessoa sai junto; a ficha recebida que a criou continua, sem a ligação.
+      const memberships = await tx.delete(schema.memberships).where(and(eq(schema.memberships.organizationId, orgId), eq(schema.memberships.personId, id))).returning();
+      for (const m of memberships) {
+        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: m.id, action: "delete", before: m });
+      }
+      await tx.delete(schema.activityAttendance).where(and(eq(schema.activityAttendance.organizationId, orgId), eq(schema.activityAttendance.personId, id)));
+      await tx.delete(schema.personDonations).where(and(eq(schema.personDonations.organizationId, orgId), eq(schema.personDonations.personId, id)));
+      // Lançamentos já excluídos perdem a ligação (o histórico guarda a cópia completa deles).
+      await tx
+        .update(schema.transactions)
+        .set({ personId: null })
+        .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.personId, id), isNotNull(schema.transactions.deletedAt)));
+      await tx.update(schema.registrationRequests).set({ personId: null }).where(and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.personId, id)));
+      await tx.delete(schema.people).where(eq(schema.people.id, id));
+      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: id, action: "delete", before: person });
+      return { ok: true as const };
+    });
+    if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
+    return c.json(result);
+  })
+
+  // Gerar acesso (primeira vez) ou redefinir a senha: devolve o login e uma senha provisória legível, mostrada uma vez só.
+  .post("/:id/access", zValidator("param", idParam), async (c) => {
+    const { orgId, mandate } = c.var;
+    const { id } = c.req.valid("param");
+    const result = await db.transaction(async (tx) => {
+      const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
+      if (!person) return { error: "not_found" as const };
+      // A própria senha se troca em "Trocar minha senha", que pede a senha atual.
+      if (person.userId === mandate.userId) return { error: "own_access" as const };
+
+      let userId = person.userId;
+      if (!userId) {
+        // Quem já entrou pelo link no e-mail tem conta: reaproveita, em vez de criar outra.
+        const [byEmail] = person.email
+          ? await tx.select().from(schema.authUsers).where(sql`lower(${schema.authUsers.email}) = ${person.email.toLowerCase()}`)
+          : [];
+        if (byEmail) {
+          // Cadastro com o e-mail de quem está pedindo: seria redefinir a própria senha por outro caminho.
+          if (byEmail.id === mandate.userId) return { error: "own_access" as const };
+          const [taken] = await tx.select({ id: schema.people.id }).from(schema.people).where(and(eq(schema.people.organizationId, orgId), eq(schema.people.userId, byEmail.id)));
+          if (taken) return { error: "email_in_use" as const };
+          userId = byEmail.id;
+        } else {
+          userId = crypto.randomUUID();
+          const login = await freeUsername(tx, usernameFromName(person.fullName));
+          // E-mail do cadastro feito pela diretoria: já vale como verificado. Sem isso, o primeiro login pelo link
+          // no e-mail apagaria a senha que a pessoa criou (proteção do Better Auth contra conta de e-mail alheio).
+          await tx.insert(schema.authUsers).values({
+            id: userId,
+            name: person.fullName,
+            email: person.email?.toLowerCase() ?? noEmailFor(login),
+            emailVerified: !!person.email,
+            username: login,
+            displayUsername: login,
+          });
+        }
+        await tx.update(schema.people).set({ userId, updatedAt: new Date() }).where(eq(schema.people.id, person.id));
+      }
+
+      const [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.id, userId));
+      let login = user!.username;
+      if (!login) {
+        login = await freeUsername(tx, usernameFromName(person.fullName));
+        await tx.update(schema.authUsers).set({ username: login, displayUsername: login }).where(eq(schema.authUsers.id, userId));
+      }
+      const password = readablePassword();
+      const expiresAt = new Date(Date.now() + tempPasswordDays * 24 * 60 * 60 * 1000);
+      await setPassword(tx, userId, password, { expiresAt });
+      // Redefinir derruba as sessões abertas: quem estava usando a senha antiga precisa entrar de novo.
+      await tx.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
+      const reset = person.userId !== null;
+      await audit(tx, {
+        organizationId: orgId,
+        userId: mandate.userId,
+        entity: "person_access",
+        entityId: person.id,
+        action: reset ? "update" : "create",
+        after: { username: login, personId: person.id, temporaryUntil: expiresAt.toISOString() },
+      });
+      return { username: login, password, expiresAt: expiresAt.toISOString(), reset };
+    });
+    if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
+    return c.json(result);
   })
 
   .post("/", zValidator("json", createSchema), async (c) => {

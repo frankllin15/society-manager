@@ -78,7 +78,7 @@ function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
   return (
     <div className="breadcrumbs mb-2 py-0 text-sm">
       <ul>
-        <li><Link to="/orgs/$orgId/activities" params={{ orgId }}>Atividades</Link></li>
+        <li><Link to="/sociedades/$orgId/atividades" params={{ orgId }}>Atividades</Link></li>
         <li>{current}</li>
       </ul>
     </div>
@@ -87,7 +87,7 @@ function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
 
 export function NewActivityPage() {
   const { toast } = useFeedback();
-  const { orgId } = useParams({ from: "/authed/orgs/$orgId/activities/new" });
+  const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/nova" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
@@ -102,7 +102,7 @@ export function NewActivityPage() {
     onSuccess: async (row) => {
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] });
       toast("Atividade cadastrada. Agora dá para marcar a presença e ver os gastos dela.");
-      navigate({ to: "/orgs/$orgId/activities/$activityId", params: { orgId, activityId: row.id } });
+      navigate({ to: "/sociedades/$orgId/atividades/$activityId", params: { orgId, activityId: row.id } });
     },
   });
 
@@ -135,7 +135,7 @@ export function NewActivityPage() {
 
 export function ActivityPage() {
   const { confirm: ask, toast } = useFeedback();
-  const { orgId, activityId } = useParams({ from: "/authed/orgs/$orgId/activities/$activityId" });
+  const { orgId, activityId } = useParams({ from: "/authed/sociedades/$orgId/atividades/$activityId" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "activity", activityId];
@@ -187,7 +187,7 @@ export function ActivityPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] });
       toast("Atividade excluída.");
-      navigate({ to: "/orgs/$orgId/activities", params: { orgId } });
+      navigate({ to: "/sociedades/$orgId/atividades", params: { orgId } });
     },
   });
 
@@ -303,7 +303,7 @@ export function ActivityPage() {
           </>
         )}
         <div className="card-actions mt-2">
-          <Link to="/orgs/$orgId/cash/new" params={{ orgId }} search={{ activityId }} className="btn btn-sm">
+          <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} search={{ atividade: activityId }} className="btn btn-sm">
             <Plus aria-hidden className="size-4" /> Lançar gasto ou entrada desta atividade
           </Link>
         </div>
