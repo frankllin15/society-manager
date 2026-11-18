@@ -14,13 +14,20 @@ const stateClass = { done: "badge-success", running: "badge-warning", waiting: "
 export function ElectionPanelPage() {
   const { orgId, electionId } = useParams({ from: "/authed/sociedades/$orgId/eleicoes/$electionId/" });
   const election = useElection(orgId, electionId, { live: true });
+  const [chosen, setChosen] = useState<string>();
+  // Etapa aberta (até por outro aparelho) vira o cargo em condução e continua sendo depois de fechar, para confirmar o eleito.
+  const stageOffice = election.data?.stage?.officeId;
+  if (stageOffice && stageOffice !== chosen) setChosen(stageOffice);
   if (election.isPending) return <Loading />;
   if (election.isError) return <p role="alert" className="alert alert-error alert-soft">{election.error.message}</p>;
   const s = election.data;
+  // Cargo em condução: o da etapa aberta; senão o último conduzido/escolhido; senão o já começado; senão o primeiro pendente.
+  const pending = s.offices.filter((o) => o.state !== "done");
+  const focus = pending.find((o) => o.id === (stageOffice ?? chosen)) ?? pending.find((o) => o.started) ?? pending[0];
   return (
     <div className="grid gap-6">
-      <NowBanner s={s} orgId={orgId} />
-      {s.offices.map((o) => <OfficeCard key={o.id} s={s} office={o} orgId={orgId} />)}
+      <NowBanner s={s} orgId={orgId} focus={focus} />
+      {s.offices.map((o) => <OfficeCard key={o.id} s={s} office={o} orgId={orgId} focus={o === focus} onChoose={() => setChosen(o.id)} />)}
       {s.offices.some((o) => o.elected && o.mandateRole) && <BoardLaunch s={s} orgId={orgId} />}
     </div>
   );
@@ -79,25 +86,77 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
   );
 }
 
-// Faixa "Agora": a etapa aberta, quantos já enviaram e quem falta, ou o próximo passo.
-function NowBanner({ s, orgId }: { s: ElectionState; orgId: string }) {
+// Faixa "Agora": o único lugar com a próxima ação da mesa — abrir, encerrar ou confirmar o eleito.
+function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus?: ElectionOffice }) {
   const act = useElectionAction(orgId);
   const { confirm } = useFeedback();
+  const [pick, setPick] = useState("");
   const param = { orgId, id: s.election.id };
   const stage = s.stage;
 
   if (!stage) {
-    const next = s.offices.find((o) => o.state !== "done");
-    const text = !s.offices.length
-      ? "Cadastre os cargos na aba Cadastro."
-      : !next
-        ? "Todos os cargos estão preenchidos. Confira o Relatório."
-        : s.quorum.present === 0
-          ? "Ninguém credenciado ainda. Entregue os códigos: ao entrar com o código, a pessoa fica presente."
-          : `Próximo passo: ${next.name} — ${nextStep(next)}.`;
-    return (
+    const info = (text: string) => (
       <section aria-label="Agora" className="alert alert-info alert-soft">
         <span>{text}</span>
+      </section>
+    );
+    if (!s.offices.length) return info("Cadastre os cargos na aba Cadastro.");
+    if (!focus) return info(s.offices.some((o) => o.mandateRole) ? "Todos os cargos estão preenchidos. Lance os eleitos na Diretoria, abaixo, e confira o Relatório." : "Todos os cargos estão preenchidos. Confira o Relatório.");
+    const office = focus;
+    const next = nextAction(s, office);
+    // Confirmar o eleito não depende de presentes; abrir etapa sem ninguém, sim.
+    if (s.quorum.present === 0 && next.kind !== "elect") return info("Ninguém credenciado ainda. Entregue os códigos: ao entrar com o código, a pessoa fica presente.");
+    const picked = next.kind === "elect" ? next.candidates.find((c) => c.id === pick) : undefined;
+    const offices = api.orgs[":orgId"].elections[":id"].offices[":officeId"];
+    const officeParam = { ...param, officeId: office.id };
+    async function elect(id: string, name: string) {
+      if (!(await confirm({ title: `Confirmar ${name} como eleito(a) para ${office.name}?`, message: "Antes, confirme que a pessoa aceitou o cargo.", confirmLabel: "Confirmar eleito" }))) return;
+      act.mutate({ ok: "Eleito confirmado", call: () => offices.elect.$post({ param: officeParam, json: { voterId: id } }) });
+    }
+    return (
+      <section aria-labelledby="now-title" className="card border-2 border-primary bg-base-100">
+        <div className="card-body gap-3">
+          <p className="m-0 text-sm text-base-content/70">Próximo passo</p>
+          <h2 id="now-title" className="m-0">{office.name} · {next.title}</h2>
+          <p className="m-0">{next.hint}</p>
+          <div className="card-actions">
+            {next.kind === "nominations" && (
+              <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => act.mutate({ ok: "Indicações abertas", call: () => offices.nominations.open.$post({ param: officeParam }) })}>
+                Abrir indicações
+              </button>
+            )}
+            {next.kind === "round" && (
+              <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => act.mutate({ ok: "Escrutínio aberto", call: () => offices.rounds.$post({ param: officeParam }) })}>
+                Abrir {next.number}º escrutínio
+              </button>
+            )}
+            {next.kind === "elect" &&
+              (next.candidates.length <= 4 ? (
+                next.candidates.map((c) => (
+                  <button key={c.id} type="button" className="btn-success" disabled={act.isPending} onClick={() => elect(c.id, c.name)}>
+                    Confirmar {c.name}
+                  </button>
+                ))
+              ) : (
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (picked) elect(picked.id, picked.name);
+                  }}
+                >
+                  <label className="grid gap-1">
+                    Eleito(a)
+                    <select className="w-auto" value={picked?.id ?? ""} onChange={(e) => setPick(e.target.value)}>
+                      <option value="">Escolha…</option>
+                      {next.candidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </label>
+                  <button type="submit" className="btn-success" disabled={!picked || act.isPending}>Confirmar eleito</button>
+                </form>
+              ))}
+          </div>
+        </div>
       </section>
     );
   }
@@ -142,26 +201,48 @@ function NowBanner({ s, orgId }: { s: ElectionState; orgId: string }) {
   );
 }
 
-function nextStep(o: ElectionOffice) {
+type Next =
+  | { kind: "nominations" | "stuck"; title: string; hint: string }
+  | { kind: "round"; number: number; title: string; hint: string }
+  | { kind: "elect"; candidates: { id: string; name: string }[]; title: string; hint: string };
+
+// Mesmas regras da API: indicações → aceites → até 3 escrutínios → eleito.
+function nextAction(s: ElectionState, o: ElectionOffice): Next {
   const last = o.rounds.at(-1);
-  if (o.maxNominations > 0 && !o.nominationStatus) return "abrir as indicações";
-  if (o.nominationStatus === "closed" && !o.rounds.length) return "registrar os aceites e abrir o 1º escrutínio";
-  if (!last) return "abrir o 1º escrutínio";
-  if (last.result?.elected || boardDecides(last.result ?? { elected: null }, o.rule, last.number)) return "confirmar o eleito";
-  return `abrir o ${last.number + 1}º escrutínio`;
+  const r = last?.result;
+  if (o.maxNominations > 0 && !o.nominationStatus) return { kind: "nominations", title: "indicações", hint: "Os presentes indicam nomes pelo celular. Depois, a mesa registra quem aceitou." };
+  const decided = !!last && !!r && (!!r.elected || boardDecides(r, o.rule, last.number));
+  if (last && r && decided) {
+    const eligible = new Set(s.eligible.map((v) => v.id));
+    const candidates = r.lines.filter((l) => (!r.elected || l.id === r.elected) && eligible.has(l.id));
+    if (candidates.length)
+      return r.elected
+        ? { kind: "elect", candidates, title: "confirmar o eleito", hint: `${candidates[0]!.name} venceu o ${last.number}º escrutínio. Confirme que aceitou o cargo.` }
+        : { kind: "elect", candidates, title: "a mesa decide", hint: "Sem vencedor pela regra: a mesa escolhe entre os candidatos." };
+    // Quem venceu já foi eleito(a) em outro cargo ou deixou de ser votável: a API não confirma, então segue para novo escrutínio.
+  }
+  const number = o.rounds.length + 1;
+  if (number > 3) return { kind: "stuck", title: "limite de escrutínios", hint: "Ninguém que possa assumir venceu em 3 escrutínios. Em Mais ações, no cargo abaixo, refaça o cargo do zero." };
+  const hint = !last
+    ? o.maxNominations > 0
+      ? "Antes, registre no cargo, abaixo, quem aceitou a indicação: só eles entram na cédula."
+      : "Todos os elegíveis entram na cédula."
+    : decided
+      ? `Quem venceu o ${last.number}º escrutínio não pode mais ser eleito(a) (já eleito(a) em outro cargo ou marcado como não votável). Abra um novo escrutínio sem essa pessoa.`
+      : `Ninguém alcançou a maioria no ${last.number}º escrutínio.${number <= 2 ? " Se preciso, inclua candidatos no cargo, abaixo." : " Concorrem só os finalistas."}`;
+  return { kind: "round", number, title: `${number}º escrutínio`, hint };
 }
 
-function OfficeCard({ s, office: o, orgId }: { s: ElectionState; office: ElectionOffice; orgId: string }) {
+function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState; office: ElectionOffice; orgId: string; focus: boolean; onChoose: () => void }) {
   const act = useElectionAction(orgId);
   const { confirm } = useFeedback();
   const [include, setInclude] = useState("");
   const param = { orgId, id: s.election.id, officeId: o.id };
   const offices = api.orgs[":orgId"].elections[":id"].offices[":officeId"];
-  const busy = !!s.stage;
   const last = o.rounds.at(-1);
   const roundOpen = last?.open ?? false;
-  const canNominate = !o.elected && o.maxNominations > 0 && !o.nominationStatus && !busy;
-  const canRound = !o.elected && !busy && (o.rounds.length || 0) < 3 && (o.maxNominations === 0 || o.nominationStatus === "closed") && !(last && !last.open && last.result?.elected);
+  // Aceites e inclusões valem em qualquer cargo sem eleito, menos durante o escrutínio dele (como na API).
+  const editable = !o.elected && !roundOpen;
   const notCandidates = s.eligible.filter((v) => !o.candidacies.some((k) => k.voterId === v.id && k.status === "accepted"));
   const steps = [...(o.maxNominations > 0 ? ["Indicação"] : []), "1º escrutínio", "2º escrutínio", "3º escrutínio", "Eleito"];
   const reached = (o.maxNominations > 0 && o.nominationStatus ? 1 : 0) + o.rounds.length + (o.elected ? 1 : 0);
@@ -172,89 +253,96 @@ function OfficeCard({ s, office: o, orgId }: { s: ElectionState; office: Electio
     act.mutate({ ok: `${name}: ${next === "accepted" ? "aceitou" : next === "declined" ? "declinou" : "sem resposta"}`, call: () => offices.candidacies[":voterId"].$put({ param: { ...param, voterId }, json: { status: next } }) });
   }
 
+  const record = (
+    <>
+      {o.candidacies.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="table table-sm">
+            <caption className="text-left font-semibold">Indicados e aceites</caption>
+            <thead>
+              <tr>
+                <th scope="col">Nome</th>
+                <th scope="col">Indicações</th>
+                <th scope="col">Resposta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {o.candidacies.map((k) => (
+                <tr key={k.voterId}>
+                  <td>{k.name}</td>
+                  <td className="tabular-nums">{k.nominations || "incluído pela mesa"}</td>
+                  <td className="flex flex-wrap gap-1">
+                    {editable ? (
+                      <>
+                        <button type="button" className={k.status === "accepted" ? "btn-success" : "btn-outline"} aria-pressed={k.status === "accepted"} onClick={() => setStatus(k.voterId, k.status, "accepted", k.name)}>Aceitou</button>
+                        <button type="button" className={k.status === "declined" ? "btn-error" : "btn-outline"} aria-pressed={k.status === "declined"} onClick={() => setStatus(k.voterId, k.status, "declined", k.name)}>Declinou</button>
+                      </>
+                    ) : (
+                      <span>{{ pending: "sem resposta", accepted: "aceitou", declined: "declinou" }[k.status]}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {editable && o.nominationStatus === "closed" && !o.rounds.length && <p className="text-sm text-base-content/70">Só quem aceitou entra na cédula. Pergunte a cada indicado e registre a resposta.</p>}
+        </div>
+      )}
+      {o.rounds.filter((r) => r.result).map((r) => <RoundResult key={r.id} office={o} round={r} />)}
+    </>
+  );
+
   return (
-    <section aria-labelledby={`office-${o.id}`} className="card card-border bg-base-100">
+    <section aria-labelledby={`office-${o.id}`} className={`card bg-base-100 ${focus ? "border-2 border-primary" : "card-border"}`}>
       <div className="card-body gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={`office-${o.id}`} className="m-0">{o.name}</h2>
-          <span className="flex items-center gap-2 text-sm">
+          <span className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-base-content/70">{electionRuleLabels[o.rule]}</span>
+            {focus && <span className="badge badge-primary">Em condução</span>}
             <span className={`badge ${stateClass[o.state]}`}>{stateLabel[o.state]}</span>
+            {!focus && !o.elected && !s.stage && (
+              <button type="button" className="btn-outline btn-sm" onClick={onChoose}>Conduzir este cargo</button>
+            )}
           </span>
         </div>
-        <ul className="steps steps-horizontal w-full overflow-x-auto text-xs" aria-label="Etapas do cargo">
-          {steps.map((st, i) => <li key={st} className={`step ${i < reached ? "step-primary" : ""}`}>{st}</li>)}
-        </ul>
 
-        {o.elected && (
-          <p className="flex items-center gap-2 text-lg font-semibold text-success">
-            <CheckCircle2 aria-hidden className="size-6" /> Eleito(a): {o.elected.name}
-          </p>
+        {o.elected ? (
+          <>
+            <p className="flex items-center gap-2 text-lg font-semibold text-success">
+              <CheckCircle2 aria-hidden className="size-6" /> Eleito(a): {o.elected.name}
+            </p>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-base-content/70">Ver indicações e apuração</summary>
+              <div className="mt-2 grid gap-4">{record}</div>
+            </details>
+          </>
+        ) : (
+          <>
+            <ul className="steps steps-horizontal w-full overflow-x-auto text-xs" aria-label="Etapas do cargo">
+              {steps.map((st, i) => <li key={st} className={`step ${i < reached ? "step-primary" : ""}`}>{st}</li>)}
+            </ul>
+            {record}
+          </>
         )}
 
-        {o.candidacies.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="table table-sm">
-              <caption className="text-left font-semibold">Indicados e aceites</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Nome</th>
-                  <th scope="col">Indicações</th>
-                  <th scope="col">Resposta</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.candidacies.map((k) => (
-                  <tr key={k.voterId}>
-                    <td>{k.name}</td>
-                    <td className="tabular-nums">{k.nominations || "incluído pela mesa"}</td>
-                    <td className="flex flex-wrap gap-1">
-                      {!o.elected && !roundOpen ? (
-                        <>
-                          <button type="button" className={k.status === "accepted" ? "btn-success" : "btn-outline"} aria-pressed={k.status === "accepted"} onClick={() => setStatus(k.voterId, k.status, "accepted", k.name)}>Aceitou</button>
-                          <button type="button" className={k.status === "declined" ? "btn-error" : "btn-outline"} aria-pressed={k.status === "declined"} onClick={() => setStatus(k.voterId, k.status, "declined", k.name)}>Declinou</button>
-                        </>
-                      ) : (
-                        <span>{{ pending: "sem resposta", accepted: "aceitou", declined: "declinou" }[k.status]}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {o.nominationStatus === "closed" && !o.rounds.length && <p className="text-sm text-base-content/70">Só quem aceitou entra na cédula. Pergunte a cada indicado e registre a resposta.</p>}
-          </div>
-        )}
-
-        {o.rounds.filter((r) => r.result).map((r) => <RoundResult key={r.id} s={s} office={o} round={r} orgId={orgId} isLast={r === last} />)}
-
-        {!o.elected && (
-          <div className="flex flex-wrap items-end gap-2">
-            {canNominate && <button type="button" className="btn-primary" onClick={() => act.mutate({ ok: "Indicações abertas", call: () => offices.nominations.open.$post({ param }) })}>Abrir indicações</button>}
-            {canRound && (
-              <button type="button" className="btn-primary" onClick={() => act.mutate({ ok: "Escrutínio aberto", call: () => offices.rounds.$post({ param }) })}>
-                Abrir {o.rounds.length + 1}º escrutínio
-              </button>
-            )}
-            {o.rounds.length < 2 && !roundOpen && !last?.result?.elected && (o.maxNominations === 0 || o.nominationStatus === "closed") && notCandidates.length > 0 && (
-              <form
-                className="flex flex-wrap items-end gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (include) act.mutate({ ok: "Candidato incluído", call: () => offices.candidates.$post({ param, json: { voterId: include } }) }, { onSuccess: () => setInclude("") });
-                }}
-              >
-                <label className="grid gap-1">
-                  Incluir candidato
-                  <select className="w-auto" value={include} onChange={(e) => setInclude(e.target.value)}>
-                    <option value="">Escolha…</option>
-                    {notCandidates.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                  </select>
-                </label>
-                <button type="submit" className="btn-outline" disabled={!include}>Incluir</button>
-              </form>
-            )}
-          </div>
+        {editable && o.rounds.length < 2 && !last?.result?.elected && (o.maxNominations === 0 || o.nominationStatus === "closed") && notCandidates.length > 0 && (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (include) act.mutate({ ok: "Candidato incluído", call: () => offices.candidates.$post({ param, json: { voterId: include } }) }, { onSuccess: () => setInclude("") });
+            }}
+          >
+            <label className="grid gap-1">
+              Incluir candidato
+              <select className="w-auto" value={include} onChange={(e) => setInclude(e.target.value)}>
+                <option value="">Escolha…</option>
+                {notCandidates.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="btn-outline" disabled={!include}>Incluir</button>
+          </form>
         )}
 
         {o.started && (
@@ -277,20 +365,9 @@ function OfficeCard({ s, office: o, orgId }: { s: ElectionState; office: Electio
   );
 }
 
-function RoundResult({ s, office: o, round: r, orgId, isLast }: { s: ElectionState; office: ElectionOffice; round: ElectionOffice["rounds"][number]; orgId: string; isLast: boolean }) {
-  const act = useElectionAction(orgId);
-  const { confirm } = useFeedback();
+function RoundResult({ office: o, round: r }: { office: ElectionOffice; round: ElectionOffice["rounds"][number] }) {
   const result = r.result!;
   const majority = o.rule === "absolute" && r.number < 3 ? absoluteMajority(result.total) : null;
-  const decides = boardDecides(result, o.rule, r.number);
-  const canElect = isLast && !o.elected && !s.stage;
-  const eligible = new Set(s.eligible.map((v) => v.id));
-
-  async function elect(id: string, name: string) {
-    if (!(await confirm({ title: `Confirmar ${name} como eleito(a) para ${o.name}?`, message: "Antes, confirme que a pessoa aceitou o cargo.", confirmLabel: "Confirmar eleito" }))) return;
-    act.mutate({ ok: "Eleito confirmado", call: () => api.orgs[":orgId"].elections[":id"].offices[":officeId"].elect.$post({ param: { orgId, id: s.election.id, officeId: o.id }, json: { voterId: id } }) });
-  }
-
   return (
     <div className="overflow-x-auto">
       <table className="table table-sm">
@@ -303,7 +380,6 @@ function RoundResult({ s, office: o, round: r, orgId, isLast }: { s: ElectionSta
             <th scope="col">Candidato</th>
             <th scope="col" className="text-right">Votos</th>
             <th scope="col" className="text-right">%</th>
-            {canElect && <th scope="col"><span className="sr-only">Ação</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -312,22 +388,10 @@ function RoundResult({ s, office: o, round: r, orgId, isLast }: { s: ElectionSta
               <td>{l.name}{l.id === result.elected && " (venceu)"}</td>
               <td className="text-right tabular-nums">{l.votes}</td>
               <td className="text-right tabular-nums">{pct(l.votes, result.total)}%</td>
-              {canElect && (
-                <td className="text-right">
-                  {(l.id === result.elected || decides) && eligible.has(l.id) && (
-                    <button type="button" className="btn-success" onClick={() => elect(l.id, l.name)}>Confirmar eleito</button>
-                  )}
-                </td>
-              )}
             </tr>
           ))}
         </tbody>
       </table>
-      {isLast && !result.elected && (
-        <p className="text-sm text-base-content/70">
-          {decides ? "Sem vencedor pela regra: a mesa decide entre os candidatos." : r.number < 3 ? `Ninguém alcançou a maioria. Abra o ${r.number + 1}º escrutínio.` : ""}
-        </p>
-      )}
     </div>
   );
 }
