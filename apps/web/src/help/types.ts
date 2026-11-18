@@ -12,5 +12,7 @@ export interface HelpTopic {
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     help?: HelpTopic;
+    /** Tela cheia, sem a faixa do topo (votação no celular e telão). */
+    bare?: boolean;
   }
 }

@@ -6,6 +6,7 @@ import {
   donorRegistries,
   duesBases,
   educationLevels,
+  electionRules,
   feeModels,
   mandateRoles,
   maritalStatuses,
@@ -14,7 +15,7 @@ import {
   transactionCategoryKeys,
 } from "@sm/shared";
 import { sql } from "drizzle-orm";
-import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -377,4 +378,155 @@ export const councilGrants = pgTable(
     ...timestamps,
   },
   (t) => [index("council_grants_org_year_idx").on(t.organizationId, t.year)],
+);
+
+// ---------- Votação (módulo portado do SisVoto) ----------
+// As tabelas internas de uma eleição usam cascata: excluir a eleição ou "refazer o cargo" apaga as etapas dependentes.
+export const electionRule = pgEnum("election_rule", electionRules);
+export const nominationStatus = pgEnum("nomination_status", ["open", "closed"]);
+export const candidacyStatus = pgEnum("candidacy_status", ["pending", "accepted", "declined"]);
+export const electionEventKind = pgEnum("election_event_kind", ["voting", "registry", "check_in"]);
+
+export const elections = pgTable(
+  "elections",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    // Quem é sócio ativo nesta data entra na lista de eleitores.
+    referenceDate: date("reference_date").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("elections_org_idx").on(t.organizationId)],
+);
+
+export const electionVoters = pgTable(
+  "election_voters",
+  {
+    id: id(),
+    organizationId: orgId(),
+    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    // Pessoa excluída do cadastro: o eleitor continua na eleição com o nome guardado.
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    // Foto do nome na inclusão: a ata de uma eleição antiga não muda se a pessoa for renomeada.
+    name: text("name").notNull(),
+    // Único no banco todo: a tela de votação não sabe a sociedade nem a eleição.
+    code: text("code").notNull().unique(),
+    canBeElected: boolean("can_be_elected").notNull().default(true),
+    present: boolean("present").notNull().default(false),
+  },
+  (t) => [index("election_voters_election_idx").on(t.electionId), unique().on(t.electionId, t.personId)],
+);
+
+export const electionOffices = pgTable(
+  "election_offices",
+  {
+    id: id(),
+    organizationId: orgId(),
+    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull(),
+    rule: electionRule("rule").notNull().default("absolute"),
+    // 0 = sem etapa de indicação: todos os elegíveis concorrem.
+    maxNominations: integer("max_nominations").notNull().default(3),
+    // null = indicação não iniciada.
+    nominationStatus: nominationStatus("nomination_status"),
+    electedVoterId: uuid("elected_voter_id").references(() => electionVoters.id),
+    electedAt: timestamp("elected_at", { withTimezone: true }),
+    // Cargo da diretoria em que o eleito é lançado.
+    mandateRole: mandateRole("mandate_role"),
+  },
+  (t) => [
+    index("election_offices_election_idx").on(t.electionId),
+    unique().on(t.electionId, t.mandateRole),
+    unique().on(t.electionId, t.electedVoterId),
+    // Uma indicação aberta por vez em cada eleição.
+    uniqueIndex("election_offices_one_open_nomination_idx").on(t.electionId).where(sql`nomination_status = 'open'`),
+  ],
+);
+
+export const electionNominations = pgTable(
+  "election_nominations",
+  {
+    officeId: uuid("office_id").notNull().references(() => electionOffices.id, { onDelete: "cascade" }),
+    nominatorId: uuid("nominator_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    nomineeId: uuid("nominee_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.officeId, t.nominatorId, t.nomineeId] })],
+);
+
+// Só "accepted" entra na cédula.
+export const electionCandidacies = pgTable(
+  "election_candidacies",
+  {
+    officeId: uuid("office_id").notNull().references(() => electionOffices.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    status: candidacyStatus("status").notNull().default("pending"),
+  },
+  (t) => [primaryKey({ columns: [t.officeId, t.voterId] })],
+);
+
+export const electionRounds = pgTable(
+  "election_rounds",
+  {
+    id: id(),
+    organizationId: orgId(),
+    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    officeId: uuid("office_id").notNull().references(() => electionOffices.id, { onDelete: "cascade" }),
+    number: smallint("number").notNull(),
+    open: boolean("open").notNull().default(true),
+  },
+  (t) => [
+    unique().on(t.officeId, t.number),
+    // Um escrutínio aberto por vez em cada eleição.
+    uniqueIndex("election_rounds_one_open_idx").on(t.electionId).where(sql`open`),
+  ],
+);
+
+export const electionRoundCandidates = pgTable(
+  "election_round_candidates",
+  {
+    roundId: uuid("round_id").notNull().references(() => electionRounds.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.roundId, t.voterId] })],
+);
+
+// Voto e comparecimento ficam separados: o voto não tem data nem eleitor.
+export const electionVotes = pgTable(
+  "election_votes",
+  {
+    id: id(),
+    roundId: uuid("round_id").notNull().references(() => electionRounds.id, { onDelete: "cascade" }),
+    // null = branco.
+    candidateVoterId: uuid("candidate_voter_id").references(() => electionVoters.id),
+  },
+  (t) => [index("election_votes_round_idx").on(t.roundId)],
+);
+
+// A chave impede voto duplo, mesmo com cliques simultâneos.
+export const electionAttendance = pgTable(
+  "election_attendance",
+  {
+    roundId: uuid("round_id").notNull().references(() => electionRounds.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    votedAt: timestamp("voted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.roundId, t.voterId] })],
+);
+
+// Registro das ações da eleição em texto (vira a tela de registro e o anexo do relatório). Nunca guarda em quem cada um votou.
+export const electionEvents = pgTable(
+  "election_events",
+  {
+    id: id(),
+    organizationId: orgId(),
+    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    kind: electionEventKind("kind").notNull(),
+    text: text("text").notNull(),
+    // null = o próprio eleitor (credenciamento pelo código).
+    userId: text("user_id").references(() => authUsers.id),
+  },
+  (t) => [index("election_events_election_idx").on(t.electionId, t.at)],
 );

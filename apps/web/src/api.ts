@@ -14,7 +14,8 @@ export async function apiError(res: Response): Promise<Error> {
       `Este ano já tem ${body.count} período(s) de contribuição pagos no modelo atual. Para trocar o modelo, desfaça esses pagamentos na tela Contribuições (clique no ✓ de cada um) e registre de novo depois da troca.`,
     );
   }
-  if (body.error === "weak_password" && "message" in body) return new Error(String((body as { message: unknown }).message));
+  // Erros com texto pronto para a tela (senha fraca, avisos da votação).
+  if ("message" in body && typeof body.message === "string") return new Error(body.message);
   const messages: Record<string, string> = {
     unauthenticated: "Sua sessão expirou. Entre novamente.",
     password_change_required: "Antes de continuar, crie a sua senha.",

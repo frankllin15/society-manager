@@ -83,3 +83,44 @@
   /* Avisos sobem acima do menu inferior do celular, senão cobrem os botões dele. */
   @media (width < 48rem) { body:has(.dock) .toast { bottom: calc(4rem + env(safe-area-inset-bottom)); } }
 }
+
+/*
+ * Telão da eleição (visual do SisVoto): sempre escuro, ocupa a tela toda e é legível de longe.
+ * Tudo em "em" sobre uma fonte que cresce com a largura, para caber igual em qualquer projetor.
+ */
+.telao {
+  --t-bg: #0b1220; --t-txt: #f2f4f8; --t-sub: #9aa6bb; --t-trilho: #222a3a; --t-barra: #7faef0; --t-ok: #4cc985;
+  position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; gap: 1em;
+  padding: 3vh 4vw; background: var(--t-bg); color: var(--t-txt); font-size: max(22px, 2.2vw); line-height: 1.3;
+}
+.t-titulo { font-family: "Humanist 521 BT", "Gill Sans", "Gill Sans MT", Calibri, system-ui, sans-serif; font-size: 2.6em; font-weight: 700; margin: .2em 0 .6em; line-height: 1.1; }
+.t-topo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5em; color: var(--t-sub); font-size: .85em; letter-spacing: .02em; }
+.t-topo strong { color: var(--t-txt); }
+.t-palco { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.t-centro { text-align: center; }
+.t-estado { color: var(--t-barra); text-transform: uppercase; letter-spacing: .08em; font-size: .8em; font-weight: 700; }
+.t-sub { color: var(--t-sub); }
+.t-hero { font-size: 5em; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.t-hero span { color: var(--t-sub); font-weight: 400; font-size: .5em; }
+.t-barra { height: 14px; max-width: 900px; margin: 1em auto 0; overflow: hidden; border-radius: 7px; background: var(--t-trilho); }
+.t-barra > div { height: 100%; border-radius: 7px; background: var(--t-barra); transition: width .5s; }
+.t-lista { display: grid; gap: .6em; }
+.t-linha { display: grid; grid-template-columns: minmax(6em, 14em) 1fr auto; gap: .8em; align-items: center; }
+.t-nome { font-weight: 600; overflow-wrap: anywhere; }
+.t-eleito .t-nome { color: var(--t-ok); }
+.t-trilho { position: relative; height: 1.1em; border-radius: 4px; background: var(--t-trilho); }
+.t-trilho > div { height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--t-barra); }
+.t-limiar { position: absolute; top: -.25em; bottom: -.25em; width: 3px; background: var(--t-txt); }
+.t-valor { min-width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.t-valor span { margin-left: .3em; color: var(--t-sub); font-size: .8em; }
+.t-tag { margin-left: .5em; padding: .15em .6em; border: 1px solid var(--t-ok); border-radius: 99px; color: var(--t-ok); font-size: .8em; vertical-align: middle; }
+.t-diretoria { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); gap: 1em 2em; max-width: 1400px; margin: 0 auto; text-align: left; }
+.t-diretoria span, .t-rodape span { display: block; color: var(--t-sub); font-size: .8em; }
+.t-diretoria strong { font-size: 1.2em; }
+.t-rodape { display: flex; flex-wrap: wrap; gap: .6em 2em; padding-top: 1em; border-top: 1px solid var(--t-trilho); }
+.t-celebra { animation: t-celebrar .9s cubic-bezier(.2, .8, .2, 1) both; }
+.t-celebra-nome { color: var(--t-ok); font-size: 3.4em; margin: .1em 0; }
+.t-celebra-cargo { font-size: 1.6em; margin: 0; }
+@keyframes t-celebrar { from { opacity: 0; transform: scale(.92); } }
+@media (max-width: 600px) { .t-linha { grid-template-columns: 1fr auto; } .t-trilho { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { .t-celebra, .t-barra > div { animation: none; transition: none; } }

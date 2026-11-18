@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useMatch } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useMatch, useMatches } from "@tanstack/react-router";
 import { Building2, ChevronDown, CircleUser, KeyRound, LogOut } from "lucide-react";
 import type { CSSProperties } from "react";
 import { api, apiError } from "./api";
@@ -45,12 +45,23 @@ import { NewPersonPage, PersonPage } from "./routes/person";
 import { PublicFormPage } from "./routes/public-form";
 import { RegistrationsPage } from "./routes/registrations";
 import { YearPage } from "./routes/year";
+import { electionEventsHelp, electionPanelHelp, electionReportHelp, electionSetupHelp, electionsHelp, voteHelp } from "./help/elections";
+import { ElectionsPage } from "./routes/elections";
+import { ElectionLayout } from "./routes/election-layout";
+import { ElectionPanelPage } from "./routes/election-panel";
+import { ElectionSetupPage } from "./routes/election-setup";
+import { ElectionEventsPage, ElectionReportPage } from "./routes/election-report";
+import { VotePage } from "./routes/vote";
+import { ScreenPage } from "./routes/screen";
 
 
 
 function Shell() {
   // Dentro de uma sociedade, a mesma faixa do topo mostra a sociedade e o ano, que valem para todas as telas dela.
   const orgId = useMatch({ from: "/authed/sociedades/$orgId", shouldThrow: false })?.params.orgId;
+  // Votação no celular e telão: tela cheia, sem a faixa do topo.
+  const bare = useMatches({ select: (ms) => ms.some((m) => m.staticData.bare) });
+  if (bare) return <FeedbackProvider><Outlet /></FeedbackProvider>;
   const page = (
     <>
       <AppBar orgId={orgId} />
@@ -381,9 +392,23 @@ const personRoute = createRoute({
   staticData: { help: personHelp },
 });
 
+// ---------- Eleições ----------
+const electionsRoute = createRoute({ getParentRoute: () => orgRoute, path: "/eleicoes" });
+const electionsIndexRoute = createRoute({ getParentRoute: () => electionsRoute, path: "/", component: ElectionsPage, staticData: { help: electionsHelp } });
+const electionRoute = createRoute({ getParentRoute: () => electionsRoute, path: "/$electionId", component: ElectionLayout });
+const electionPanelRoute = createRoute({ getParentRoute: () => electionRoute, path: "/", component: ElectionPanelPage, staticData: { help: electionPanelHelp } });
+const electionSetupRoute = createRoute({ getParentRoute: () => electionRoute, path: "/cadastro", component: ElectionSetupPage, staticData: { help: electionSetupHelp } });
+const electionReportRoute = createRoute({ getParentRoute: () => electionRoute, path: "/relatorio", component: ElectionReportPage, staticData: { help: electionReportHelp } });
+const electionEventsRoute = createRoute({ getParentRoute: () => electionRoute, path: "/registro", component: ElectionEventsPage, staticData: { help: electionEventsHelp } });
+// Telão: fora da sociedade (sem menu), mas exige a sessão da diretoria.
+const screenRoute = createRoute({ getParentRoute: () => authedRoute, path: "/telao/$orgId/$electionId", component: ScreenPage, staticData: { bare: true } });
+// Votação no celular: sem login, com o código do eleitor.
+const voteRoute = createRoute({ getParentRoute: () => rootRoute, path: "/votar", component: VotePage, staticData: { help: voteHelp, bare: true } });
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
+    voteRoute,
     legacyLoginRoute,
     legacyMemberRoute,
     legacyOrgRoute,
@@ -393,6 +418,7 @@ export const router = createRouter({
     authedRoute.addChildren([
       homeRoute,
       memberRoute,
+      screenRoute,
       orgRoute.addChildren([
         orgHomeRoute,
         yearRoute,
@@ -408,6 +434,7 @@ export const router = createRouter({
         boardRoute,
         registrationsRoute,
         peopleRoute.addChildren([peopleIndexRoute, newPersonRoute, peopleImportRoute, personRoute]),
+        electionsRoute.addChildren([electionsIndexRoute, electionRoute.addChildren([electionPanelRoute, electionSetupRoute, electionReportRoute, electionEventsRoute])]),
       ]),
     ]),
   ]),

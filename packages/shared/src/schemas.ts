@@ -360,3 +360,16 @@ export const splitSchema = z.object({
     .max(10),
 });
 export type SplitInput = z.infer<typeof splitSchema>;
+
+// ---------- Votação ----------
+const electionName = z.string().trim().min(1, "Informe o nome").max(120, "Até 120 caracteres");
+export const electionCreateSchema = z.object({ name: electionName, referenceDate: isoDate, copyFrom: z.uuid().nullable().optional() });
+export const electionUpdateSchema = z.object({ name: electionName.optional(), referenceDate: isoDate.optional() });
+export const electionOfficeSchema = z.object({
+  name: electionName,
+  position: z.number().int().min(1).max(99).optional(),
+  rule: z.enum(["absolute", "simple"]),
+  maxNominations: z.number().int("Número inválido").min(0, "Mínimo 0").max(50, "Máximo 50"),
+  mandateRole: z.enum(mandateRoles).nullable().optional(),
+});
+export const electionVoterUpdateSchema = z.object({ present: z.boolean().optional(), canBeElected: z.boolean().optional() });

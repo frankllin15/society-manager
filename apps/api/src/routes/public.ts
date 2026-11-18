@@ -8,20 +8,13 @@ import { audit } from "../audit";
 import { setPassword } from "../auth";
 import { db } from "../db";
 import { noEmailFor, passwordProblem } from "../passwords";
+import { clientIp, rateLimiter } from "../rate-limit";
 
 // Rotas sem login, acessadas pelo segredo do link: a ficha cadastral e a criação de sociedade.
 const tokenParam = z.object({ token: z.string().min(20).max(100) });
 const maxPending = 200;
 
-// shortcut: limite por IP em memória (perde ao reiniciar e não vale entre instâncias); trocar por Redis se houver mais de uma API.
-const recent = new Map<string, number[]>();
-function tooManyRequests(ip: string, now = Date.now()) {
-  const window = 10 * 60 * 1000;
-  const hits = (recent.get(ip) ?? []).filter((t) => now - t < window);
-  hits.push(now);
-  recent.set(ip, hits);
-  return hits.length > 10;
-}
+const formLimit = rateLimiter(10, 10 * 60 * 1000);
 
 async function orgByToken(token: string) {
   const [org] = await db
@@ -82,9 +75,7 @@ export const publicRoutes = new Hono()
   })
 
   .post("/forms/:token", zValidator("param", tokenParam), zValidator("json", registrationSchema), async (c) => {
-    // Atrás do nginx o IP real é o último da lista X-Forwarded-For (os anteriores vêm do cliente).
-    const ip = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "local";
-    if (tooManyRequests(ip)) return c.json({ error: "too_many_requests" }, 429);
+    if (formLimit.hit(clientIp(c.req.header("x-forwarded-for")))) return c.json({ error: "too_many_requests" }, 429);
 
     const org = await orgByToken(c.req.valid("param").token);
     if (!org) return c.json({ error: "form_closed" }, 404);

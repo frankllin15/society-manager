@@ -11,6 +11,7 @@ export type OrgPath =
   | "/sociedades/$orgId/verbas"
   | "/sociedades/$orgId/pessoas"
   | "/sociedades/$orgId/fichas"
+  | "/sociedades/$orgId/eleicoes"
   | "/sociedades/$orgId/atividades"
   | "/sociedades/$orgId/relatorio"
   | "/sociedades/$orgId/parametros"
@@ -37,6 +38,7 @@ const groups: { label: string; short?: string; icon: LucideIcon; items: { to: Or
     items: [
       { to: "/sociedades/$orgId/pessoas", label: "Cadastro de pessoas" },
       { to: "/sociedades/$orgId/fichas", label: "Fichas recebidas" },
+      { to: "/sociedades/$orgId/eleicoes", label: "Eleições" },
     ],
   },
   { label: "Atividades", icon: CalendarDays, items: [{ to: "/sociedades/$orgId/atividades", label: "Atividades" }] },

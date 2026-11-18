@@ -26,8 +26,8 @@ export function createFixture() {
       userIds.push(id);
       return id;
     },
-    request(path: string, user?: string, init: { method?: string; body?: unknown } = {}) {
-      const headers: Record<string, string> = user ? { "x-test-user": user } : {};
+    request(path: string, user?: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+      const headers: Record<string, string> = { ...init.headers, ...(user ? { "x-test-user": user } : {}) };
       if (init.body !== undefined) headers["content-type"] = "application/json";
       return app.request(path, {
         method: init.method ?? "GET",
@@ -46,7 +46,8 @@ export function createFixture() {
         const linked = await db.select({ userId: schema.people.userId }).from(schema.people).where(inArray(schema.people.organizationId, orgIds));
         for (const { userId } of linked) if (userId) userIds.push(userId);
         await db.delete(schema.orgSetupInvites).where(inArray(schema.orgSetupInvites.organizationId, orgIds));
-        for (const t of [schema.auditLogs, schema.annualReportTexts, schema.activityAttendance, schema.aciPayments, schema.monthClosings, schema.registrationRequests, schema.personDonations, schema.attachments, schema.feeCoverages, schema.transactions, schema.councilGrants, schema.activities, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
+        // As tabelas da votação saem junto com a eleição (cascata).
+        for (const t of [schema.elections, schema.auditLogs, schema.annualReportTexts, schema.activityAttendance, schema.aciPayments, schema.monthClosings, schema.registrationRequests, schema.personDonations, schema.attachments, schema.feeCoverages, schema.transactions, schema.councilGrants, schema.activities, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
           await db.delete(t).where(inArray(t.organizationId, orgIds));
         }
         await db.delete(schema.organizations).where(inArray(schema.organizations.id, orgIds));

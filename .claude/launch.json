@@ -22,6 +22,19 @@
       ],
       "cwd": "apps/web",
       "port": 4173
+    },
+    {
+      "name": "alt-api",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set API_PORT=3100&& set WEB_URL=http://[::1]:5180&& bun --env-file=.env apps/api/src/index.ts"],
+      "port": 3100
+    },
+    {
+      "name": "alt-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set API_PROXY=http://localhost:3100&& bunx vite --port 5180 --strictPort"],
+      "cwd": "apps/web",
+      "port": 5180
     }
   ]
 }

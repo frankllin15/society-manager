@@ -1,5 +1,6 @@
 import { schema } from "@sm/db";
-import { boardMemberSchema, mandateRoles, roleLabels } from "@sm/shared";
+import { boardMemberSchema, mandateRoles, roleLabels, type MandateRole } from "@sm/shared";
+import type { Tx } from "../elections";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -14,10 +15,26 @@ const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) }
 const idParam = z.object({ id: z.uuid() });
 
 // Diretoria do ano atual ou a eleita para o próximo (a eleição acontece em outubro).
-const allowedYear = (year: number) => {
+export const allowedYear = (year: number) => {
   const now = new Date().getFullYear();
   return year === now || year === now + 1;
 };
+
+// Inclui o mandato com registro no histórico. Usado aqui e ao lançar os eleitos de uma eleição.
+export async function addMandate(
+  tx: Tx,
+  input: { orgId: string; byUserId: string; user: { id: string; email: string }; role: MandateRole; year: number },
+) {
+  const { orgId, user, role, year } = input;
+  const [existing] = await tx
+    .select()
+    .from(schema.mandates)
+    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, user.id), eq(schema.mandates.year, year)));
+  if (existing) return { error: "already_in_board" as const };
+  const [created] = await tx.insert(schema.mandates).values({ organizationId: orgId, userId: user.id, role, year }).returning();
+  await audit(tx, { organizationId: orgId, userId: input.byUserId, entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
+  return created!;
+}
 
 export const boardRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", yearQuery), async (c) => {
@@ -61,16 +78,10 @@ export const boardRoutes = new Hono<TenantEnv>()
       }
       if (!user) return { error: "not_found" as const };
 
-      const [existing] = await tx
-        .select()
-        .from(schema.mandates)
-        .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, user.id), eq(schema.mandates.year, year)));
-      if (existing) return { error: "already_in_board" as const };
-
-      const [created] = await tx.insert(schema.mandates).values({ organizationId: orgId, userId: user.id, role, year }).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
+      const created = await addMandate(tx, { orgId, byUserId: mandate.userId, user, role, year });
+      if ("error" in created) return created;
       const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId));
-      return { mandate: created!, orgName: org!.name };
+      return { mandate: created, orgName: org!.name };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
     // Pela pessoa do cadastro, ela já tem login e senha: não há convite por e-mail.

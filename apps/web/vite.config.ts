@@ -22,5 +22,6 @@ const serviceWorker: Plugin = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker],
-  server: { proxy: { "/api": "http://localhost:3000" } },
+  // API_PROXY: outra API local (ex.: duas sessões de desenvolvimento ao mesmo tempo).
+  server: { proxy: { "/api": process.env.API_PROXY ?? "http://localhost:3000" } },
 });
