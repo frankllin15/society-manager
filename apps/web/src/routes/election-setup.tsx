@@ -8,7 +8,7 @@ import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
-import { electionKey, isLocalLink, useElection, useElectionAction, votingLink, type ElectionOffice } from "./election-layout";
+import { electionKey, isLocalLink, live, useElection, useElectionAction, votingLink, type ElectionOffice } from "./election-layout";
 
 type OfficeDraft = { id?: string; name: string; position: number; rule: "absolute" | "simple"; maxNominations: number; mandateRole: MandateRole | "" };
 
@@ -27,6 +27,8 @@ export function ElectionSetupPage() {
 
   const voters = useQuery({
     queryKey: [...electionKey(orgId, electionId), "voters"],
+    // Ao vivo: quem entra com o código aparece como presente sem recarregar.
+    refetchInterval: live,
     queryFn: async () => {
       const res = await api.orgs[":orgId"].elections[":id"].voters.$get({ param: { orgId, id: electionId } });
       if (!res.ok) throw await apiError(res);
@@ -139,7 +141,8 @@ export function ElectionSetupPage() {
                       className="toggle toggle-success"
                       checked={v.present}
                       aria-label={`${v.name} presente`}
-                      onChange={(e) => act.mutate({ ok: e.target.checked ? `${v.name}: presente` : `${v.name}: ausente`, call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { present: e.target.checked } }) })}
+                      // O valor vai calculado aqui: quando a chamada roda, o React já devolveu o interruptor ao status antigo.
+                      onChange={() => act.mutate({ ok: v.present ? `${v.name}: ausente` : `${v.name}: presente`, call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { present: !v.present } }) })}
                     />
                   </td>
                   <td>
@@ -148,7 +151,7 @@ export function ElectionSetupPage() {
                       className="toggle"
                       checked={v.canBeElected}
                       aria-label={`${v.name} pode ser votado`}
-                      onChange={(e) => act.mutate({ ok: "Elegibilidade atualizada", call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { canBeElected: e.target.checked } }) })}
+                      onChange={() => act.mutate({ ok: "Elegibilidade atualizada", call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { canBeElected: !v.canBeElected } }) })}
                     />
                   </td>
                   <td className="flex justify-end gap-1">

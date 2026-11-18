@@ -9,7 +9,7 @@ import { PageHeader } from "../components/PageHeader";
 export const electionKey = (orgId: string, electionId?: string) => ["orgs", orgId, "elections", ...(electionId ? [electionId] : [])];
 
 // Atualização ao vivo a cada 3 s, pausada com uma janela aberta (a lista de candidatos não muda por baixo de uma confirmação).
-const live = () => (document.querySelector("dialog[open]") ? false : 3000);
+export const live = () => (document.querySelector("dialog[open]") ? false : 3000);
 
 export function useElection(orgId: string, electionId: string, opts: { live?: boolean } = {}) {
   return useQuery({
