@@ -87,6 +87,7 @@ Por que não mandar os dados no próprio aviso:
   - Reconecta com espera de 1 → 2 → 5 → 10 s e invalida uma vez ao reconectar.
   - 45 s sem nenhum dado (nem o ping de 20 s) derruba a conexão e reconecta. Isso foi acrescentado na implementação: ao reiniciar a API, o proxy do Vite deixava a conexão do navegador aberta e muda.
   - Erro 4xx tenta de novo a cada 30 s, para o telão voltar sozinho depois do login.
+  - **Reserva quando o SSE não funciona:** enquanto o stream não está confirmado (sem `ready` em 5 s, caiu ou ainda conectando), o hook busca no ritmo antigo, 3 s na mesa e no telão e 5 s no celular. Sem `ready`, só tenta o SSE de novo depois de 5 min, porque cada stream preso ocupa uma das 200 vagas do túnel rápido. Motivo: a documentação da Cloudflare diz que "Quick Tunnels do not support Server-Sent Events (SSE)", e no teste pelo `trycloudflare.com` os cabeçalhos chegaram, mas nenhum evento. Pelo nginx local o SSE funciona.
   - Fecha a conexão ao desmontar (`AbortController`).
 - **Painel, cabeçalho e cadastro:** `useLiveInvalidate` no `ElectionLayout` (vale para todas as abas) com a chave `electionKey(orgId, electionId)`, que já cobre a lista de eleitores. Trocar `refetchInterval: live` por `refetchInterval: 30_000` e remover o `live` exportado.
 - **Telão:** usa o mesmo hook. O destaque "Eleito(a)" de 12 s hoje some no polling seguinte; sem polling, agendar um `setTimeout` até `electedAt + 12 s` que força a renderização.

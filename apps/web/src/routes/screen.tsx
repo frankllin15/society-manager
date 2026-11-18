@@ -10,7 +10,7 @@ const highlightMs = 12_000; // quanto tempo o "Eleito(a)" fica em tela cheia
 export function ScreenPage() {
   const { orgId, electionId } = useParams({ from: "/authed/telao/$orgId/$electionId" });
   const election = useElection(orgId, electionId, { live: true });
-  useLiveInvalidate(`/api/orgs/${orgId}/elections/${electionId}/stream`, electionKey(orgId, electionId));
+  useLiveInvalidate(`/api/orgs/${orgId}/elections/${electionId}/stream`, electionKey(orgId, electionId), 3000);
   const s = election.data;
   const elected = s?.offices.filter((o) => o.elected) ?? [];
   const done = !!s && s.offices.length > 0 && elected.length === s.offices.length;

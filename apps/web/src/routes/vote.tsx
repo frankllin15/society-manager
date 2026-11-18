@@ -103,6 +103,12 @@ function Waiting({ ok, title, children }: { ok?: boolean; title: string; childre
   );
 }
 
+// Cédula ou indicação na tela, ainda sem envio.
+const choosing = (d?: VoterState) => {
+  const st = d?.stage;
+  return !!d?.voter.present && !!st && ((st.kind === "round" && !st.votedAt) || (st.kind === "nomination" && !st.mine.length));
+};
+
 function Ballot({ code, onExit }: { code: string; onExit: () => void }) {
   const queryClient = useQueryClient();
   const { confirm } = useFeedback();
@@ -111,18 +117,12 @@ function Ballot({ code, onExit }: { code: string; onExit: () => void }) {
   const [search, setSearch] = useState("");
   const [sendError, setSendError] = useState("");
   const headers = { "x-voter-code": code };
-  // A mesa abriu ou fechou uma etapa: a tela muda na hora, sem esperar o polling.
-  useLiveInvalidate("/api/public/voting/stream", ["vote", code], headers);
 
   const state = useQuery({
     queryKey: ["vote", code],
     retry: false,
     // Os avisos SSE atualizam na hora; isto é só a rede de proteção, e só enquanto espera (com a cédula na tela, nada muda por baixo da escolha).
-    refetchInterval: (q) => {
-      const st = q.state.data?.stage;
-      const choosing = st && ((st.kind === "round" && !st.votedAt) || (st.kind === "nomination" && !st.mine.length));
-      return choosing && q.state.data?.voter.present ? false : 30_000;
-    },
+    refetchInterval: (q) => (choosing(q.state.data) ? false : 30_000),
     queryFn: async () => {
       const res = await api.public.voting.$get(undefined, { headers });
       if (!res.ok) {
@@ -133,6 +133,9 @@ function Ballot({ code, onExit }: { code: string; onExit: () => void }) {
       return res.json();
     },
   });
+  // A mesa abriu ou fechou uma etapa: a tela muda na hora. Sem SSE (túnel rápido), busca a cada 5 s, mas não com a cédula
+  // na tela: 200 celulares escolhendo dariam ~40 requisições/s. Se a etapa fechar, o envio avisa ("closed").
+  useLiveInvalidate("/api/public/voting/stream", ["vote", code], choosing(state.data) ? 0 : 5000, headers);
 
   const send = useMutation({
     mutationFn: async (call: () => Promise<Response>) => {

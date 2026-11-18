@@ -54,7 +54,7 @@ export function ElectionLayout() {
   const { orgId, electionId } = useParams({ from: "/authed/sociedades/$orgId/eleicoes/$electionId" });
   const election = useElection(orgId, electionId, { live: true });
   // Um stream só para todas as abas: a chave da eleição também cobre a lista de eleitores e o registro.
-  useLiveInvalidate(`/api/orgs/${orgId}/elections/${electionId}/stream`, electionKey(orgId, electionId));
+  useLiveInvalidate(`/api/orgs/${orgId}/elections/${electionId}/stream`, electionKey(orgId, electionId), 3000);
   const { toast } = useFeedback();
 
   if (election.isPending) return <Loading />;
