@@ -2,14 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Copy, MonitorPlay } from "lucide-react";
 import { api, apiError } from "../api";
+import { useLiveInvalidate } from "../live";
 import { useFeedback } from "../components/Feedback";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 
 export const electionKey = (orgId: string, electionId?: string) => ["orgs", orgId, "elections", ...(electionId ? [electionId] : [])];
 
-// Atualização ao vivo a cada 3 s, pausada com uma janela aberta (a lista de candidatos não muda por baixo de uma confirmação).
-export const live = () => (document.querySelector("dialog[open]") ? false : 3000);
+// Os avisos SSE (useLiveInvalidate) atualizam na hora; isto é só a rede de proteção, pausada com uma janela aberta.
+export const live = () => (document.querySelector("dialog[open]") ? false : 30_000);
 
 export function useElection(orgId: string, electionId: string, opts: { live?: boolean } = {}) {
   return useQuery({
@@ -52,6 +53,8 @@ const toneClass = { success: "badge-success", neutral: "badge-ghost", warning: "
 export function ElectionLayout() {
   const { orgId, electionId } = useParams({ from: "/authed/sociedades/$orgId/eleicoes/$electionId" });
   const election = useElection(orgId, electionId, { live: true });
+  // Um stream só para todas as abas: a chave da eleição também cobre a lista de eleitores e o registro.
+  useLiveInvalidate(`/api/orgs/${orgId}/elections/${electionId}/stream`, electionKey(orgId, electionId));
   const { toast } = useFeedback();
 
   if (election.isPending) return <Loading />;

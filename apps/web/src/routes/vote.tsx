@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../api";
+import { useLiveInvalidate } from "../live";
 import { useFeedback } from "../components/Feedback";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
@@ -110,15 +111,17 @@ function Ballot({ code, onExit }: { code: string; onExit: () => void }) {
   const [search, setSearch] = useState("");
   const [sendError, setSendError] = useState("");
   const headers = { "x-voter-code": code };
+  // A mesa abriu ou fechou uma etapa: a tela muda na hora, sem esperar o polling.
+  useLiveInvalidate("/api/public/voting/stream", ["vote", code], headers);
 
   const state = useQuery({
     queryKey: ["vote", code],
     retry: false,
-    // Só consulta enquanto espera; com a cédula na tela, nada muda por baixo da escolha.
+    // Os avisos SSE atualizam na hora; isto é só a rede de proteção, e só enquanto espera (com a cédula na tela, nada muda por baixo da escolha).
     refetchInterval: (q) => {
       const st = q.state.data?.stage;
       const choosing = st && ((st.kind === "round" && !st.votedAt) || (st.kind === "nomination" && !st.mine.length));
-      return choosing && q.state.data?.voter.present ? false : 5000;
+      return choosing && q.state.data?.voter.present ? false : 30_000;
     },
     queryFn: async () => {
       const res = await api.public.voting.$get(undefined, { headers });

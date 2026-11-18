@@ -26,6 +26,8 @@ import {
   lockElection,
   logEvent,
   newVoterCodes,
+  notifyElection,
+  type LiveKind,
   notice,
   openNomination,
   openRound,
@@ -33,6 +35,7 @@ import {
   type Tx,
 } from "../elections";
 import type { TenantEnv } from "../tenancy";
+import { electionStream } from "../live";
 import { addMandate, allowedYear } from "./board";
 
 // Situação de cada eleito para entrar na Diretoria do ano: só os "ok" são lançados.
@@ -145,8 +148,19 @@ const presentCount = async (tx: Tx, electionId: string) =>
 const isEligible = async (tx: Tx, electionId: string, voterId: string) => (await eligibleVoters(tx, electionId)).some((v) => v.id === voterId);
 
 // Transação com a eleição travada para a mesa.
-const withElection = <T>(orgId: string, electionId: string, fn: (tx: Tx, e: typeof schema.elections.$inferSelect) => Promise<T>) =>
-  db.transaction(async (tx) => fn(tx, await lockElection(tx, electionId, "update", orgId)));
+// Toda escrita da mesa avisa as telas abertas (o aviso só sai se a transação for confirmada).
+type ElectionWrite<T> = (tx: Tx, e: typeof schema.elections.$inferSelect) => Promise<T>;
+const writeElection = <T>(kind: LiveKind, orgId: string, electionId: string, fn: ElectionWrite<T>) =>
+  db.transaction(async (tx) => {
+    const e = await lockElection(tx, electionId, "update", orgId);
+    const result = await fn(tx, e);
+    await notifyElection(tx, e.id, kind);
+    return result;
+  });
+// Muda o que o celular mostra (etapa, presença, elegíveis, nomes): avisa todas as telas.
+const withElection = <T>(orgId: string, electionId: string, fn: ElectionWrite<T>) => writeElection("stage", orgId, electionId, fn);
+// Só a mesa e o telão veem (aceites, cargos novos, lista antes de começar, Diretoria): os celulares não são acordados.
+const withElectionBoardOnly = <T>(orgId: string, electionId: string, fn: ElectionWrite<T>) => writeElection("progress", orgId, electionId, fn);
 
 export const electionRoutes = new Hono<TenantEnv>()
   // ---------- Eleições ----------
@@ -224,6 +238,7 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // Só antes de começar: depois, a eleição faz parte do histórico.
   .delete("/:id", zValidator("param", idParam), async (c) => {
+    // Avisa todas as telas: o celular de quem tinha código desta eleição precisa sair da tela de espera.
     const { orgId, mandate } = c.var;
     await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
       if (await anyOfficeStarted(tx, e.id)) throw notice("A votação desta eleição já começou, por isso ela não pode ser excluída.");
@@ -235,11 +250,21 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   .post("/:id/sync", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
-    const result = await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
+    const result = await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
       if (await anyOfficeStarted(tx, e.id)) throw notice("A votação já começou: inclua novos eleitores um a um.");
       return syncVoters(tx, e, mandate.userId);
     });
     return c.json(result);
+  })
+
+  // Avisos ao vivo para painel, cadastro e telão: etapas e cada voto ou indicação.
+  .get("/:id/stream", zValidator("param", idParam), async (c) => {
+    const [e] = await db
+      .select({ id: schema.elections.id })
+      .from(schema.elections)
+      .where(and(eq(schema.elections.id, c.req.valid("param").id), eq(schema.elections.organizationId, c.var.orgId)));
+    if (!e) return c.json({ error: "not_found" }, 404);
+    return electionStream(c, e.id, ["stage", "progress"]);
   })
 
   .get("/:id/events", zValidator("param", idParam), async (c) => {
@@ -335,7 +360,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/offices", zValidator("param", idParam), zValidator("json", electionOfficeSchema), async (c) => {
     const { orgId, mandate } = c.var;
     const input = c.req.valid("json");
-    await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
+    await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
       const [last] = await tx.select({ p: max(schema.electionOffices.position) }).from(schema.electionOffices).where(eq(schema.electionOffices.electionId, e.id));
       try {
         await tx.insert(schema.electionOffices).values({ ...input, mandateRole: input.mandateRole ?? null, organizationId: orgId, electionId: e.id, position: input.position ?? (last?.p ?? 0) + 1 });
@@ -379,7 +404,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .delete("/:id/offices/:officeId", zValidator("param", officeParam), async (c) => {
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElectionBoardOnly(orgId, id, async (tx, e) => {
       const o = await officeOf(tx, e.id, officeId);
       if (await officeStarted(tx, o)) throw notice(`A votação de ${o.name} já começou. Para recomeçar, use "Refazer cargo do zero" no Painel.`);
       await tx.delete(schema.electionOffices).where(eq(schema.electionOffices.id, o.id));
@@ -503,7 +528,7 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId, voterId } = c.req.valid("param");
     const { status } = c.req.valid("json");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElectionBoardOnly(orgId, id, async (tx, e) => {
       const o = await officeOf(tx, e.id, officeId);
       const v = await voterOf(tx, e.id, voterId);
       const changed = await tx
@@ -521,7 +546,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/offices/:officeId/candidates", zValidator("param", officeParam), zValidator("json", voterBody), async (c) => {
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElectionBoardOnly(orgId, id, async (tx, e) => {
       const o = await officeOf(tx, e.id, officeId);
       const v = await voterOf(tx, e.id, c.req.valid("json").voterId);
       if (o.electedVoterId) throw notice("Cargo já preenchido");
@@ -567,7 +592,7 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { year } = c.req.valid("json");
     if (!allowedYear(year)) throw notice("Só é possível lançar na diretoria do ano atual ou do próximo.", 400);
-    const added = await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
+    const added = await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
       // Trava a diretoria do ano: dois cliques ao mesmo tempo não criam dois presidentes.
       await tx.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
       const ok = (await boardPreview(tx, e, year)).filter((r) => r.status === "ok");

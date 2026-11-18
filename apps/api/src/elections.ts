@@ -2,7 +2,7 @@
 import { schema } from "@sm/db";
 import type { Db } from "@sm/db";
 import { electionPhase, tally, voterCodeAlphabet, type OfficeState } from "@sm/shared";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { randomInt } from "node:crypto";
 import { db } from "./db";
@@ -29,6 +29,12 @@ export async function lockElection(tx: Tx, electionId: string, mode: "update" | 
 
 export const logEvent = (q: Q, e: { id: string; organizationId: string }, kind: EventKind, text: string, userId: string | null) =>
   q.insert(schema.electionEvents).values({ organizationId: e.organizationId, electionId: e.id, kind, text, userId });
+
+// "stage": o que o celular mostra (etapa, eleito, presença marcada pela mesa, elegíveis, nomes, exclusão da eleição): todas as telas.
+// "progress": voto, indicação, credenciamento pelo código e escritas que só a mesa vê (aceites, cargos, Diretoria): só mesa e telão.
+// Dentro de uma transação, o Postgres só entrega o aviso no COMMIT.
+export type LiveKind = "stage" | "progress";
+export const notifyElection = (q: Q, electionId: string, kind: LiveKind) => q.execute(sql`select pg_notify('election', ${`${electionId}:${kind}`})`);
 
 export const isUniqueViolation = (e: unknown) => {
   const err = e as { code?: string; cause?: { code?: string } } | undefined;

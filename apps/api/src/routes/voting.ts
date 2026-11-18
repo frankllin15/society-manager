@@ -7,7 +7,8 @@ import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db } from "../db";
-import { eligibleVoters, isUniqueViolation, lockElection, logEvent, openNomination, openRound, roundCandidates, type Tx } from "../elections";
+import { eligibleVoters, isUniqueViolation, lockElection, logEvent, notifyElection, openNomination, openRound, roundCandidates, type Tx } from "../elections";
+import { electionStream } from "../live";
 import { clientIp, rateLimiter } from "../rate-limit";
 
 // Tela do eleitor, sem login: o código de 6 caracteres vai no header X-Voter-Code.
@@ -105,13 +106,20 @@ export const votingRoutes = new Hono()
         .set({ present: true })
         .where(and(eq(schema.electionVoters.id, voter.id), eq(schema.electionVoters.present, false)))
         .returning();
-      if (updated) await logEvent(db, { id: voter.electionId, organizationId: voter.organizationId }, "check_in", `${voter.name} credenciou-se com o código (presente)`, null);
+      if (updated) {
+        await logEvent(db, { id: voter.electionId, organizationId: voter.organizationId }, "check_in", `${voter.name} credenciou-se com o código (presente)`, null);
+        // "progress": a presença aparece no painel e no telão; os outros celulares não mudam.
+        await notifyElection(db, voter.electionId, "progress");
+      }
       voter.present = true;
     }
     return c.json(await voterState(voter));
   })
 
   .get("/", requireVoter, async (c) => c.json(await voterState(c.var.voter)))
+
+  // Avisos ao vivo para o celular: só mudanças de etapa e presença, nunca cada voto (seriam centenas de buscas à toa).
+  .get("/stream", requireVoter, (c) => electionStream(c, c.var.voter.electionId, ["stage"]))
 
   .post("/indicar", requireVoter, zValidator("json", z.object({ officeId: z.uuid(), nominees: z.array(z.uuid()).min(1).max(50) })), async (c) => {
     const { officeId } = c.req.valid("json");
@@ -130,6 +138,7 @@ export const votingRoutes = new Hono()
         .limit(1);
       if (already) throw voterError("duplicate");
       await tx.insert(schema.electionNominations).values(nominees.map((nomineeId) => ({ officeId: office.id, nominatorId: v.id, nomineeId })));
+      await notifyElection(tx, v.electionId, "progress");
     });
     return c.json(await voterState(c.var.voter));
   })
@@ -146,6 +155,7 @@ export const votingRoutes = new Hono()
         // A chave de comparecimento impede voto duplo; o voto vai para outra tabela, sem eleitor e sem data.
         await tx.insert(schema.electionAttendance).values({ roundId, voterId: v.id });
         await tx.insert(schema.electionVotes).values({ roundId, candidateVoterId: candidate });
+        await notifyElection(tx, v.electionId, "progress");
       });
     } catch (e) {
       if (isUniqueViolation(e)) throw voterError("duplicate");

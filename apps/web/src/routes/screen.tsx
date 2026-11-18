@@ -1,7 +1,8 @@
 import { absoluteMajority, pct, plural } from "@sm/shared";
 import { useParams } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { useElection, type ElectionState } from "./election-layout";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLiveInvalidate } from "../live";
+import { electionKey, useElection, type ElectionState } from "./election-layout";
 
 const highlightMs = 12_000; // quanto tempo o "Eleito(a)" fica em tela cheia
 
@@ -9,9 +10,21 @@ const highlightMs = 12_000; // quanto tempo o "Eleito(a)" fica em tela cheia
 export function ScreenPage() {
   const { orgId, electionId } = useParams({ from: "/authed/telao/$orgId/$electionId" });
   const election = useElection(orgId, electionId, { live: true });
+  useLiveInvalidate(`/api/orgs/${orgId}/elections/${electionId}/stream`, electionKey(orgId, electionId));
   const s = election.data;
   const elected = s?.offices.filter((o) => o.elected) ?? [];
   const done = !!s && s.offices.length > 0 && elected.length === s.offices.length;
+
+  // Hora do servidor agora (sem polling, s.now envelhece): a do momento da busca mais o tempo passado desde então.
+  const [, rerender] = useState(0);
+  const serverNow = s ? new Date(s.now).getTime() + (Date.now() - election.dataUpdatedAt) : 0;
+  // Redesenha quando o destaque "Eleito(a)" deve sumir.
+  useEffect(() => {
+    const left = elected.map((o) => new Date(o.electedAt!).getTime() + highlightMs - serverNow).filter((ms) => ms > 0);
+    if (!left.length) return;
+    const t = setTimeout(() => rerender((n) => n + 1), Math.min(...left) + 50);
+    return () => clearTimeout(t);
+  });
 
   return (
     <div className="telao">
@@ -21,7 +34,7 @@ export function ScreenPage() {
       </header>
       <section className="t-palco" aria-live="polite">
         {s ? (
-          <Stage s={s} />
+          <Stage s={s} now={serverNow} />
         ) : election.isError ? (
           <Message state="Telão desconectado" title="Entre com a conta da diretoria neste computador" text="Faça login em outra aba e volte para esta: ela reconecta sozinha." />
         ) : (
@@ -61,9 +74,8 @@ function Progress({ state, title, done, total, verb }: { state: string; title: s
   );
 }
 
-function Stage({ s }: { s: ElectionState }) {
+function Stage({ s, now }: { s: ElectionState; now: number }) {
   const stage = s.stage;
-  const now = new Date(s.now).getTime();
   const elected = s.offices.filter((o) => o.elected);
   const waiting = s.offices.find((o) => o.state === "waiting");
   // Momento "eleito": logo após a mesa confirmar, e só enquanto nenhuma etapa nova abriu.
