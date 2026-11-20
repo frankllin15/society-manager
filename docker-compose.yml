@@ -49,11 +49,13 @@ services:
     restart: unless-stopped
     profiles: ["full"]
 
-  # Túnel rápido da Cloudflare (bun run tunnel): HTTPS em xxxx.trycloudflare.com, sem conta, domínio nem porta aberta.
-  # A URL muda a cada reinício do container; scripts/tunnel.ts descobre a nova e a repassa para a API.
+  # Túnel nomeado da Cloudflare (bun run tunnel): HTTPS no domínio próprio, sem porta aberta no roteador.
+  # O destino (http://web:80) é configurado no painel da Cloudflare, junto com o hostname público.
   tunnel:
     image: cloudflare/cloudflared:2025.2.0
-    command: tunnel --no-autoupdate --url http://web:80
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
       - web
     restart: unless-stopped

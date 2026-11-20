@@ -63,10 +63,16 @@ Não usamos `docker compose watch`: no Windows ele dispara reconstruções dupli
 bun run tunnel
 ```
 
-Sobe a instância e um túnel rápido da Cloudflare, que publica o front em HTTPS num endereço `https://xxxx.trycloudflare.com`. Não precisa de conta, domínio nem porta aberta no roteador. O endereço aparece no fim do comando. HTTPS é o que permite instalar o app (PWA) no celular.
+Sobe a instância e um túnel nomeado da Cloudflare, que publica o front em HTTPS no seu domínio (ex.: `https://sociedade.seudominio.com.br`). Não precisa abrir porta no roteador. HTTPS é o que permite instalar o app (PWA) no celular, e o túnel nomeado, ao contrário do rápido, suporta o SSE da votação.
 
-- O endereço **muda** sempre que o túnel reinicia (inclusive ao reiniciar o computador ou o Docker). Rode `bun run tunnel` de novo para ver o novo endereço: o login funciona em qualquer um, mas os links dos e-mails só usam o novo depois desse comando. No celular, o app instalado pelo endereço antigo precisa ser instalado de novo.
-- `bun run instance` volta os links dos e-mails para `http://localhost:8080`; com o túnel, use `bun run tunnel`.
+Configuração (uma vez):
+
+1. O domínio precisa estar na Cloudflare (conta gratuita): adicione o site e troque os nameservers no registrador pelos que ela indicar.
+2. No painel Zero Trust → Networks → Tunnels, crie um túnel (Cloudflared), copie o token e, em Published application (aba Routes do túnel), aponte o subdomínio desejado para `HTTP` · `web:80`.
+3. No `.env`, preencha `PUBLIC_URL=https://sociedade.seudominio.com.br` e `TUNNEL_TOKEN=<token>`.
+
+- O endereço é fixo: reiniciar o computador ou o Docker não o muda, e os links dos e-mails usam sempre ele.
+- Com `PUBLIC_URL` no `.env`, `bun run instance` também usa o endereço público nos links.
 - Para parar só o túnel: `docker compose stop tunnel`.
 
 ### Backup
