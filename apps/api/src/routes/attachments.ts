@@ -6,7 +6,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
-import { storage, storageKey } from "../storage";
+import { storageOf, uploadStorage } from "../drive";
+import { storageKey } from "../storage";
 import type { TenantEnv } from "../tenancy";
 
 const idParam = z.object({ id: z.uuid() });
@@ -36,12 +37,14 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     if (!(await transactionOf(orgId, transactionId))) return c.json({ error: "not_found" }, 404);
 
     const id = crypto.randomUUID();
-    const ref = await storage.put(storageKey(orgId, id), file);
+    const fileName = safeName(file.name);
+    const storage = await uploadStorage(orgId);
+    const ref = await storage.put(storageKey(orgId, id), file, fileName);
     try {
       const row = await db.transaction(async (tx) => {
         const [row] = await tx
           .insert(schema.attachments)
-          .values({ id, organizationId: orgId, transactionId, provider: storage.name, ref, fileName: safeName(file.name), contentType: file.type, size: file.size, createdBy: mandate.userId })
+          .values({ id, organizationId: orgId, transactionId, provider: storage.name, ref, fileName, contentType: file.type, size: file.size, createdBy: mandate.userId })
           .returning();
         await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "attachment", entityId: id, action: "create", after: row });
         return row!;
@@ -73,7 +76,7 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     const [row] = await db.select().from(schema.attachments).where(attachmentWhere(c.var.orgId, c.req.valid("param").id));
     if (!row) return c.json({ error: "not_found" }, 404);
     if (row.provider === "link") return c.redirect(row.ref);
-    const file = await storage.get(row.ref);
+    const file = await (await storageOf(c.var.orgId, row.provider)).get(row.ref);
     if (!file) return c.json({ error: "not_found" }, 404);
     return new Response(file.stream(), {
       headers: {
@@ -100,7 +103,8 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     // Partes de um lançamento dividido compartilham o arquivo: só apaga quando ninguém mais usa.
     if (removed.provider !== "link") {
       const [stillUsed] = await db.select({ id: schema.attachments.id }).from(schema.attachments).where(eq(schema.attachments.ref, removed.ref)).limit(1);
-      if (!stillUsed) await storage.delete(removed.ref);
+      // O registro já saiu: se o Drive falhar agora, sobra só um arquivo solto na pasta, sem erro para quem removeu.
+      if (!stillUsed) await storageOf(orgId, removed.provider).then((s) => s.delete(removed.ref)).catch((err) => console.error("[attachments] arquivo não apagado", removed.ref, err));
     }
     return c.json({ ok: true });
   });

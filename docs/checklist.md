@@ -73,8 +73,9 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Anexar foto ou PDF (até 10 MB) por lançamento no Caixa, abrir e remover, com histórico
 - [x] Arquivo servido com `nosniff` e CSP `sandbox` (arquivo enviado nunca executa script)
 - [x] Comprovante como link externo https: "Colar link" ao lado de "Anexar" no Caixa e no Lançamento rápido (comprovantes antigos do Drive)
-- [ ] Adaptador Google Drive (OAuth por sociedade, escopo `drive.file`, token criptografado) — precisa de credenciais do Google Cloud
-- [ ] Tela de configuração do provedor por sociedade
+- [x] Adaptador Google Drive (`apps/api/src/drive.ts`: OAuth por sociedade, escopo `drive.file`, refresh token cifrado com AES-GCM); cada comprovante abre do provedor em que foi gravado
+- [x] Tela de configuração do provedor por sociedade (seção "Onde guardar os comprovantes" em Contas: conectar o Drive e escolher Drive ou este computador para os próximos)
+- [ ] Testar o Drive de ponta a ponta com um cliente OAuth real do Google Cloud (os testes simulam a API do Google)
 - [x] Backup da pasta de comprovantes junto com o banco (`bun run backup`); dev e instância usam a mesma pasta `.storage/`
 
 ### Mensalidades / contribuições

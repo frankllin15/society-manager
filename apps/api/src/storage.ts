@@ -2,11 +2,12 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Onde ficam os arquivos dos comprovantes. Cada sociedade poderá escolher outro provedor (ex.: Google Drive).
+// Onde ficam os arquivos dos comprovantes. O Google Drive da sociedade fica em drive.ts.
 // Só APIs do Node aqui: o front checa os tipos deste arquivo (cliente tipado) e não tem os tipos do Bun.
 export interface StorageProvider {
-  readonly name: "local";
-  put(key: string, data: Blob): Promise<string>;
+  readonly name: "local" | "drive";
+  /** Grava e devolve a referência guardada no banco. fileName é só para quem abrir a pasta (ex.: no Drive). */
+  put(key: string, data: Blob, fileName?: string): Promise<string>;
   get(ref: string): Promise<Blob | null>;
   delete(ref: string): Promise<void>;
 }

@@ -39,9 +39,11 @@ export const accountsHelp: HelpTopic = {
   steps: [
     "Cadastre cada conta bancária e uma conta para o dinheiro em espécie.",
     "Para renomear, clique em \"Renomear\", edite e confirme com Enter ou no botão. Esc cancela.",
+    "Em \"Onde guardar os comprovantes\", escolha entre este computador (entra no backup) e o Google Drive da sociedade. A troca vale só para os próximos comprovantes.",
   ],
   glossary: {
     "Conta bancária": "Conta em banco (ex.: Nubank). O saldo deve bater com o extrato.",
     "Dinheiro em espécie": "Dinheiro físico guardado por alguém da diretoria.",
+    "Google Drive": "Os comprovantes vão para uma pasta \"Comprovantes\" na conta Google conectada. O sistema só enxerga os arquivos que ele mesmo criou ali.",
   },
 };

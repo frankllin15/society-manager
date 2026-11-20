@@ -47,7 +47,7 @@ export function createFixture() {
         for (const { userId } of linked) if (userId) userIds.push(userId);
         await db.delete(schema.orgSetupInvites).where(inArray(schema.orgSetupInvites.organizationId, orgIds));
         // As tabelas da votação saem junto com a eleição (cascata).
-        for (const t of [schema.elections, schema.auditLogs, schema.annualReportTexts, schema.activityAttendance, schema.aciPayments, schema.monthClosings, schema.registrationRequests, schema.personDonations, schema.attachments, schema.feeCoverages, schema.transactions, schema.councilGrants, schema.activities, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
+        for (const t of [schema.driveConnections, schema.elections, schema.auditLogs, schema.annualReportTexts, schema.activityAttendance, schema.aciPayments, schema.monthClosings, schema.registrationRequests, schema.personDonations, schema.attachments, schema.feeCoverages, schema.transactions, schema.councilGrants, schema.activities, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
           await db.delete(t).where(inArray(t.organizationId, orgIds));
         }
         await db.delete(schema.organizations).where(inArray(schema.organizations.id, orgIds));

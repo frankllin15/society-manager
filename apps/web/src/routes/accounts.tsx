@@ -1,8 +1,8 @@
 import { accountKindLabels, accountKinds, accountSchema, type AccountInput } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
-import { Check, Pencil, Plus, Wallet } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
 import { api, apiError } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
@@ -142,6 +142,110 @@ export function AccountsPage() {
           </div>
         </form>
       </div>
+      <ReceiptStorage orgId={orgId} />
     </main>
+  );
+}
+
+const driveResults: Record<string, { ok: boolean; message: string }> = {
+  conectado: { ok: true, message: "Google Drive conectado. Os próximos comprovantes vão para lá." },
+  cancelado: { ok: false, message: "A conexão com o Google Drive foi cancelada. Nada mudou." },
+  erro: { ok: false, message: "Não foi possível conectar o Google Drive. Tente de novo." },
+};
+
+// Onde ficam os arquivos dos comprovantes: o disco da instância ou o Google Drive da sociedade.
+function ReceiptStorage({ orgId }: { orgId: string }) {
+  const { toast } = useFeedback();
+  const queryClient = useQueryClient();
+  const queryKey = ["orgs", orgId, "drive"];
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Volta do Google com ?drive=...: mostra o resultado uma vez e limpa o endereço.
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("drive");
+    const found = value ? driveResults[value] : undefined;
+    if (!found) return;
+    if (found.ok) toast(found.message);
+    else setResult(found);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [toast]);
+
+  const drive = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const res = await api.orgs[":orgId"].drive.$get({ param: { orgId } });
+      if (!res.ok) throw await apiError(res);
+      return res.json();
+    },
+  });
+
+  const choose = useMutation({
+    mutationFn: async (uploadToDrive: boolean) => {
+      const res = await api.orgs[":orgId"].drive.$patch({ param: { orgId }, json: { uploadToDrive } });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: (_, uploadToDrive) => {
+      toast(uploadToDrive ? "Os próximos comprovantes vão para o Google Drive." : "Os próximos comprovantes ficam neste computador.");
+      return queryClient.invalidateQueries({ queryKey });
+    },
+  });
+
+  const connectHref = `/api/orgs/${orgId}/drive/connect`;
+  const connection = drive.data?.connection;
+
+  return (
+    <section aria-labelledby="receipt-storage-title" className="card card-border mt-6 bg-base-100">
+      <div className="card-body gap-3">
+        <h2 id="receipt-storage-title" className="card-title mt-0">
+          <Paperclip aria-hidden className="size-5" /> Onde guardar os comprovantes
+        </h2>
+        <p className="text-sm text-base-content/70">
+          Fotos e PDFs anexados no Caixa. Trocar o lugar vale só para os próximos: os comprovantes já anexados continuam abrindo de onde foram guardados.
+        </p>
+        {drive.isPending && <Loading />}
+        {drive.isError && <p role="alert" className="alert alert-error alert-soft">{drive.error.message}</p>}
+        {result && <p role="alert" className="alert alert-warning alert-soft">{result.message}</p>}
+
+        {drive.data && !drive.data.configured && (
+          <p>
+            Os comprovantes ficam neste computador, junto com o backup. Para usar o Google Drive, quem cuida da instância precisa primeiro configurar o acesso do Google
+            (<code>GOOGLE_CLIENT_ID</code> e <code>GOOGLE_CLIENT_SECRET</code>, com o endereço de retorno <code className="break-all">{drive.data.redirectUri}</code>).
+          </p>
+        )}
+
+        {drive.data?.configured && !connection && (
+          <>
+            <p>Hoje os comprovantes ficam neste computador. Com o Google Drive, eles vão para uma pasta "Comprovantes" na conta Google da sociedade.</p>
+            <div className="card-actions">
+              <a className="btn btn-primary" href={connectHref}>Conectar Google Drive</a>
+            </div>
+          </>
+        )}
+
+        {drive.data?.configured && connection && (
+          <>
+            <p>
+              Google Drive conectado{connection.accountEmail ? <> à conta <strong>{connection.accountEmail}</strong></> : null}.
+            </p>
+            <fieldset className="fieldset gap-2 text-base" disabled={choose.isPending}>
+              <legend className="fieldset-legend">Guardar os próximos comprovantes</legend>
+              {[
+                { value: true, label: "No Google Drive" },
+                { value: false, label: "Neste computador (entra no backup)" },
+              ].map((o) => (
+                <label key={String(o.value)} className="mt-0 flex items-center gap-2 font-normal">
+                  <input type="radio" className="radio radio-sm" name="receipt-storage" checked={connection.uploadToDrive === o.value} onChange={() => choose.mutate(o.value)} />
+                  {o.label}
+                </label>
+              ))}
+            </fieldset>
+            {choose.isError && <p role="alert" className="alert alert-error alert-soft">{choose.error.message}</p>}
+            <p className="text-sm text-base-content/70">
+              Os arquivos do Drive não entram no backup deste computador. Se o Drive parar de abrir os comprovantes, <a className="link link-primary" href={connectHref}>conecte de novo</a> com a mesma conta Google.
+            </p>
+          </>
+        )}
+      </div>
+    </section>
   );
 }

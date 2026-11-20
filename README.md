@@ -99,6 +99,16 @@ Com `--test`, restaura num banco separado (`restore_check`) e compara as contage
 
 O modo dev e a instância usam a mesma pasta de comprovantes (`.storage/`) e o mesmo banco, então um backup cobre os dois.
 
+### Comprovantes no Google Drive (opcional)
+
+Cada sociedade pode guardar os comprovantes numa pasta do próprio Google Drive (tela **Contas** → "Onde guardar os comprovantes"). Para isso, uma vez por instalação:
+
+1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto, ative a **Google Drive API** e configure a tela de consentimento OAuth (escopo `drive.file`).
+2. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo "Aplicativo da Web" com o URI de redirecionamento `<WEB_URL>/api/drive/callback` (ex.: `http://localhost:5173/api/drive/callback` no dev, `http://localhost:8080/...` na instância, ou o `PUBLIC_URL` do túnel). A tela Contas mostra o endereço exato.
+3. Coloque `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env` e reinicie a API.
+
+O acesso ao Drive fica cifrado no banco com uma chave derivada de `BETTER_AUTH_SECRET`: se trocar esse segredo, conecte o Drive de novo. **Os arquivos no Drive não entram no `bun run backup`**, que copia só `.storage/`; o Drive tem a própria lixeira e histórico.
+
 ### Teste de carga
 
 Com a instância no ar (`bun run instance`) e o [k6](https://k6.io) instalado:

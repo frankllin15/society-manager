@@ -17,6 +17,7 @@ export const auditEntityLabels: Record<string, string> = {
   annual_report_texts: "Textos do relatório",
   person_access: "Acesso ao sistema",
   person_donation: "Doações do ano",
+  drive_connection: "Google Drive dos comprovantes",
 };
 
 export const auditActionLabels: Record<string, string> = { create: "criou", update: "alterou", delete: "excluiu" };

@@ -14,6 +14,7 @@ import { attachmentRoutes } from "./routes/attachments";
 import { boardRoutes } from "./routes/board";
 import { closingRoutes } from "./routes/closings";
 import { dashboardRoutes } from "./routes/dashboard";
+import { driveCallbackRoutes, driveRoutes } from "./routes/drive";
 import { electionRoutes } from "./routes/elections";
 import { grantRoutes } from "./routes/grants";
 import { memberRoutes } from "./routes/member";
@@ -57,6 +58,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/board", boardRoutes)
     .route("/closings", closingRoutes)
     .route("/dashboard", dashboardRoutes)
+    .route("/drive", driveRoutes)
     .route("/elections", electionRoutes)
     .route("/grants", grantRoutes)
     .route("/history", historyRoutes)
@@ -131,6 +133,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
       await db.delete(schema.authSessions).where(and(eq(schema.authSessions.userId, userId), ne(schema.authSessions.id, session.session.id)));
       return c.json({ ok: true });
     })
+    .route("/drive", driveCallbackRoutes(resolveUserId))
     .route("/me/member", memberRoutes(resolveUserId))
     .route("/public/voting", votingRoutes)
     .route("/public", publicRoutes)

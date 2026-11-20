@@ -255,6 +255,19 @@ export const attachments = pgTable(
   (t) => [index("attachments_transaction_idx").on(t.transactionId)],
 );
 
+// Google Drive ligado à sociedade. Sem linha, os comprovantes vão para o disco da instância.
+// O token fica ligado mesmo com uploadToDrive = false: os comprovantes já enviados ao Drive continuam abrindo.
+export const driveConnections = pgTable("drive_connections", {
+  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id),
+  // Refresh token cifrado (AES-256-GCM) com a chave derivada de BETTER_AUTH_SECRET.
+  refreshToken: text("refresh_token").notNull(),
+  folderId: text("folder_id").notNull(),
+  accountEmail: text("account_email"),
+  uploadToDrive: boolean("upload_to_drive").notNull().default(true),
+  connectedBy: text("connected_by").notNull().references(() => authUsers.id),
+  ...timestamps,
+});
+
 export const registrationStatus = pgEnum("registration_status", ["pending", "approved", "rejected"]);
 
 // Fichas enviadas pelo link público. Só viram pessoa depois que a diretoria aprova.
