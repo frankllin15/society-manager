@@ -1,9 +1,11 @@
-import { attachmentMaxBytes, attachmentTypes } from "@sm/shared";
+import { attachmentLinkSchema, attachmentMaxBytes, attachmentTypes } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
-import { Paperclip, X } from "lucide-react";
-import { useId } from "react";
+import { Link2, Paperclip, X } from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
 import { useFeedback } from "./Feedback";
+import { Field } from "./Field";
+import { FormDialog } from "./FormDialog";
 
 type Attachment = { id: string; fileName: string; provider: string };
 
@@ -26,6 +28,7 @@ export function AttachmentsCell(props: {
   const { orgId, transactionId, description, attachments, onChange, onError, prominent } = props;
   const { confirm: ask, toast } = useFeedback();
   const inputId = useId();
+  const [linking, setLinking] = useState(false);
 
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -81,6 +84,24 @@ export function AttachmentsCell(props: {
         {upload.isPending ? "Enviando…" : prominent ? "Anexar foto do comprovante" : "Anexar"}
         <span className="sr-only"> comprovante de {description}</span>
       </label>
+      {prominent ? (
+        <button type="button" data-bare className="btn btn-ghost btn-block mt-0" onClick={() => setLinking(true)}>
+          <Link2 aria-hidden className="size-4" /> Colar link do comprovante
+        </button>
+      ) : (
+        // Só ícone na célula: o texto dobraria a altura de cada linha do Caixa.
+        <span className="tooltip" data-tip="Colar link do comprovante">
+          <button
+            type="button"
+            data-bare
+            className="cursor-pointer border-0 bg-transparent px-1 py-0 text-primary"
+            aria-label={`Colar link de comprovante de ${description}`}
+            onClick={() => setLinking(true)}
+          >
+            <Link2 aria-hidden className="size-4" />
+          </button>
+        </span>
+      )}
       <input
         id={inputId}
         type="file"
@@ -93,6 +114,58 @@ export function AttachmentsCell(props: {
           if (file) upload.mutate(file);
         }}
       />
+      <FormDialog title="Colar link do comprovante" open={linking} onClose={() => setLinking(false)}>
+        <LinkForm
+          orgId={orgId}
+          transactionId={transactionId}
+          onDone={async () => {
+            setLinking(false);
+            toast("Comprovante anexado.");
+            await onChange();
+          }}
+        />
+      </FormDialog>
     </div>
+  );
+}
+
+// Comprovante que já está em outro lugar (ex.: pasta do Drive dos anos anteriores).
+function LinkForm(props: { orgId: string; transactionId: string; onDone: () => Promise<unknown> }) {
+  const { orgId, transactionId, onDone } = props;
+  const [draft, setDraft] = useState({ url: "", fileName: "" });
+  // O erro aparece dentro da janela: o aviso da página fica escondido atrás dela.
+  const [error, setError] = useState<string | null>(null);
+
+  const save = useMutation({
+    mutationFn: async (json: ReturnType<typeof attachmentLinkSchema.parse>) => {
+      const res = await api.orgs[":orgId"].attachments.link.$post({ param: { orgId }, json });
+      if (!res.ok) throw await apiError(res);
+    },
+    onSuccess: onDone,
+    onError: (e: Error) => setError(e.message),
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = attachmentLinkSchema.safeParse({ transactionId, url: draft.url.trim(), fileName: draft.fileName });
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
+    setError(null);
+    save.mutate(parsed.data);
+  }
+
+  // noValidate: a mensagem do schema (em português, igual à da API) no lugar da do navegador.
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-3">
+      <Field id={`link-url-${transactionId}`} label="Link" hint="Começa com https://. Confira se o link abre para quem não é dono do arquivo.">
+        <input type="url" inputMode="url" placeholder="https://drive.google.com/…" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
+      </Field>
+      <Field id={`link-name-${transactionId}`} label="Nome do comprovante" hint="Ex.: nota fiscal do bolo">
+        <input value={draft.fileName} maxLength={120} onChange={(e) => setDraft({ ...draft, fileName: e.target.value })} />
+      </Field>
+      {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+      <div className="modal-action mt-2">
+        <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Anexar link"}</button>
+      </div>
+    </form>
   );
 }

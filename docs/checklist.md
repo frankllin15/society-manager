@@ -72,8 +72,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 - [x] Adaptador de disco local (desenvolvimento em `.storage/`, instância com volume Docker)
 - [x] Anexar foto ou PDF (até 10 MB) por lançamento no Caixa, abrir e remover, com histórico
 - [x] Arquivo servido com `nosniff` e CSP `sandbox` (arquivo enviado nunca executa script)
-- [x] Comprovante como link externo https (API pronta; falta o campo na tela)
-- [ ] Campo na tela para colar um link externo (comprovantes antigos do Drive)
+- [x] Comprovante como link externo https: "Colar link" ao lado de "Anexar" no Caixa e no Lançamento rápido (comprovantes antigos do Drive)
 - [ ] Adaptador Google Drive (OAuth por sociedade, escopo `drive.file`, token criptografado) — precisa de credenciais do Google Cloud
 - [ ] Tela de configuração do provedor por sociedade
 - [x] Backup da pasta de comprovantes junto com o banco (`bun run backup`); dev e instância usam a mesma pasta `.storage/`
