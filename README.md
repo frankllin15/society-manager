@@ -99,6 +99,16 @@ Com `--test`, restaura num banco separado (`restore_check`) e compara as contage
 
 O modo dev e a instância usam a mesma pasta de comprovantes (`.storage/`) e o mesmo banco, então um backup cobre os dois.
 
+### Teste de carga
+
+Com a instância no ar (`bun run instance`) e o [k6](https://k6.io) instalado:
+
+```bash
+bun run load-test
+```
+
+Cria 5 sociedades de teste (150 pessoas, 800 lançamentos e 20 contas de diretoria cada), sobe até 100 usuários simultâneos navegando e gravando em `http://localhost:8080` por ~5 min, mostra os tempos por endpoint e o que mudou no Postgres (cache, locks, varreduras sequenciais), e apaga tudo no fim. Argumentos extras vão para o k6 (ex.: `bun run load-test --stage 20s:5` para um teste rápido).
+
 `bun test` roda os testes (os de integração precisam do Postgres rodando), `bun run typecheck` checa os tipos de todos os pacotes.
 Depois de mudar `packages/db/src/schema.ts`, rode `bun run db:generate` para criar a migration.
 

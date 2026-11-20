@@ -16,7 +16,8 @@
     "instance": "docker compose --profile full up -d --build --remove-orphans",
     "tunnel": "bun scripts/tunnel.ts",
     "backup": "bun scripts/backup.ts",
-    "restore": "bun scripts/restore.ts"
+    "restore": "bun scripts/restore.ts",
+    "load-test": "bun --env-file=.env scripts/load-test/run.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.4",
