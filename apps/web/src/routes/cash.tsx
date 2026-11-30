@@ -195,7 +195,7 @@ export function CashPage() {
   const shown = filtering ? indexes.filter((i) => matchesFilters(all[i]!, filters)) : indexes;
   const shownTotals = summarize(shown.map((i) => all[i]!));
   const setFilter = <K extends keyof CashFilters>(key: K) => (value: CashFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
-  // Um campo por coluna; o mesmo conjunto aparece na linha de filtros da tabela e no bloco do celular.
+  // Um campo por coluna da tabela, todos no bloco "Filtrar lançamentos".
   const linkOptions = (options: { value: string; label: string }[], none: string) => [
     <option key="" value="">Todas</option>,
     <option key={NONE} value={NONE}>{none}</option>,
@@ -482,12 +482,12 @@ export function CashPage() {
           </div>
         )}
 
-      {!wide && (
-        <details className="collapse collapse-arrow border border-base-300 bg-base-100" open={filtering || undefined}>
+      {/* Bloco único acima da tabela: dentro do cabeçalho as colunas estreitas espremiam os campos. */}
+      <details className="collapse collapse-arrow border border-base-300 bg-base-100" open={filtering || undefined}>
           <summary className="collapse-title font-semibold">
             <Filter aria-hidden className="mr-1 inline size-4" /> Filtrar lançamentos{filtering && " (filtro ativo)"}
           </summary>
-          <div className="collapse-content grid gap-3 sm:grid-cols-2">
+          <div className="collapse-content grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field id="filter-text" label="Descrição">{filterFields.text}</Field>
             <Field id="filter-direction" label="Entrada ou saída">{filterFields.direction}</Field>
             <Field id="filter-category" label="Categoria">{filterFields.category}</Field>
@@ -498,7 +498,6 @@ export function CashPage() {
             <Field id="filter-receipt" label="Comprovantes">{filterFields.receipt}</Field>
           </div>
         </details>
-      )}
 
       {filtering && (
         <p role="status" className="alert alert-info alert-soft flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content">
@@ -580,26 +579,6 @@ export function CashPage() {
               <th scope="col" className={`${headClass} w-px text-right`}>Saldo</th>
               <th scope="col" className={headClass}>Comprovantes</th>
               <th scope="col" className={`${headClass} w-px`}><span className="sr-only">Ações</span></th>
-            </tr>
-            {/* Filtros alinhados às colunas: ficam fixos junto com o cabeçalho ao rolar. */}
-            <tr className="[&>td]:bg-base-200 [&>td]:px-1 [&>td]:py-1 [&>td]:font-normal">
-              <td><span className="sr-only">Filtros</span></td>
-              <td>{filterFields.text}</td>
-              <td>{filterFields.category}</td>
-              <td colSpan={2}>{filterFields.direction}</td>
-              <td>{filterFields.account}</td>
-              <td>{filterFields.person}</td>
-              <td>{filterFields.activity}</td>
-              <td>{filterFields.grant}</td>
-              <td />
-              <td>{filterFields.receipt}</td>
-              <td>
-                {filtering && (
-                  <button type="button" className="btn-ghost btn-xs min-h-8 whitespace-nowrap" onClick={() => setFilters(noFilters)}>
-                    <X aria-hidden className="size-4" /> Limpar
-                  </button>
-                )}
-              </td>
             </tr>
           </thead>
           <tbody>

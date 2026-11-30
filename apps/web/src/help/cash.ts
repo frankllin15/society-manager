@@ -5,7 +5,7 @@ export const cashHelp: HelpTopic = {
   purpose: "Todas as entradas e saídas de dinheiro da sociedade, numa tabela que funciona como uma planilha.",
   steps: [
     "Escolha o mês no topo. O saldo de cada linha considera o ano inteiro, a partir do saldo inicial dos Parâmetros do ano.",
-    "Para achar lançamentos, use a linha de filtros logo abaixo dos títulos das colunas (no celular, \"Filtrar lançamentos\"): busca na descrição, categoria, entrada ou saída, conta, pessoa, atividade, verba e se tem comprovante. Os números do topo continuam sendo do mês; o total do que está filtrado aparece no aviso azul, com \"Limpar filtros\".",
+    "Para achar lançamentos, abra \"Filtrar lançamentos\", logo acima da tabela: busca na descrição, categoria, entrada ou saída, conta, pessoa, atividade, verba e se tem comprovante. Os números do topo continuam sendo do mês; o total do que está filtrado aparece no aviso azul, com \"Limpar filtros\".",
     "Para lançar, preencha a última linha (em branco) e aperte Enter. A data, a conta e a categoria ficam guardadas para o próximo lançamento.",
     "Para corrigir, clique na célula (ou chegue nela com Tab e aperte Enter), altere e aperte Enter. Esc cancela.",
     "A categoria define se o valor é entrada ou saída.",
