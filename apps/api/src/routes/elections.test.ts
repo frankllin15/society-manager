@@ -177,6 +177,15 @@ test("2nd-round winner who declines cannot be confirmed; 3rd round goes to the n
   expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(200);
   const ballot = (await (await voter(v[0]!.code)).json()) as { stage: { candidates: { name: string }[] } };
   expect(ballot.stage.candidates.map((c) => c.name)).toEqual(["Bia", "Caio"]);
+  const third = (await state(id)).stage!.roundId!;
+  for (const x of v.slice(0, 3)) await voter(x.code, "/votar", { roundId: third, option: idOf.get("Bia")! });
+  await post(`${base()}/${id}/rounds/${third}/close`);
+  expect((await post(`${base()}/${id}/offices/${office.id}/elect`, { voterId: idOf.get("Bia") })).status).toBe(200);
+  // Próximo cargo com indicações: a eleita não aparece entre as opções.
+  const vice = (await state(id)).offices[1]!;
+  expect((await post(`${base()}/${id}/offices/${vice.id}/nominations/open`)).status).toBe(200);
+  const nom = (await (await voter(v[0]!.code)).json()) as { stage: { options: { name: string }[] } };
+  expect(nom.stage.options.map((o) => o.name)).not.toContain("Bia");
 });
 
 test("concurrent double vote and double nomination from the same voter record only one", async () => {
