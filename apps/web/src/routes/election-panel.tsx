@@ -27,7 +27,8 @@ export function ElectionPanelPage() {
   return (
     <div className="grid gap-6">
       <NowBanner s={s} orgId={orgId} focus={focus} />
-      {s.offices.map((o) => <OfficeCard key={o.id} s={s} office={o} orgId={orgId} focus={o === focus} onChoose={() => setChosen(o.id)} />)}
+      {/* Cargo em condução logo abaixo do "Agora"; os demais seguem na ordem cadastrada. */}
+      {(focus ? [focus, ...s.offices.filter((o) => o !== focus)] : s.offices).map((o) => <OfficeCard key={o.id} s={s} office={o} orgId={orgId} focus={o === focus} onChoose={() => setChosen(o.id)} />)}
       {s.offices.some((o) => o.elected && o.mandateRole) && <BoardLaunch s={s} orgId={orgId} />}
     </div>
   );
