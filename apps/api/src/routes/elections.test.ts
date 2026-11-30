@@ -156,6 +156,29 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   expect(after.stage).toBeNull();
 });
 
+test("2nd-round winner who declines cannot be confirmed; 3rd round goes to the next two most voted", async () => {
+  const id = await newElection("Declinou");
+  const v = (await voters(id)).voters;
+  for (const x of v) await enter(x.code);
+  const idOf = new Map(v.map((x) => [x.name, x.id]));
+  const office = (await state(id)).offices[0]!;
+  await f.request(`${base()}/${id}/offices/${office.id}`, president, { method: "PATCH", body: { name: office.name, rule: "absolute", maxNominations: 0 } });
+  async function round(choices: string[]) {
+    expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(200);
+    const roundId = (await state(id)).stage!.roundId!;
+    for (const [i, n] of choices.entries()) await voter(v[i]!.code, "/votar", { roundId, option: idOf.get(n)! });
+    await post(`${base()}/${id}/rounds/${roundId}/close`);
+  }
+  await round(["Ana", "Ana", "Bia", "Caio", "Davi"]);
+  // 2º: Ana 3 (maioria), Bia 1, Caio 1 → Ana declina.
+  await round(["Ana", "Ana", "Ana", "Bia", "Caio"]);
+  await f.request(`${base()}/${id}/offices/${office.id}/candidacies/${idOf.get("Ana")}`, president, { method: "PUT", body: { status: "declined" } });
+  expect(((await (await post(`${base()}/${id}/offices/${office.id}/elect`, { voterId: idOf.get("Ana") })).json()) as { message: string }).message).toContain("declinou");
+  expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(200);
+  const ballot = (await (await voter(v[0]!.code)).json()) as { stage: { candidates: { name: string }[] } };
+  expect(ballot.stage.candidates.map((c) => c.name)).toEqual(["Bia", "Caio"]);
+});
+
 test("concurrent double vote and double nomination from the same voter record only one", async () => {
   const id = await newElection("Concorrência");
   const v = (await voters(id)).voters;

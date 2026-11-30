@@ -214,10 +214,11 @@ function nextAction(s: ElectionState, o: ElectionOffice): Next {
   const decided = !!last && !!r && (!!r.elected || boardDecides(r, o.rule, last.number));
   if (last && r && decided) {
     const eligible = new Set(s.eligible.map((v) => v.id));
-    const candidates = r.lines.filter((l) => (!r.elected || l.id === r.elected) && eligible.has(l.id));
+    const declined = new Set(o.candidacies.filter((k) => k.status === "declined").map((k) => k.voterId));
+    const candidates = r.lines.filter((l) => (!r.elected || l.id === r.elected) && eligible.has(l.id) && !declined.has(l.id));
     if (candidates.length)
       return r.elected
-        ? { kind: "elect", candidates, title: "confirmar o eleito", hint: `${candidates[0]!.name} venceu o ${last.number}º escrutínio. Confirme que aceitou o cargo.` }
+        ? { kind: "elect", candidates, title: "confirmar o eleito", hint: `${candidates[0]!.name} venceu o ${last.number}º escrutínio. Confirme que aceitou o cargo; se declinar, marque "Declinou" no cargo, abaixo.` }
         : { kind: "elect", candidates, title: "a mesa decide", hint: "Sem vencedor pela regra: a mesa escolhe entre os candidatos." };
     // Quem venceu já foi eleito(a) em outro cargo ou deixou de ser votável: a API não confirma, então segue para novo escrutínio.
   }
@@ -228,7 +229,7 @@ function nextAction(s: ElectionState, o: ElectionOffice): Next {
       ? "Antes, registre no cargo, abaixo, quem aceitou a indicação: só eles entram na cédula."
       : "Todos os elegíveis entram na cédula."
     : decided
-      ? `Quem venceu o ${last.number}º escrutínio não pode mais ser eleito(a) (já eleito(a) em outro cargo ou marcado como não votável). Abra um novo escrutínio sem essa pessoa.`
+      ? `Quem venceu o ${last.number}º escrutínio não pode ser eleito(a) (declinou, já foi eleito(a) em outro cargo ou foi marcado(a) como não votável). Abra um novo escrutínio sem essa pessoa.`
       : `Ninguém alcançou a maioria no ${last.number}º escrutínio.${number <= 2 ? " Se preciso, inclua candidatos no cargo, abaixo." : " Concorrem só os finalistas."}`;
   return { kind: "round", number, title: `${number}º escrutínio`, hint };
 }

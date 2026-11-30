@@ -466,7 +466,8 @@ export const electionRoutes = new Hono<TenantEnv>()
       );
       let ids = eligible.map((v) => v.id).filter((v) => accepted.has(v));
       if (number === 3) {
-        const fin = new Set(finalists((await roundResult(tx, last!, o.rule)).lines));
+        // Quem declinou ou ficou inelegível sai antes do corte: os finalistas são os 2 mais votados que restam.
+        const fin = new Set(finalists((await roundResult(tx, last!, o.rule)).lines.filter((l) => ids.includes(l.id))));
         ids = ids.filter((v) => fin.has(v));
       }
       if (!ids.length) throw notice("Nenhum candidato disponível");
@@ -516,6 +517,8 @@ export const electionRoutes = new Hono<TenantEnv>()
       const r = await roundResult(tx, last, o.rule);
       if (!r.lines.some((l) => l.id === v.id)) throw notice("Esta pessoa não concorreu no último escrutínio deste cargo");
       if (r.elected !== v.id && !boardDecides(r, o.rule, last.number)) throw notice("Pela regra, esta pessoa não venceu o escrutínio");
+      const [k] = await tx.select().from(schema.electionCandidacies).where(and(eq(schema.electionCandidacies.officeId, o.id), eq(schema.electionCandidacies.voterId, v.id)));
+      if (k?.status === "declined") throw notice(`${v.name} declinou o cargo`);
       if (!(await isEligible(tx, e.id, v.id))) throw notice(`${v.name} não está elegível (já eleito(a) para outro cargo ou marcado como não votável)`);
       await tx.update(schema.electionOffices).set({ electedVoterId: v.id, electedAt: new Date() }).where(eq(schema.electionOffices.id, o.id));
       await logEvent(tx, e, "voting", `${o.name}: confirmou ${v.name} como eleito(a)`, mandate.userId);
