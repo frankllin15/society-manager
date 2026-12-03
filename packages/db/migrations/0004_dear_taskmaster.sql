@@ -1,2 +1,0 @@
-CREATE TYPE "public"."transaction_category" AS ENUM('monthly_fee', 'registration', 'donation', 'council_grant', 'sale', 'interest', 'other_in', 'event_expense', 'purchase', 'reimbursement', 'federation_dues', 'council_refund', 'third_party_payout', 'other_out');--> statement-breakpoint
-ALTER TABLE "transactions" ADD COLUMN "category" "transaction_category" NOT NULL;

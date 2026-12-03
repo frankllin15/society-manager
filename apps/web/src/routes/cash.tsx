@@ -9,12 +9,12 @@ import {
   runningBalances,
   summarize,
   today,
-  transactionCategories,
+  entryCategories,
   splitSchema,
-  transactionSchema,
+  entrySchema,
   transferSchema,
-  type TransactionCategory,
-  type TransactionInput,
+  type EntryCategory,
+  type EntryInput,
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
@@ -37,7 +37,7 @@ import { formatDate } from "./people";
 const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 // Transferências têm rota própria (duas pernas): ficam fora das listas de categoria.
 // Agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
-const categoryOptions = Object.entries(transactionCategories).filter(([value]) => !isTransfer(value)).map(([value, c]) => ({
+const categoryOptions = Object.entries(entryCategories).filter(([value]) => !isTransfer(value)).map(([value, c]) => ({
   value,
   label: c.label,
   group: c.direction === "in" ? "Entradas" : "Saídas",
@@ -54,7 +54,7 @@ const headClass = "px-2";
 const rowTint = (t: { thirdParty: boolean; transferId: string | null; direction: "in" | "out" }) =>
   t.thirdParty ? "bg-base-200 text-base-content/70" : t.transferId ? undefined : t.direction === "in" ? "bg-success/8" : "bg-error/8";
 
-type Draft = { date: string; description: string; category: TransactionCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string };
+type Draft = { date: string; description: string; category: EntryCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string };
 
 export function CashPage() {
   const { confirm: ask } = useFeedback();
@@ -64,12 +64,12 @@ export function CashPage() {
   const { year } = useOrgYear();
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa" });
   const [month, setMonth] = useState(search.mes ? search.mes - 1 : new Date().getMonth()); // 0-11, ou -1 para o ano todo
-  const queryKey = ["orgs", orgId, "transactions", year];
+  const queryKey = ["orgs", orgId, "entries", year];
 
   const book = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].transactions.$get({ param: { orgId }, query: { year: String(year) } });
+      const res = await api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } });
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
@@ -146,8 +146,8 @@ export function CashPage() {
   };
 
   const update = useMutation({
-    mutationFn: async ({ id, json }: { id: string; json: Partial<TransactionInput> }) => {
-      const res = await api.orgs[":orgId"].transactions[":id"].$patch({ param: { orgId, id }, json });
+    mutationFn: async ({ id, json }: { id: string; json: Partial<EntryInput> }) => {
+      const res = await api.orgs[":orgId"].entries[":id"].$patch({ param: { orgId, id }, json });
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: refresh,
@@ -155,7 +155,7 @@ export function CashPage() {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const res = await api.orgs[":orgId"].transactions[":id"].$delete({ param: { orgId, id } });
+      const res = await api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id } });
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
@@ -166,8 +166,8 @@ export function CashPage() {
   });
 
   // Validação por célula: só envia se o campo isolado for válido.
-  const saveField = (id: string, json: Partial<TransactionInput>) => {
-    const parsed = transactionSchema.partial().safeParse(json);
+  const saveField = (id: string, json: Partial<EntryInput>) => {
+    const parsed = entrySchema.partial().safeParse(json);
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Valor inválido.");
     update.mutate({ id, json: parsed.data });
   };
@@ -207,7 +207,7 @@ export function CashPage() {
       <select aria-label="Filtrar pela categoria" className="select-sm" value={filters.category} onChange={(e) => setFilter("category")(e.target.value)}>
         {selectedValue}
         <option value="">Todas</option>
-        {optionList(Object.entries(transactionCategories).map(([value, c]) => ({ value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" })))}
+        {optionList(Object.entries(entryCategories).map(([value, c]) => ({ value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" })))}
       </select>
     ),
     direction: (
@@ -290,15 +290,15 @@ export function CashPage() {
         />
       ),
       category: t.transferId ? (
-        <span className="block px-2 py-1">{transactionCategories[t.category].label}</span>
+        <span className="block px-2 py-1">{entryCategories[t.category].label}</span>
       ) : (
         <EditableCell
           readOnly={locked}
           label={`Categoria de ${t.description}`}
-          display={transactionCategories[t.category].label}
+          display={entryCategories[t.category].label}
           initial={t.category}
           options={categoryOptions}
-          onSave={(category) => saveField(t.id, { category: category as TransactionCategory })}
+          onSave={(category) => saveField(t.id, { category: category as EntryCategory })}
         />
       ),
       account: (
@@ -337,7 +337,7 @@ export function CashPage() {
         />
       ),
       attachments: (
-        <AttachmentsCell orgId={orgId} transactionId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
+        <AttachmentsCell orgId={orgId} entryId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
       ),
       actions: locked ? (
         <span className="badge badge-soft badge-warning whitespace-nowrap"><Lock aria-hidden className="size-3" /> Mês fechado</span>
@@ -377,7 +377,7 @@ export function CashPage() {
   const periodOpening = balances.findLast((_, i) => all[i]!.date < periodStart) ?? book.data.openingBalance ?? 0;
   const totals = summarize(indexes.map((i) => all[i]!));
   const closing = indexes.length ? balances[indexes.at(-1)!]! : periodOpening;
-  const splitTransaction = all.find((t) => t.id === splitting);
+  const splitEntry = all.find((t) => t.id === splitting);
 
   if (accountOptions.length === 0) {
     return (
@@ -641,11 +641,11 @@ export function CashPage() {
         </FormDialog>
       )}
 
-      <FormDialog title="Dividir lançamento" open={!!splitTransaction} onClose={() => setSplitting(null)}>
-        {splitTransaction && (
+      <FormDialog title="Dividir lançamento" open={!!splitEntry} onClose={() => setSplitting(null)}>
+        {splitEntry && (
           <SplitForm
             orgId={orgId}
-            transaction={splitTransaction}
+            entry={splitEntry}
             grantOptions={grantOptions}
             onDone={async () => {
               setSplitting(null);
@@ -686,8 +686,8 @@ function NewRow(props: {
   const firstField = useRef<HTMLInputElement>(null);
 
   const create = useMutation({
-    mutationFn: async (json: TransactionInput) => {
-      const res = await api.orgs[":orgId"].transactions.$post({ param: { orgId }, json });
+    mutationFn: async (json: EntryInput) => {
+      const res = await api.orgs[":orgId"].entries.$post({ param: { orgId }, json });
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: async () => {
@@ -700,7 +700,7 @@ function NewRow(props: {
   });
 
   const submit = () => {
-    const parsed = transactionSchema.safeParse({
+    const parsed = entrySchema.safeParse({
       ...draft,
       amount: parseBRL(draft.amount),
       personId: draft.personId || null,
@@ -721,7 +721,7 @@ function NewRow(props: {
     }
   };
   const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => setDraft({ ...draft, [key]: value });
-  const direction = transactionCategories[draft.category].direction;
+  const direction = entryCategories[draft.category].direction;
   const amountInput = (
     <input aria-label="Valor do novo lançamento" inputMode="decimal" placeholder="0,00" className="input-sm w-28 text-right" value={draft.amount} onChange={(e) => set("amount")(e.target.value)} onKeyDown={onKey} />
   );
@@ -735,7 +735,7 @@ function NewRow(props: {
         <input ref={firstField} aria-label="Descrição do novo lançamento" placeholder="Novo lançamento…" className="input-sm" value={draft.description} onChange={(e) => set("description")(e.target.value)} onKeyDown={onKey} />
       </td>
       <td className={`${cellClass} p-1`}>
-        <select aria-label="Categoria do novo lançamento" className="select-sm" value={draft.category} onChange={(e) => set("category")(e.target.value as TransactionCategory)} onKeyDown={onKey}>
+        <select aria-label="Categoria do novo lançamento" className="select-sm" value={draft.category} onChange={(e) => set("category")(e.target.value as EntryCategory)} onKeyDown={onKey}>
           {optionList(newRowCategoryOptions)}
         </select>
       </td>
@@ -780,7 +780,7 @@ function TransferForm(props: { orgId: string; accountOptions: { value: string; l
 
   const transfer = useMutation({
     mutationFn: async (json: ReturnType<typeof transferSchema.parse>) => {
-      const res = await api.orgs[":orgId"].transactions.transfer.$post({ param: { orgId }, json });
+      const res = await api.orgs[":orgId"].entries.transfer.$post({ param: { orgId }, json });
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: onDone,
@@ -830,12 +830,12 @@ function TransferForm(props: { orgId: string; accountOptions: { value: string; l
 // Divide um lançamento em duas partes (ex.: parte paga com a verba, parte com as inscrições).
 function SplitForm(props: {
   orgId: string;
-  transaction: { id: string; description: string; amount: number; grantId: string | null };
+  entry: { id: string; description: string; amount: number; grantId: string | null };
   grantOptions: { value: string; label: string }[];
   onDone: () => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const { orgId, transaction: t, grantOptions, onDone, onCancel } = props;
+  const { orgId, entry: t, grantOptions, onDone, onCancel } = props;
   const [error, setError] = useState<string | null>(null);
   const [firstText, setFirstText] = useState("");
   const [firstGrant, setFirstGrant] = useState(t.grantId ?? grantOptions[1]?.value ?? "");
@@ -852,7 +852,7 @@ function SplitForm(props: {
         ],
       });
       if (!parsed.success) throw new Error(`Informe um valor entre R$ 0,01 e ${formatBRL(t.amount - 1)} para a primeira parte.`);
-      const res = await api.orgs[":orgId"].transactions[":id"].split.$post({ param: { orgId, id: t.id }, json: parsed.data });
+      const res = await api.orgs[":orgId"].entries[":id"].split.$post({ param: { orgId, id: t.id }, json: parsed.data });
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: onDone,

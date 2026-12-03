@@ -17,7 +17,7 @@ type Simulation = {
   contributingMembers: number;
   balance: number;
   simulations: Record<string, { memberCount: number; exactPerMember: number; perMember: number; total: number }> | null;
-  payments: { id: string; status: string; total: number; transactionId: string }[];
+  payments: { id: string; status: string; total: number; entryId: string }[];
 };
 
 const url = (path = "") => `/api/orgs/${org}/aci${path}`;
@@ -48,11 +48,11 @@ beforeAll(async () => {
     { organizationId: org, personId: gone, type: "active", enrolledAt: "2020-01-01", leftAt: "2025-08-01" },
   ]);
   const [fee] = await db
-    .insert(schema.transactions)
+    .insert(schema.entries)
     .values({ organizationId: org, accountId: account, date: "2025-03-10", direction: "in", category: "monthly_fee", amount: 3_000, description: "Mensalidades" })
     .returning();
   await db.insert(schema.feeCoverages).values(
-    [a, b, coop, gone].map((personId) => ({ organizationId: org, transactionId: fee!.id, personId, year: 2025, month: 3 })),
+    [a, b, coop, gone].map((personId) => ({ organizationId: org, entryId: fee!.id, personId, year: 2025, month: 3 })),
   );
 });
 afterAll(() => f.cleanup());
@@ -71,10 +71,10 @@ test("simulates both bases with the people active on the reference date", async 
 test("confirming records the numbers and creates the outgoing cash entry once per year", async () => {
   const res = await confirm("contributors");
   expect(res.status).toBe(201);
-  const payment = (await res.json()) as { total: number; memberCount: number; transactionId: string };
+  const payment = (await res.json()) as { total: number; memberCount: number; entryId: string };
   expect(payment).toMatchObject({ total: 6_400, memberCount: 2 });
 
-  const [tx] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, payment.transactionId));
+  const [tx] = await db.select().from(schema.entries).where(eq(schema.entries.id, payment.entryId));
   expect(tx).toMatchObject({ direction: "out", category: "federation_dues", amount: 6_400, date: "2025-10-15" });
   expect((await simulate()).balance).toBe(103_000 - 6_400);
 
@@ -83,7 +83,7 @@ test("confirming records the numbers and creates the outgoing cash entry once pe
 
 test("the ACI entry cannot be changed or deleted through the cash book", async () => {
   const [payment] = (await simulate()).payments;
-  const tx = `/api/orgs/${org}/transactions/${payment!.transactionId}`;
+  const tx = `/api/orgs/${org}/entries/${payment!.entryId}`;
   expect((await f.request(tx, secretary, { method: "PATCH", body: { amount: 1 } })).status).toBe(400);
   // Ligar a uma verba do Conselho (auxílio para a ACI) continua permitido.
   const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2025, purpose: "Auxílio ACI", approvedAmount: 5_000 }).returning();
@@ -119,10 +119,10 @@ test("an informed total is paid and recorded next to the calculated numbers", as
 
   const res = await f.request(url("/confirm"), secretary, { method: "POST", body: { ...body, informedTotal: 9_700 } });
   expect(res.status).toBe(201);
-  const payment = (await res.json()) as { total: number; memberCount: number; perMember: number; transactionId: string };
+  const payment = (await res.json()) as { total: number; memberCount: number; perMember: number; entryId: string };
   expect(payment).toMatchObject({ total: 9_700, memberCount: 3, perMember: 3_200 });
 
-  const [tx] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, payment.transactionId));
+  const [tx] = await db.select().from(schema.entries).where(eq(schema.entries.id, payment.entryId));
   expect(tx!.amount).toBe(9_700);
   expect(tx!.description).toContain("valor informado R$");
   expect(tx!.description).toContain("calculado: 3 sócios");

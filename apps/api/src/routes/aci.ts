@@ -37,14 +37,14 @@ export async function aciBase(orgId: string, year: number, date: string) {
       .from(schema.feeCoverages)
       .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
     db
-      .select({ movement: sql<string>`coalesce(sum(case when ${schema.transactions.direction} = 'in' then ${schema.transactions.amount} else -${schema.transactions.amount} end), 0)` })
-      .from(schema.transactions)
+      .select({ movement: sql<string>`coalesce(sum(case when ${schema.entries.direction} = 'in' then ${schema.entries.amount} else -${schema.entries.amount} end), 0)` })
+      .from(schema.entries)
       .where(
         and(
-          eq(schema.transactions.organizationId, orgId),
-          isNull(schema.transactions.deletedAt),
-          gte(schema.transactions.date, `${year}-01-01`),
-          lte(schema.transactions.date, date),
+          eq(schema.entries.organizationId, orgId),
+          isNull(schema.entries.deletedAt),
+          gte(schema.entries.date, `${year}-01-01`),
+          lte(schema.entries.date, date),
         ),
       ),
   ]);
@@ -121,7 +121,7 @@ export const aciRoutes = new Hono<TenantEnv>()
           ? `ACI ${year}: ${calculated}`
           : `ACI ${year}: valor informado ${formatBRL(total)} (calculado: ${calculated} = ${formatBRL(result.total)})`;
       const [transaction] = await tx
-        .insert(schema.transactions)
+        .insert(schema.entries)
         .values({ organizationId: orgId, accountId, date, direction: "out", category: "federation_dues", amount: total, description })
         .returning();
       const [payment] = await tx
@@ -136,7 +136,7 @@ export const aciRoutes = new Hono<TenantEnv>()
           rateBps: base.socialYear!.duesRateBps,
           perMember: result.perMember,
           total,
-          transactionId: transaction!.id,
+          entryId: transaction!.id,
           createdBy: mandate.userId,
         })
         .returning();
@@ -159,9 +159,9 @@ export const aciRoutes = new Hono<TenantEnv>()
       const closed = await closedMonthAmong(tx, orgId, [payment.referenceDate]);
       if (closed) return { error: "month_closed" as const, month: closed };
       const [transaction] = await tx
-        .update(schema.transactions)
+        .update(schema.entries)
         .set({ deletedAt: new Date() })
-        .where(eq(schema.transactions.id, payment.transactionId))
+        .where(eq(schema.entries.id, payment.entryId))
         .returning();
       const [undone] = await tx
         .update(schema.aciPayments)

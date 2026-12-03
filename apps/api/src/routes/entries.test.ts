@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 afterAll(() => f.cleanup());
 
-const url = () => `/api/orgs/${org}/transactions`;
+const url = () => `/api/orgs/${org}/entries`;
 const post = (body: object) => f.request(url(), treasurer, { method: "POST", body });
 const base = { date: "2025-03-17", description: "Devolução ao Conselho", category: "council_refund", amount: 95_895 };
 
@@ -72,7 +72,7 @@ test("delete hides the row but keeps it in the database and the audit log", asyn
   const list = (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { rows: Row[] };
   expect(list.rows.some((r) => r.id === id)).toBe(false);
 
-  const [stored] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, id));
+  const [stored] = await db.select().from(schema.entries).where(eq(schema.entries.id, id));
   expect(stored!.deletedAt).not.toBeNull();
   const logs = await db
     .select()

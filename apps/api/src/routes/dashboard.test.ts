@@ -28,7 +28,7 @@ beforeAll(async () => {
   await db.insert(schema.memberships).values({ organizationId: org, personId: person!.id, type: "active", enrolledAt: `${year - 1}-01-01` });
   const base = { organizationId: org, accountId: account!.id, description: "x" };
   const [, withReceipt] = await db
-    .insert(schema.transactions)
+    .insert(schema.entries)
     .values([
       { ...base, date: `${year}-02-10`, direction: "in", category: "donation", amount: 5_000 },
       { ...base, date: `${year}-03-10`, direction: "out", category: "purchase", amount: 2_000 },
@@ -36,7 +36,7 @@ beforeAll(async () => {
       { ...base, date: `${year}-05-10`, direction: "out", category: "purchase", amount: 9_999, deletedAt: new Date() },
     ])
     .returning();
-  await db.insert(schema.attachments).values({ organizationId: org, transactionId: withReceipt!.id, provider: "local", ref: "x", fileName: "nota.pdf", createdBy: user });
+  await db.insert(schema.attachments).values({ organizationId: org, entryId: withReceipt!.id, provider: "local", ref: "x", fileName: "nota.pdf", createdBy: user });
   await db.insert(schema.monthClosings).values({ organizationId: org, year, month: 1, closedBy: user });
   await db.insert(schema.registrationRequests).values([
     { organizationId: org, payload: {} },
@@ -62,11 +62,11 @@ test("the dashboard gathers what needs attention in the year", async () => {
 test("numbers ignore deleted entries and start from the opening balance", async () => {
   const d = await get(org);
   expect(d.numbers).toEqual({ balance: 12_000, income: 5_000, expense: 3_000, collected: 0 });
-  expect(d.setup).toMatchObject({ hasParams: true, hasAccounts: true, hasPeople: true, hasTransactions: true });
+  expect(d.setup).toMatchObject({ hasParams: true, hasAccounts: true, hasPeople: true, hasEntries: true });
 });
 
 test("a new society sees every first step still open", async () => {
   const president = emptyPresident;
   const d = await get(empty, president);
-  expect(d.setup).toEqual({ hasParams: false, hasAccounts: false, hasPeople: false, hasBoard: false, hasTransactions: false });
+  expect(d.setup).toEqual({ hasParams: false, hasAccounts: false, hasPeople: false, hasBoard: false, hasEntries: false });
 });

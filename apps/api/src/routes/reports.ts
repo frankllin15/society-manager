@@ -42,13 +42,13 @@ export const reportRoutes = new Hono<TenantEnv>()
         .orderBy(asc(schema.activities.startDate)),
       db
         .select()
-        .from(schema.transactions)
+        .from(schema.entries)
         .where(
           and(
-            eq(schema.transactions.organizationId, orgId),
-            isNull(schema.transactions.deletedAt),
-            gte(schema.transactions.date, `${year}-01-01`),
-            lte(schema.transactions.date, date),
+            eq(schema.entries.organizationId, orgId),
+            isNull(schema.entries.deletedAt),
+            gte(schema.entries.date, `${year}-01-01`),
+            lte(schema.entries.date, date),
           ),
         ),
       feeOverview(orgId, year, Number(date.slice(5, 7))),

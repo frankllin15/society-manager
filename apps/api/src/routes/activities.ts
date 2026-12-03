@@ -54,7 +54,7 @@ export const activityRoutes = new Hono<TenantEnv>()
     const { id } = c.req.valid("param");
     const [activity] = await db.select().from(schema.activities).where(activityWhere(orgId, id));
     if (!activity) return c.json({ error: "not_found" }, 404);
-    const [attendance, memberships, transactions] = await Promise.all([
+    const [attendance, memberships, entries] = await Promise.all([
       db
         .select({ personId: schema.activityAttendance.personId, role: schema.activityAttendance.role, fullName: schema.people.fullName })
         .from(schema.activityAttendance)
@@ -64,18 +64,18 @@ export const activityRoutes = new Hono<TenantEnv>()
       db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
       db
         .select()
-        .from(schema.transactions)
-        .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.activityId, id), isNull(schema.transactions.deletedAt)))
-        .orderBy(asc(schema.transactions.date)),
+        .from(schema.entries)
+        .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.activityId, id), isNull(schema.entries.deletedAt)))
+        .orderBy(asc(schema.entries.date)),
     ]);
     // Situação de cada participante no dia da atividade, para o relatório separar sócios de não sócios.
     const byPerson = Map.groupBy(memberships, (m) => m.personId);
     return c.json({
       ...activity,
       attendees: attendance.map((a) => ({ ...a, membershipType: membershipOn(byPerson.get(a.personId) ?? [], activity.startDate)?.type ?? null })),
-      transactions,
-      totals: summarize(transactions),
-      funding: activityFunding(transactions),
+      entries,
+      totals: summarize(entries),
+      funding: activityFunding(entries),
     });
   })
 
@@ -149,7 +149,7 @@ export const activityRoutes = new Hono<TenantEnv>()
       const [before] = await tx.select().from(schema.activities).where(where);
       if (!before) return false;
       const attendance = await tx.delete(schema.activityAttendance).where(eq(schema.activityAttendance.activityId, before.id)).returning();
-      await tx.update(schema.transactions).set({ activityId: null }).where(eq(schema.transactions.activityId, before.id));
+      await tx.update(schema.entries).set({ activityId: null }).where(eq(schema.entries.activityId, before.id));
       await tx.delete(schema.activities).where(where);
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "activity", entityId: before.id, action: "delete", before: { ...before, attendance } });
       return true;

@@ -60,7 +60,7 @@ export function AciPage() {
     setError(null);
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "aci"] }),
-      queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] }),
+      queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] }),
     ]);
   };
   const confirm = useMutation({

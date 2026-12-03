@@ -61,7 +61,7 @@ beforeAll(async () => {
     { organizationId: org, activityId: plenaria!.id, personId: ana, role: "speaker" },
     { organizationId: org, activityId: plenaria!.id, personId: visitor, role: "participant" },
   ]);
-  await db.insert(schema.transactions).values([
+  await db.insert(schema.entries).values([
     { organizationId: org, accountId: account!.id, date: "2026-02-28", direction: "out", category: "event_expense", amount: 40_000, description: "Churrasco" },
     { organizationId: org, accountId: account!.id, date: "2026-03-10", direction: "in", category: "council_grant", amount: 50_000, description: "Verba" },
     { organizationId: org, accountId: account!.id, date: "2026-12-01", direction: "out", category: "purchase", amount: 9_999, description: "Depois do corte" },
@@ -108,7 +108,7 @@ test("another society cannot read the report", async () => {
 test("council grants show their execution up to the cut-off date", async () => {
   const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2026, purpose: "Eventos", approvedAmount: 300_000 }).returning();
   const [account] = await db.select().from(schema.accounts).where(eq(schema.accounts.organizationId, org));
-  await db.insert(schema.transactions).values([
+  await db.insert(schema.entries).values([
     { organizationId: org, accountId: account!.id, date: "2026-04-01", direction: "in", category: "council_grant", amount: 100_000, description: "Verba", grantId: grant!.id },
     { organizationId: org, accountId: account!.id, date: "2026-11-20", direction: "out", category: "purchase", amount: 30_000, description: "Depois do corte", grantId: grant!.id },
   ]);

@@ -87,7 +87,7 @@ export function OrgHomePage() {
     { done: d.setup.hasAccounts, title: "Contas", text: "Onde o dinheiro fica: a conta do banco e o dinheiro em espécie.", to: "/sociedades/$orgId/contas", action: "Cadastrar contas" },
     { done: d.setup.hasPeople, title: "Pessoas", text: "Os sócios e demais participantes, um a um ou importando uma planilha.", to: "/sociedades/$orgId/pessoas", action: "Cadastrar pessoas" },
     { done: d.setup.hasBoard, title: "Acesso da diretoria", text: "Na ficha de cada membro, \"Gerar acesso\" cria o login e a senha provisória; depois, inclua a pessoa em Diretoria.", to: "/sociedades/$orgId/diretoria", action: "Montar a diretoria" },
-    { done: d.setup.hasTransactions, title: "Primeiro lançamento", text: "Uma entrada ou saída no Caixa, como numa planilha.", to: "/sociedades/$orgId/caixa", action: "Abrir o Caixa" },
+    { done: d.setup.hasEntries, title: "Primeiro lançamento", text: "Uma entrada ou saída no Caixa, como numa planilha.", to: "/sociedades/$orgId/caixa", action: "Abrir o Caixa" },
   ];
   const setupDone = steps.every((s) => s.done);
   const nextStep = steps.find((s) => !s.done);

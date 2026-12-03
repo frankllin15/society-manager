@@ -19,7 +19,7 @@ type Detail = {
   title: string;
   guestsCount: number;
   attendees: { personId: string; role: string; membershipType: string | null }[];
-  transactions: { id: string }[];
+  entries: { id: string }[];
   totals: { income: number; expense: number; result: number };
 };
 
@@ -96,20 +96,20 @@ test("attendance refuses people from another society", async () => {
 
 test("cash entries linked to the activity show up with its result; foreign activity ids are refused", async () => {
   const entry = { date: "2026-02-28", description: "Carnes", category: "event_expense", amount: 43_345, accountId: account };
-  expect((await f.request(`/api/orgs/${org}/transactions`, secretary, { method: "POST", body: { ...entry, activityId: plenaria } })).status).toBe(201);
+  expect((await f.request(`/api/orgs/${org}/entries`, secretary, { method: "POST", body: { ...entry, activityId: plenaria } })).status).toBe(201);
   const income = { ...entry, description: "Contribuição do churrasco", category: "registration", amount: 20_000, activityId: plenaria };
-  await f.request(`/api/orgs/${org}/transactions`, secretary, { method: "POST", body: income });
+  await f.request(`/api/orgs/${org}/entries`, secretary, { method: "POST", body: income });
   expect((await detail()).totals).toEqual({ income: 20_000, expense: 43_345, result: -23_345 });
 
   const [foreignActivity] = await db.insert(schema.activities).values({ organizationId: otherOrg, title: "Alheia", startDate: "2026-01-01" }).returning();
-  const res = await f.request(`/api/orgs/${org}/transactions`, secretary, { method: "POST", body: { ...entry, activityId: foreignActivity!.id } });
+  const res = await f.request(`/api/orgs/${org}/entries`, secretary, { method: "POST", body: { ...entry, activityId: foreignActivity!.id } });
   expect(res.status).toBe(400);
 });
 
 test("another society cannot read it; deleting keeps the cash entries but unlinks them", async () => {
   expect((await f.request(`/api/orgs/${otherOrg}/activities/${plenaria}`, outsider)).status).toBe(404);
-  const ids = (await detail()).transactions.map((t) => t.id);
+  const ids = (await detail()).entries.map((t) => t.id);
   expect((await f.request(url(`/${plenaria}`), secretary, { method: "DELETE" })).status).toBe(200);
-  const [tx] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, ids[0]!));
+  const [tx] = await db.select().from(schema.entries).where(eq(schema.entries.id, ids[0]!));
   expect(tx).toMatchObject({ activityId: null, deletedAt: null });
 });

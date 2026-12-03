@@ -1,4 +1,4 @@
-import { formatBRL, isTransfer, parseBRL, today, transactionCategories, transactionSchema, type TransactionCategory, type TransactionInput } from "@sm/shared";
+import { formatBRL, isTransfer, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
@@ -15,10 +15,10 @@ import { formatDate } from "./people";
 type Direction = "in" | "out";
 // Mensalidade vai pela tela Contribuições (precisa dos meses) e transferência tem rota própria, como na linha nova do Caixa.
 const categoriesOf = (direction: Direction) =>
-  Object.entries(transactionCategories)
+  Object.entries(entryCategories)
     .filter(([value, c]) => c.direction === direction && !isTransfer(value) && value !== "monthly_fee")
-    .map(([value, c]) => ({ value: value as TransactionCategory, label: c.label }));
-const defaultCategory: Record<Direction, TransactionCategory> = { in: "donation", out: "purchase" };
+    .map(([value, c]) => ({ value: value as EntryCategory, label: c.label }));
+const defaultCategory: Record<Direction, EntryCategory> = { in: "donation", out: "purchase" };
 
 /** Uma entrada ou saída por vez, pensada para o celular: sem a tabela do Caixa. */
 export function QuickCashPage() {
@@ -41,9 +41,9 @@ export function QuickCashPage() {
   );
   const grants = useQuery(fetchList<{ id: string; purpose: string }[]>("grants", () => api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } })));
   const book = useQuery({
-    queryKey: ["orgs", orgId, "transactions", year],
+    queryKey: ["orgs", orgId, "entries", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].transactions.$get({ param: { orgId }, query: { year: String(year) } });
+      const res = await api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } });
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
@@ -66,15 +66,15 @@ export function QuickCashPage() {
   const accountId = form.accountId || accounts.data?.[0]?.id || "";
 
   const create = useMutation({
-    mutationFn: async (json: TransactionInput) => {
-      const res = await api.orgs[":orgId"].transactions.$post({ param: { orgId }, json });
+    mutationFn: async (json: EntryInput) => {
+      const res = await api.orgs[":orgId"].entries.$post({ param: { orgId }, json });
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
     onSuccess: async (row) => {
       if ("id" in row) setCreated({ id: row.id, description: form.description, amount: parseBRL(form.amount) ?? 0, direction, date: form.date });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] }),
+        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] }),
         queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "dashboard"] }),
       ]);
     },
@@ -83,7 +83,7 @@ export function QuickCashPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const parsed = transactionSchema.safeParse({
+    const parsed = entrySchema.safeParse({
       date: form.date,
       description: form.description,
       category: form.category,
@@ -158,10 +158,10 @@ export function QuickCashPage() {
           <div className="w-full">
             <AttachmentsCell
               orgId={orgId}
-              transactionId={created.id}
+              entryId={created.id}
               description={created.description}
               attachments={row?.attachments ?? []}
-              onChange={() => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] })}
+              onChange={() => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] })}
               onError={setError}
               prominent
             />

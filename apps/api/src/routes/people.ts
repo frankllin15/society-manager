@@ -135,8 +135,8 @@ export const peopleRoutes = new Hono<TenantEnv>()
       // Só contam os lançamentos que ainda estão no Caixa; os excluídos ficam guardados só para o histórico.
       const [money] = await tx
         .select({ n: count() })
-        .from(schema.transactions)
-        .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.personId, id), isNull(schema.transactions.deletedAt)));
+        .from(schema.entries)
+        .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.personId, id), isNull(schema.entries.deletedAt)));
       const [fees] = await tx.select({ n: count() }).from(schema.feeCoverages).where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.personId, id)));
       if (money!.n > 0 || fees!.n > 0) return { error: "person_has_money" as const };
 
@@ -149,9 +149,9 @@ export const peopleRoutes = new Hono<TenantEnv>()
       await tx.delete(schema.personDonations).where(and(eq(schema.personDonations.organizationId, orgId), eq(schema.personDonations.personId, id)));
       // Lançamentos já excluídos perdem a ligação (o histórico guarda a cópia completa deles).
       await tx
-        .update(schema.transactions)
+        .update(schema.entries)
         .set({ personId: null })
-        .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.personId, id), isNotNull(schema.transactions.deletedAt)));
+        .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.personId, id), isNotNull(schema.entries.deletedAt)));
       await tx.update(schema.registrationRequests).set({ personId: null }).where(and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.personId, id)));
       await tx.delete(schema.people).where(eq(schema.people.id, id));
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: id, action: "delete", before: person });

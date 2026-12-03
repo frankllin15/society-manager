@@ -57,9 +57,9 @@ export async function recreateDatabase(database: string) {
 }
 
 export async function counts(database: string) {
-  const sql = "select (select count(*) from organizations), (select count(*) from people), (select count(*) from transactions), (select count(*) from attachments)";
-  const [orgs, people, transactions, attachments] = (await run([...pg, "psql", "-U", "sm", "-d", database, "-At", "-F", " ", "-c", sql])).trim().split(" ").map(Number);
-  return { orgs, people, transactions, attachments };
+  const sql = "select (select count(*) from organizations), (select count(*) from people), (select count(*) from entries), (select count(*) from attachments)";
+  const [orgs, people, entries, attachments] = (await run([...pg, "psql", "-U", "sm", "-d", database, "-At", "-F", " ", "-c", sql])).trim().split(" ").map(Number);
+  return { orgs, people, entries, attachments };
 }
 
 export async function replaceStorage(dir: string) {

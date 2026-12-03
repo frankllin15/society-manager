@@ -155,7 +155,7 @@ export function MonthlyFeesPage() {
             )}
           </FormDialog>
           <FormDialog title="Pagamento registrado" open={!!viewing} onClose={() => setViewing(null)}>
-            {viewing && <PaymentDetail key={viewing} orgId={orgId} transactionId={viewing} onDone={() => setViewing(null)} />}
+            {viewing && <PaymentDetail key={viewing} orgId={orgId} entryId={viewing} onDone={() => setViewing(null)} />}
           </FormDialog>
         </div>
       )}
@@ -177,14 +177,14 @@ export function useFeeGrid(orgId: string, year: number, enabled = true) {
 
 const periodText = (month: number, year: number) => (month === ANNUAL_PERIOD ? `anuidade ${year}` : `${monthShort[month - 1]}/${year}`);
 
-function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transactionId: string; onDone: () => void }) {
+function PaymentDetail({ orgId, entryId, onDone }: { orgId: string; entryId: string; onDone: () => void }) {
   const { confirm: ask, toast } = useFeedback();
   const { setYear } = useOrgYear();
   const queryClient = useQueryClient();
   const payment = useQuery({
-    queryKey: ["orgs", orgId, "monthly-fees", "payment", transactionId],
+    queryKey: ["orgs", orgId, "monthly-fees", "payment", entryId],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"]["monthly-fees"].payments[":id"].$get({ param: { orgId, id: transactionId } });
+      const res = await api.orgs[":orgId"]["monthly-fees"].payments[":id"].$get({ param: { orgId, id: entryId } });
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
@@ -192,16 +192,16 @@ function PaymentDetail({ orgId, transactionId, onDone }: { orgId: string; transa
   // Desfazer = excluir o lançamento no Caixa; os meses ficam livres para registrar de novo.
   const undo = useMutation({
     mutationFn: async () => {
-      const res = await api.orgs[":orgId"].transactions[":id"].$delete({ param: { orgId, id: transactionId } });
+      const res = await api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id: entryId } });
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
       // Fecha antes de atualizar: o pagamento não existe mais e a consulta dele daria 404.
       onDone();
       toast("Pagamento desfeito. Os meses voltaram a ficar em aberto.");
-      queryClient.removeQueries({ queryKey: ["orgs", orgId, "monthly-fees", "payment", transactionId] });
+      queryClient.removeQueries({ queryKey: ["orgs", orgId, "monthly-fees", "payment", entryId] });
       void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "monthly-fees"] });
-      void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] });
+      void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] });
     },
   });
 
@@ -331,7 +331,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "monthly-fees"] }),
-        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "transactions"] }),
+        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] }),
       ]);
       onDone();
       toast(`Pagamento de ${person.fullName} registrado. Ele já aparece no Caixa.`);

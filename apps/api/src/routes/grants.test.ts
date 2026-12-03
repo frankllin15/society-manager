@@ -17,7 +17,7 @@ type Grant = { id: string; purpose: string; entries: { id: string }[]; execution
 const url = (path = "") => `/api/orgs/${org}/grants${path}`;
 const list = async () => (await (await f.request(url("?year=2026"), treasurer)).json()) as Grant[];
 const entry = (body: object) =>
-  f.request(`/api/orgs/${org}/transactions`, treasurer, { method: "POST", body: { date: "2026-04-10", accountId: account, ...body } });
+  f.request(`/api/orgs/${org}/entries`, treasurer, { method: "POST", body: { date: "2026-04-10", accountId: account, ...body } });
 
 beforeAll(async () => {
   org = await f.org("Org");
@@ -47,7 +47,7 @@ test("execution comes from the linked cash entries", async () => {
 test("deleted cash entries no longer count", async () => {
   const [g] = await list();
   const alimentacao = g!.entries[2]!;
-  await f.request(`/api/orgs/${org}/transactions/${alimentacao.id}`, treasurer, { method: "DELETE" });
+  await f.request(`/api/orgs/${org}/entries/${alimentacao.id}`, treasurer, { method: "DELETE" });
   expect((await list())[0]!.execution.spent).toBe(300_000);
 });
 
@@ -62,7 +62,7 @@ test("deleting the grant keeps the cash entries, unlinked", async () => {
   const [g] = await list();
   const ids = g!.entries.map((e) => e.id);
   expect((await f.request(url(`/${grant}`), treasurer, { method: "DELETE" })).status).toBe(200);
-  const [tx] = await db.select().from(schema.transactions).where(eq(schema.transactions.id, ids[0]!));
+  const [tx] = await db.select().from(schema.entries).where(eq(schema.entries.id, ids[0]!));
   expect(tx).toMatchObject({ grantId: null, deletedAt: null });
   expect(await list()).toEqual([]);
 });

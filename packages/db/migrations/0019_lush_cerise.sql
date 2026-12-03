@@ -1,1 +1,0 @@
-ALTER TABLE "auth_sessions" ADD COLUMN "signed_in_with_link" boolean DEFAULT false NOT NULL;

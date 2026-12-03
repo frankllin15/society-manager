@@ -179,8 +179,12 @@ export const membershipChangeSchema = z.object({ type: z.enum(membershipTypes), 
 /** Desarrolar a partir de uma data. */
 export const membershipLeaveSchema = z.object({ date: isoDate });
 
+/** Origem do lançamento: onde ele foi criado e, por isso, onde pode ser alterado. */
+export const entryOrigins = ["manual", "transfer", "monthly_fee", "aci"] as const;
+export type EntryOrigin = (typeof entryOrigins)[number];
+
 // Categorias fixas do caixa. A categoria define se é entrada ou saída.
-export const transactionCategories = {
+export const entryCategories = {
   monthly_fee: { direction: "in", label: "Mensalidade / anuidade" },
   registration: { direction: "in", label: "Inscrição de evento" },
   donation: { direction: "in", label: "Doação / oferta" },
@@ -200,13 +204,13 @@ export const transactionCategories = {
   transfer_in: { direction: "in", label: "Transferência (entrada)" },
 } as const satisfies Record<string, { direction: "in" | "out"; label: string }>;
 
-export type TransactionCategory = keyof typeof transactionCategories;
-export const transactionCategoryKeys = Object.keys(transactionCategories) as [TransactionCategory, ...TransactionCategory[]];
+export type EntryCategory = keyof typeof entryCategories;
+export const entryCategoryKeys = Object.keys(entryCategories) as [EntryCategory, ...EntryCategory[]];
 
-export const transactionSchema = z.object({
+export const entrySchema = z.object({
   date: isoDate,
   description: z.string().trim().min(1, "Descreva o lançamento").max(200),
-  category: z.enum(transactionCategoryKeys),
+  category: z.enum(entryCategoryKeys),
   amount: cents.positive("O valor precisa ser maior que zero"),
   accountId: z.uuid("Escolha a conta"),
   personId: z.uuid().nullable().optional(),
@@ -217,7 +221,7 @@ export const transactionSchema = z.object({
   /** Verba do Conselho que este lançamento recebe, gasta ou devolve. */
   grantId: z.uuid().nullable().optional(),
 });
-export type TransactionInput = z.infer<typeof transactionSchema>;
+export type EntryInput = z.infer<typeof entrySchema>;
 
 /** Pagamento de mensalidade: um lançamento no caixa ligado aos meses e pessoas que ele cobre. */
 export const feePaymentSchema = z.object({
@@ -258,7 +262,7 @@ export const attachmentMaxBytes = 10 * 1024 * 1024;
 
 /** Comprovante que já está em outro lugar (ex.: link do Drive dos anos anteriores). */
 export const attachmentLinkSchema = z.object({
-  transactionId: z.uuid(),
+  entryId: z.uuid(),
   url: z.url({ protocol: /^https$/, error: "Use um link https" }),
   fileName: z.string().trim().min(1, "Dê um nome ao comprovante").max(120),
 });

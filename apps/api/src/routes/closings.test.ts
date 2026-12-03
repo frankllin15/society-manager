@@ -34,7 +34,7 @@ beforeAll(async () => {
   bank = b!.id;
   cash = c!.id;
   const [m, a] = await db
-    .insert(schema.transactions)
+    .insert(schema.entries)
     .values([
       { organizationId: org, accountId: bank, date: "2025-03-10", direction: "out", ...entry, category: "purchase" },
       { organizationId: org, accountId: bank, date: "2025-04-10", direction: "out", ...entry, category: "purchase" },
@@ -54,23 +54,23 @@ test("closing twice is refused and the closing is listed with who closed it", as
 });
 
 test("nothing dated in a closed month can be created, edited or deleted", async () => {
-  const create = await f.request(url("/transactions"), secretary, { method: "POST", body: { ...entry, date: "2025-03-20", accountId: bank } });
+  const create = await f.request(url("/entries"), secretary, { method: "POST", body: { ...entry, date: "2025-03-20", accountId: bank } });
   expect(create.status).toBe(409);
   expect(await create.json()).toEqual({ error: "month_closed", month: "03/2025" });
 
-  expect((await f.request(url(`/transactions/${marchEntry}`), secretary, { method: "PATCH", body: { amount: 1 } })).status).toBe(409);
-  expect((await f.request(url(`/transactions/${marchEntry}`), secretary, { method: "DELETE" })).status).toBe(409);
+  expect((await f.request(url(`/entries/${marchEntry}`), secretary, { method: "PATCH", body: { amount: 1 } })).status).toBe(409);
+  expect((await f.request(url(`/entries/${marchEntry}`), secretary, { method: "DELETE" })).status).toBe(409);
 
   const transfer = { date: "2025-03-05", fromAccountId: cash, toAccountId: bank, amount: 100 };
-  expect((await f.request(url("/transactions/transfer"), secretary, { method: "POST", body: transfer })).status).toBe(409);
+  expect((await f.request(url("/entries/transfer"), secretary, { method: "POST", body: transfer })).status).toBe(409);
 });
 
 test("an entry cannot be moved into or out of a closed month", async () => {
-  const into = await f.request(url(`/transactions/${aprilEntry}`), secretary, { method: "PATCH", body: { date: "2025-03-31" } });
+  const into = await f.request(url(`/entries/${aprilEntry}`), secretary, { method: "PATCH", body: { date: "2025-03-31" } });
   expect(into.status).toBe(409);
-  const outOf = await f.request(url(`/transactions/${marchEntry}`), secretary, { method: "PATCH", body: { date: "2025-04-01" } });
+  const outOf = await f.request(url(`/entries/${marchEntry}`), secretary, { method: "PATCH", body: { date: "2025-04-01" } });
   expect(outOf.status).toBe(409);
-  expect((await f.request(url(`/transactions/${aprilEntry}`), secretary, { method: "PATCH", body: { amount: 2_500 } })).status).toBe(200);
+  expect((await f.request(url(`/entries/${aprilEntry}`), secretary, { method: "PATCH", body: { amount: 2_500 } })).status).toBe(200);
 });
 
 test("a fee payment dated in a closed month is refused", async () => {
@@ -87,7 +87,7 @@ test("another society cannot reopen this month; reopening is audited and unlocks
   expect((await f.request(`/api/orgs/${otherOrg}/closings/2025/3`, outsider, { method: "DELETE" })).status).toBe(404);
 
   expect((await f.request(url("/closings/2025/3"), secretary, { method: "DELETE" })).status).toBe(200);
-  expect((await f.request(url(`/transactions/${marchEntry}`), secretary, { method: "PATCH", body: { amount: 1_500 } })).status).toBe(200);
+  expect((await f.request(url(`/entries/${marchEntry}`), secretary, { method: "PATCH", body: { amount: 1_500 } })).status).toBe(200);
 
   const logs = await db
     .select()

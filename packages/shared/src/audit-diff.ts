@@ -1,7 +1,7 @@
 // Leitura do histórico de alterações: o que mudou entre o antes e o depois de um registro.
 
 export const auditEntityLabels: Record<string, string> = {
-  transaction: "Lançamento",
+  entry: "Lançamento",
   attachment: "Comprovante",
   account: "Conta",
   person: "Pessoa",

@@ -7,9 +7,9 @@ const { year, users } = JSON.parse(open(__ENV.USERS_FILE));
 const BASE = `${__ENV.BASE_URL}/api`;
 
 const endpoints = [
-  "GET me/mandates", "GET org", "GET dashboard", "GET transactions", "GET accounts", "GET people", "GET person",
+  "GET me/mandates", "GET org", "GET dashboard", "GET entries", "GET accounts", "GET people", "GET person",
   "GET monthly-fees", "GET activities", "GET activity", "GET report", "GET history",
-  "POST transaction", "DELETE transaction", "PATCH person", "POST person",
+  "POST entries", "DELETE entries", "PATCH person", "POST person",
 ];
 
 export const options = {
@@ -65,15 +65,15 @@ export default function () {
   const page = Math.random();
   if (page < 0.3) {
     group("caixa", () => {
-      call("GET", `${org}/transactions?year=${year}`, "GET transactions");
+      call("GET", `${org}/entries?year=${year}`, "GET entries");
       const accounts = json(call("GET", `${org}/accounts`, "GET accounts"));
       if (Math.random() < 0.4 && accounts.length) {
         think();
-        const res = call("POST", `${org}/transactions`, "POST transaction", {
+        const res = call("POST", `${org}/entries`, "POST entries", {
           date: today, description: "Carga k6", category: "donation", amount: 1000 + Math.floor(Math.random() * 5000), accountId: pick(accounts).id,
         });
         // Às vezes desfaz o lançamento, como quem errou o valor.
-        if (res.status === 201 && Math.random() < 0.3) call("DELETE", `${org}/transactions/${res.json().id}`, "DELETE transaction");
+        if (res.status === 201 && Math.random() < 0.3) call("DELETE", `${org}/entries/${res.json().id}`, "DELETE entries");
       }
     });
   } else if (page < 0.55) {

@@ -89,16 +89,16 @@ test("engagement bands and the cooperating member stays out of the grid", async 
 
 test("monthly fees cannot be created or recategorized through the cash book", async () => {
   const body = { date: "2025-05-01", description: "x", category: "monthly_fee", amount: 500, accountId: account };
-  expect((await f.request(`/api/orgs/${org}/transactions`, treasurer, { method: "POST", body })).status).toBe(400);
+  expect((await f.request(`/api/orgs/${org}/entries`, treasurer, { method: "POST", body })).status).toBe(400);
 });
 
 test("deleting the payment in the cash book frees its months", async () => {
   const res = await pay({ amount: 1_000, coverages: [{ personId: israel, months: [11, 12] }] });
   const { id } = (await res.json()) as { id: string };
-  const patch = await f.request(`/api/orgs/${org}/transactions/${id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
+  const patch = await f.request(`/api/orgs/${org}/entries/${id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
   expect(patch.status).toBe(400);
 
-  await f.request(`/api/orgs/${org}/transactions/${id}`, treasurer, { method: "DELETE" });
+  await f.request(`/api/orgs/${org}/entries/${id}`, treasurer, { method: "DELETE" });
   const row = (await grid()).rows.find((r) => r.personId === israel)!;
   expect(row.paid["11"]).toBeUndefined();
   expect((await pay({ amount: 1_000, coverages: [{ personId: israel, months: [11] }] })).status).toBe(201);
@@ -187,7 +187,7 @@ describe("a payment covering two years", () => {
       { fullName: "Israel Rangel", year: 2026, month: 1 },
     ]);
 
-    expect((await f.request(`/api/orgs/${org}/transactions/${paymentId}`, treasurer, { method: "DELETE" })).status).toBe(200);
+    expect((await f.request(`/api/orgs/${org}/entries/${paymentId}`, treasurer, { method: "DELETE" })).status).toBe(200);
     expect((await f.request(`${url()}/payments/${paymentId}`, treasurer)).status).toBe(404);
     expect((await grid()).rows.find((r) => r.personId === israel)!.paid["12"]).toBeUndefined();
     expect((await grid2026()).rows.find((r) => r.personId === israel)!.paid["1"]).toBeUndefined();

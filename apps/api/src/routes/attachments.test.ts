@@ -10,7 +10,7 @@ let org = "";
 let otherOrg = "";
 let treasurer = "";
 let outsider = "";
-let transactionId = "";
+let entryId = "";
 
 const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]); // "%PDF-1.4"
 type Attachment = { id: string; ref: string; fileName: string; provider: string };
@@ -22,10 +22,10 @@ beforeAll(async () => {
   outsider = await f.user(otherOrg, "treasurer");
   const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
   const [tx] = await db
-    .insert(schema.transactions)
+    .insert(schema.entries)
     .values({ organizationId: org, accountId: account!.id, date: "2025-06-28", direction: "out", category: "purchase", amount: 43_345, description: "Churrasco aniversário" })
     .returning();
-  transactionId = tx!.id;
+  entryId = tx!.id;
 });
 afterAll(async () => {
   // Remove do disco o que algum teste deixou para trás.
@@ -35,20 +35,20 @@ afterAll(async () => {
   await f.cleanup();
 });
 
-const upload = (user: string, file: File, o = org, txId = transactionId) => {
+const upload = (user: string, file: File, o = org, txId = entryId) => {
   const form = new FormData();
-  form.set("transactionId", txId);
+  form.set("entryId", txId);
   form.set("file", file);
   return f.app.request(`/api/orgs/${o}/attachments`, { method: "POST", body: form, headers: { "x-test-user": user } });
 };
 
-test("uploads a receipt, lists it with the transaction and serves the same bytes safely", async () => {
+test("uploads a receipt, lists it with the entry and serves the same bytes safely", async () => {
   const res = await upload(treasurer, new File([pdf], "../../nota fiscal.pdf", { type: "application/pdf" }));
   expect(res.status).toBe(201);
   const a = (await res.json()) as Attachment;
   expect(a.fileName).toBe(".._.._nota fiscal.pdf");
 
-  const book = (await (await f.request(`/api/orgs/${org}/transactions?year=2025`, treasurer)).json()) as { rows: { attachments: { id: string }[] }[] };
+  const book = (await (await f.request(`/api/orgs/${org}/entries?year=2025`, treasurer)).json()) as { rows: { attachments: { id: string }[] }[] };
   expect(book.rows[0]!.attachments.map((x) => x.id)).toEqual([a.id]);
 
   const file = await f.request(`/api/orgs/${org}/attachments/${a.id}`, treasurer);
@@ -72,7 +72,7 @@ test("another organization can neither attach to nor read these receipts", async
 test("an external link redirects, and deleting a file removes it from storage", async () => {
   const link = await f.request(`/api/orgs/${org}/attachments/link`, treasurer, {
     method: "POST",
-    body: { transactionId, url: "https://drive.google.com/open?id=abc", fileName: "bolo.jpg" },
+    body: { entryId, url: "https://drive.google.com/open?id=abc", fileName: "bolo.jpg" },
   });
   expect(link.status).toBe(201);
   const { id: linkId } = (await link.json()) as Attachment;
@@ -82,7 +82,7 @@ test("an external link redirects, and deleting a file removes it from storage", 
 
   const http = await f.request(`/api/orgs/${org}/attachments/link`, treasurer, {
     method: "POST",
-    body: { transactionId, url: "http://example.com/x", fileName: "x" },
+    body: { entryId, url: "http://example.com/x", fileName: "x" },
   });
   expect(http.status).toBe(400);
 

@@ -12,7 +12,7 @@ let org = "";
 let otherOrg = "";
 let treasurer = "";
 let outsider = "";
-let transactionId = "";
+let entryId = "";
 const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
 const driveFiles = new Map<string, Uint8Array>();
 const calls: string[] = [];
@@ -50,10 +50,10 @@ beforeAll(async () => {
   outsider = await f.user(otherOrg, "treasurer");
   const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
   const [tx] = await db
-    .insert(schema.transactions)
+    .insert(schema.entries)
     .values({ organizationId: org, accountId: account!.id, date: "2025-06-28", direction: "out", category: "purchase", amount: 1000, description: "Bolo" })
     .returning();
-  transactionId = tx!.id;
+  entryId = tx!.id;
 });
 afterAll(async () => {
   globalThis.fetch = realFetch;
@@ -66,7 +66,7 @@ afterAll(async () => {
 
 const upload = () => {
   const form = new FormData();
-  form.set("transactionId", transactionId);
+  form.set("entryId", entryId);
   form.set("file", new File([pdf], "nota.pdf", { type: "application/pdf" }));
   return f.app.request(`/api/orgs/${org}/attachments`, { method: "POST", body: form, headers: { "x-test-user": treasurer } });
 };

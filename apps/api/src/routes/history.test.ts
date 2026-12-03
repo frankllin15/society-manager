@@ -26,7 +26,7 @@ beforeAll(async () => {
     .returning();
   // Uma transferência grava dois registros na mesma transação, com o mesmo instante.
   for (const amount of [1_000, 2_000, 3_000]) {
-    await f.request(`/api/orgs/${org}/transactions/transfer`, treasurer, {
+    await f.request(`/api/orgs/${org}/entries/transfer`, treasurer, {
       method: "POST",
       body: { date: "2026-05-02", fromAccountId: cash!.id, toAccountId: bank!.id, amount },
     });
@@ -44,7 +44,7 @@ test("newest first, with who did it", async () => {
 });
 
 test("sends the names of the accounts the records point to", async () => {
-  const page = (await history("entity=transaction")) as Page & { names: Record<string, string> };
+  const page = (await history("entity=entry")) as Page & { names: Record<string, string> };
   expect(Object.values(page.names).sort()).toEqual(["Espécie", "Nubank"]);
 });
 
@@ -61,7 +61,7 @@ test("paging one by one visits every record, even those saved in the same transa
 });
 
 test("filters by entity and keeps other societies out", async () => {
-  expect((await history("entity=transaction")).rows).toHaveLength(6);
+  expect((await history("entity=entry")).rows).toHaveLength(6);
   expect((await f.request(`/api/orgs/${org}/history`, outsider)).status).toBe(403);
   expect((await history("limit=50", outsider, otherOrg)).rows).toEqual([]);
 });

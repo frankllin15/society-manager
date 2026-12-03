@@ -11,10 +11,10 @@ import {
   maritalStatusLabels,
   roleLabels,
   sexLabels,
-  transactionCategories,
+  entryCategories,
   type FeeEngagement,
   type MandateRole,
-  type TransactionCategory,
+  type EntryCategory,
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
@@ -86,11 +86,11 @@ export function ReportPage() {
       return res.json();
     },
   });
-  const transactions = useQuery({
-    queryKey: ["orgs", orgId, "transactions", year],
+  const entries = useQuery({
+    queryKey: ["orgs", orgId, "entries", year],
     enabled: showDetail,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].transactions.$get({ param: { orgId }, query: { year: String(year) } });
+      const res = await api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } });
       if (!res.ok) throw await apiError(res);
       return res.json();
     },
@@ -226,14 +226,14 @@ export function ReportPage() {
                 <tr><th colSpan={2}>Receitas</th></tr>
                 {r.finance.byCategory.filter((c) => c.direction === "in").map((c) => (
                   <tr key={`in-${c.category}`}>
-                    <td className="pl-4">{transactionCategories[c.category as TransactionCategory]?.label ?? c.category}</td>
+                    <td className="pl-4">{entryCategories[c.category as EntryCategory]?.label ?? c.category}</td>
                     <td className="text-right tabular-nums">{formatBRL(c.total)}</td>
                   </tr>
                 ))}
                 <tr><th colSpan={2}>Despesas</th></tr>
                 {r.finance.byCategory.filter((c) => c.direction === "out").map((c) => (
                   <tr key={`out-${c.category}`}>
-                    <td className="pl-4">{transactionCategories[c.category as TransactionCategory]?.label ?? c.category}</td>
+                    <td className="pl-4">{entryCategories[c.category as EntryCategory]?.label ?? c.category}</td>
                     <td className="text-right tabular-nums">{formatBRL(c.total)}</td>
                   </tr>
                 ))}
@@ -314,9 +314,9 @@ export function ReportPage() {
             {showDetail && (
               <>
                 <h3 className="mt-3 font-semibold">Detalhamento de lançamentos</h3>
-                {transactions.isPending && <div className="print:hidden"><Loading /></div>}
-                {transactions.data &&
-                  [...Map.groupBy(transactions.data.rows.filter((t) => t.date <= r.date), (t) => Number(t.date.slice(5, 7)) - 1)].map(([month, rows]) => (
+                {entries.isPending && <div className="print:hidden"><Loading /></div>}
+                {entries.data &&
+                  [...Map.groupBy(entries.data.rows.filter((t) => t.date <= r.date), (t) => Number(t.date.slice(5, 7)) - 1)].map(([month, rows]) => (
                     <table key={month} className="mt-2 w-full border-collapse text-xs [&_td]:border-b [&_td]:border-base-300 [&_td]:py-0.5">
                       <caption className="text-left font-semibold">{months[month]}</caption>
                       <tbody>

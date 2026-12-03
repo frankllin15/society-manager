@@ -17,7 +17,7 @@ const uploadErrors: Record<string, string> = {
 // Comprovantes de um lançamento: abrir, anexar (no celular abre a câmera) e remover.
 export function AttachmentsCell(props: {
   orgId: string;
-  transactionId: string;
+  entryId: string;
   description: string;
   attachments: Attachment[];
   onChange: () => Promise<unknown>;
@@ -25,7 +25,7 @@ export function AttachmentsCell(props: {
   /** Botão grande em vez de link (lançamento rápido, no celular). */
   prominent?: boolean;
 }) {
-  const { orgId, transactionId, description, attachments, onChange, onError, prominent } = props;
+  const { orgId, entryId, description, attachments, onChange, onError, prominent } = props;
   const { confirm: ask, toast } = useFeedback();
   const inputId = useId();
   const [linking, setLinking] = useState(false);
@@ -34,7 +34,7 @@ export function AttachmentsCell(props: {
     mutationFn: async (file: File) => {
       if (file.size > attachmentMaxBytes) throw new Error(uploadErrors.attachment_too_large);
       const form = new FormData();
-      form.set("transactionId", transactionId);
+      form.set("entryId", entryId);
       form.set("file", file);
       const res = await fetch(`/api/orgs/${orgId}/attachments`, { method: "POST", body: form });
       if (!res.ok) {
@@ -117,7 +117,7 @@ export function AttachmentsCell(props: {
       <FormDialog title="Colar link do comprovante" open={linking} onClose={() => setLinking(false)}>
         <LinkForm
           orgId={orgId}
-          transactionId={transactionId}
+          entryId={entryId}
           onDone={async () => {
             setLinking(false);
             toast("Comprovante anexado.");
@@ -130,8 +130,8 @@ export function AttachmentsCell(props: {
 }
 
 // Comprovante que já está em outro lugar (ex.: pasta do Drive dos anos anteriores).
-function LinkForm(props: { orgId: string; transactionId: string; onDone: () => Promise<unknown> }) {
-  const { orgId, transactionId, onDone } = props;
+function LinkForm(props: { orgId: string; entryId: string; onDone: () => Promise<unknown> }) {
+  const { orgId, entryId, onDone } = props;
   const [draft, setDraft] = useState({ url: "", fileName: "" });
   // O erro aparece dentro da janela: o aviso da página fica escondido atrás dela.
   const [error, setError] = useState<string | null>(null);
@@ -147,7 +147,7 @@ function LinkForm(props: { orgId: string; transactionId: string; onDone: () => P
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const parsed = attachmentLinkSchema.safeParse({ transactionId, url: draft.url.trim(), fileName: draft.fileName });
+    const parsed = attachmentLinkSchema.safeParse({ entryId, url: draft.url.trim(), fileName: draft.fileName });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
     setError(null);
     save.mutate(parsed.data);
@@ -156,10 +156,10 @@ function LinkForm(props: { orgId: string; transactionId: string; onDone: () => P
   // noValidate: a mensagem do schema (em português, igual à da API) no lugar da do navegador.
   return (
     <form onSubmit={submit} noValidate className="grid gap-3">
-      <Field id={`link-url-${transactionId}`} label="Link" hint="Começa com https://. Confira se o link abre para quem não é dono do arquivo.">
+      <Field id={`link-url-${entryId}`} label="Link" hint="Começa com https://. Confira se o link abre para quem não é dono do arquivo.">
         <input type="url" inputMode="url" placeholder="https://drive.google.com/…" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
       </Field>
-      <Field id={`link-name-${transactionId}`} label="Nome do comprovante" hint="Ex.: nota fiscal do bolo">
+      <Field id={`link-name-${entryId}`} label="Nome do comprovante" hint="Ex.: nota fiscal do bolo">
         <input value={draft.fileName} maxLength={120} onChange={(e) => setDraft({ ...draft, fileName: e.target.value })} />
       </Field>
       {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}

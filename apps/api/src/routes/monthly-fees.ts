@@ -57,26 +57,26 @@ export async function feeOverview(orgId: string, year: number, cutoff = cutoffMo
     // Cada lançamento entra uma vez só; se cobre dois anos, cada ano fica com a parte dos períodos dele.
     db
       .select({
-        amount: schema.transactions.amount,
+        amount: schema.entries.amount,
         inYear: sql<number>`count(*) filter (where ${schema.feeCoverages.year} = ${year})`.mapWith(Number),
         total: count(),
       })
-      .from(schema.transactions)
-      .innerJoin(schema.feeCoverages, eq(schema.feeCoverages.transactionId, schema.transactions.id))
+      .from(schema.entries)
+      .innerJoin(schema.feeCoverages, eq(schema.feeCoverages.entryId, schema.entries.id))
       .where(
         and(
-          eq(schema.transactions.organizationId, orgId),
-          isNull(schema.transactions.deletedAt),
+          eq(schema.entries.organizationId, orgId),
+          isNull(schema.entries.deletedAt),
           inArray(
-            schema.transactions.id,
+            schema.entries.id,
             db
-              .selectDistinct({ id: schema.feeCoverages.transactionId })
+              .selectDistinct({ id: schema.feeCoverages.entryId })
               .from(schema.feeCoverages)
               .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
           ),
         ),
       )
-      .groupBy(schema.transactions.id),
+      .groupBy(schema.entries.id),
   ]);
   // shortcut: arredonda por lançamento, então as partes de um pagamento em dois anos podem diferir 1 centavo do total.
   const collected = shares.reduce((acc, t) => acc + Math.round((t.amount * t.inYear) / t.total), 0);
@@ -85,7 +85,7 @@ export async function feeOverview(orgId: string, year: number, cutoff = cutoffMo
   const rows = people
     .map((p) => {
       const active = activeMonths(membershipsByPerson.get(p.id) ?? [], year);
-      const paid = Object.fromEntries((coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.transactionId]));
+      const paid = Object.fromEntries((coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.entryId]));
       const payable = payablePeriods(params.model, active);
       const due = duePeriods(params.model, active, cutoff);
       const paidDue = due.filter((m) => paid[m]).length;
@@ -122,20 +122,20 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
     const { id } = c.req.valid("param");
     const [payment] = await db
       .select({
-        id: schema.transactions.id,
-        date: schema.transactions.date,
-        amount: schema.transactions.amount,
-        description: schema.transactions.description,
+        id: schema.entries.id,
+        date: schema.entries.date,
+        amount: schema.entries.amount,
+        description: schema.entries.description,
         accountName: schema.accounts.name,
       })
-      .from(schema.transactions)
-      .innerJoin(schema.accounts, eq(schema.accounts.id, schema.transactions.accountId))
+      .from(schema.entries)
+      .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entries.accountId))
       .where(
         and(
-          eq(schema.transactions.organizationId, orgId),
-          eq(schema.transactions.id, id),
-          eq(schema.transactions.category, "monthly_fee"),
-          isNull(schema.transactions.deletedAt),
+          eq(schema.entries.organizationId, orgId),
+          eq(schema.entries.id, id),
+          eq(schema.entries.category, "monthly_fee"),
+          isNull(schema.entries.deletedAt),
         ),
       );
     if (!payment) return c.json({ error: "not_found" }, 404);
@@ -143,7 +143,7 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
       .select({ fullName: schema.people.fullName, year: schema.feeCoverages.year, month: schema.feeCoverages.month })
       .from(schema.feeCoverages)
       .innerJoin(schema.people, eq(schema.people.id, schema.feeCoverages.personId))
-      .where(eq(schema.feeCoverages.transactionId, id))
+      .where(eq(schema.feeCoverages.entryId, id))
       .orderBy(schema.people.fullName, schema.feeCoverages.year, schema.feeCoverages.month);
     return c.json({ ...payment, coverages });
   })
@@ -212,7 +212,7 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
               .map(([id, ps]) => `${nameOf.get(id)} (${ps.map((x) => x.text).join(", ")})`)
               .join("; ")}`);
       const [transaction] = await tx
-        .insert(schema.transactions)
+        .insert(schema.entries)
         .values({
           organizationId: orgId,
           accountId: input.accountId,
@@ -228,14 +228,14 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
         .insert(schema.feeCoverages)
         .values(
           items.flatMap((cv) =>
-            cv.months.map((month) => ({ organizationId: orgId, transactionId: transaction!.id, personId: cv.personId, year: cv.year, month })),
+            cv.months.map((month) => ({ organizationId: orgId, entryId: transaction!.id, personId: cv.personId, year: cv.year, month })),
           ),
         )
         .returning();
       await audit(tx, {
         organizationId: orgId,
         userId: mandate.userId,
-        entity: "transaction",
+        entity: "entry",
         entityId: transaction!.id,
         action: "create",
         after: { ...transaction, coverages },

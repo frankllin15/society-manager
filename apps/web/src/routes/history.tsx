@@ -14,7 +14,7 @@ import {
   membershipTypeLabels,
   roleLabels,
   sexLabels,
-  transactionCategories,
+  entryCategories,
 } from "@sm/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
@@ -97,7 +97,7 @@ const fieldLabels: Record<string, string> = {
 
 const money = new Set(["amount", "monthlyFee", "minimumWage", "openingBalance", "approvedAmount", "total", "perMember"]);
 const enums: Record<string, Record<string, string>> = {
-  category: Object.fromEntries(Object.entries(transactionCategories).map(([k, v]) => [k, v.label])),
+  category: Object.fromEntries(Object.entries(entryCategories).map(([k, v]) => [k, v.label])),
   sex: sexLabels,
   maritalStatus: maritalStatusLabels,
   education: educationLabels,

@@ -14,11 +14,11 @@ const idParam = z.object({ id: z.uuid() });
 // Nome só para exibição e download: tira caminhos e caracteres de controle.
 const safeName = (name: string) => name.replace(/[\/\x00-\x1f"]/g, "_").slice(-120) || "comprovante";
 
-async function transactionOf(orgId: string, id: string) {
+async function entryOf(orgId: string, id: string) {
   const [tx] = await db
-    .select({ id: schema.transactions.id })
-    .from(schema.transactions)
-    .where(and(eq(schema.transactions.organizationId, orgId), eq(schema.transactions.id, id), isNull(schema.transactions.deletedAt)));
+    .select({ id: schema.entries.id })
+    .from(schema.entries)
+    .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.id, id), isNull(schema.entries.deletedAt)));
   return tx;
 }
 
@@ -30,11 +30,11 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const body = await c.req.parseBody();
     const file = body.file;
-    const transactionId = typeof body.transactionId === "string" ? body.transactionId : "";
-    if (!(file instanceof File) || !z.uuid().safeParse(transactionId).success) return c.json({ error: "invalid_upload" }, 400);
+    const entryId = typeof body.entryId === "string" ? body.entryId : "";
+    if (!(file instanceof File) || !z.uuid().safeParse(entryId).success) return c.json({ error: "invalid_upload" }, 400);
     if (!(attachmentTypes as readonly string[]).includes(file.type)) return c.json({ error: "attachment_type" }, 400);
     if (file.size > attachmentMaxBytes) return c.json({ error: "attachment_too_large" }, 400);
-    if (!(await transactionOf(orgId, transactionId))) return c.json({ error: "not_found" }, 404);
+    if (!(await entryOf(orgId, entryId))) return c.json({ error: "not_found" }, 404);
 
     const id = crypto.randomUUID();
     const fileName = safeName(file.name);
@@ -44,7 +44,7 @@ export const attachmentRoutes = new Hono<TenantEnv>()
       const row = await db.transaction(async (tx) => {
         const [row] = await tx
           .insert(schema.attachments)
-          .values({ id, organizationId: orgId, transactionId, provider: storage.name, ref, fileName, contentType: file.type, size: file.size, createdBy: mandate.userId })
+          .values({ id, organizationId: orgId, entryId, provider: storage.name, ref, fileName, contentType: file.type, size: file.size, createdBy: mandate.userId })
           .returning();
         await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "attachment", entityId: id, action: "create", after: row });
         return row!;
@@ -59,12 +59,12 @@ export const attachmentRoutes = new Hono<TenantEnv>()
 
   .post("/link", zValidator("json", attachmentLinkSchema), async (c) => {
     const { orgId, mandate } = c.var;
-    const { transactionId, url, fileName } = c.req.valid("json");
-    if (!(await transactionOf(orgId, transactionId))) return c.json({ error: "not_found" }, 404);
+    const { entryId, url, fileName } = c.req.valid("json");
+    if (!(await entryOf(orgId, entryId))) return c.json({ error: "not_found" }, 404);
     const row = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(schema.attachments)
-        .values({ organizationId: orgId, transactionId, provider: "link", ref: url, fileName, createdBy: mandate.userId })
+        .values({ organizationId: orgId, entryId, provider: "link", ref: url, fileName, createdBy: mandate.userId })
         .returning();
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "attachment", entityId: row!.id, action: "create", after: row });
       return row!;

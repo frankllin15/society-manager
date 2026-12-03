@@ -25,13 +25,13 @@ beforeAll(async () => {
   grant = g!.id;
   const [a] = await db.insert(schema.activities).values({ organizationId: org, title: "Acampamento", startDate: "2026-04-30" }).returning();
   camp = a!.id;
-  const res = await f.request(url("/transactions"), treasurer, {
+  const res = await f.request(url("/entries"), treasurer, {
     method: "POST",
     body: { date: "2026-04-30", description: "Alimentação", category: "purchase", amount: 140_000, accountId: account, activityId: camp },
   });
   food = ((await res.json()) as Row).id;
   const form = new FormData();
-  form.set("transactionId", food);
+  form.set("entryId", food);
   form.set("file", new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "nota.pdf", { type: "application/pdf" }));
   await f.app.request(url("/attachments"), { method: "POST", body: form, headers: { "x-test-user": treasurer } });
 });
@@ -40,7 +40,7 @@ afterAll(async () => {
   await f.cleanup();
 });
 
-const split = (id: string, parts: object[]) => f.request(url(`/transactions/${id}/split`), treasurer, { method: "POST", body: { parts } });
+const split = (id: string, parts: object[]) => f.request(url(`/entries/${id}/split`), treasurer, { method: "POST", body: { parts } });
 
 test("the parts must add up to the original amount", async () => {
   expect((await split(food, [{ amount: 90_000, grantId: grant }, { amount: 40_000 }])).status).toBe(400);
@@ -54,17 +54,17 @@ test("splitting keeps date, activity and receipt in every part and links only th
   expect(second).toMatchObject({ amount: 50_000, grantId: null, activityId: camp, description: "Alimentação (parte 2 de 2)" });
 
   const files = await db.select().from(schema.attachments).where(eq(schema.attachments.organizationId, org));
-  expect(files.map((a) => a.transactionId).sort()).toEqual([food, second!.id].sort());
+  expect(files.map((a) => a.entryId).sort()).toEqual([food, second!.id].sort());
   expect(new Set(files.map((a) => a.ref)).size).toBe(1);
 
   // Remover o comprovante de uma parte não apaga o arquivo da outra.
-  const fromFirst = files.find((a) => a.transactionId === food)!;
+  const fromFirst = files.find((a) => a.entryId === food)!;
   await f.request(url(`/attachments/${fromFirst.id}`), treasurer, { method: "DELETE" });
   expect(await storage.get(fromFirst.ref)).not.toBeNull();
 });
 
 test("the activity shows where the money came from", async () => {
-  await f.request(url("/transactions"), treasurer, {
+  await f.request(url("/entries"), treasurer, {
     method: "POST",
     body: { date: "2026-04-30", description: "Inscrições", category: "registration", amount: 30_000, accountId: account, activityId: camp },
   });
@@ -75,7 +75,7 @@ test("the activity shows where the money came from", async () => {
 test("transfers, monthly fees and closed months cannot be split", async () => {
   const [cash] = await db.insert(schema.accounts).values({ organizationId: org, name: "Espécie", kind: "cash" }).returning();
   const legs = (await (
-    await f.request(url("/transactions/transfer"), treasurer, { method: "POST", body: { date: "2026-05-02", fromAccountId: cash!.id, toAccountId: account, amount: 1_000 } })
+    await f.request(url("/entries/transfer"), treasurer, { method: "POST", body: { date: "2026-05-02", fromAccountId: cash!.id, toAccountId: account, amount: 1_000 } })
   ).json()) as Row[];
   expect((await split(legs[0]!.id, [{ amount: 500 }, { amount: 500 }])).status).toBe(400);
 

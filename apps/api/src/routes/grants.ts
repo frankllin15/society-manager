@@ -23,16 +23,16 @@ export async function grantsOfYear(orgId: string, year: number, until?: string) 
   const entries = grants.length
     ? await db
         .select()
-        .from(schema.transactions)
+        .from(schema.entries)
         .where(
           and(
-            eq(schema.transactions.organizationId, orgId),
-            isNull(schema.transactions.deletedAt),
-            inArray(schema.transactions.grantId, grants.map((g) => g.id)),
-            until ? lte(schema.transactions.date, until) : undefined,
+            eq(schema.entries.organizationId, orgId),
+            isNull(schema.entries.deletedAt),
+            inArray(schema.entries.grantId, grants.map((g) => g.id)),
+            until ? lte(schema.entries.date, until) : undefined,
           ),
         )
-        .orderBy(asc(schema.transactions.date))
+        .orderBy(asc(schema.entries.date))
     : [];
   const byGrant = Map.groupBy(entries, (e) => e.grantId!);
   return grants.map((g) => ({ ...g, entries: byGrant.get(g.id) ?? [], execution: grantExecution(g.approvedAmount, byGrant.get(g.id) ?? []) }));
@@ -71,7 +71,7 @@ export const grantRoutes = new Hono<TenantEnv>()
     const removed = await db.transaction(async (tx) => {
       const [before] = await tx.select().from(schema.councilGrants).where(where);
       if (!before) return false;
-      await tx.update(schema.transactions).set({ grantId: null }).where(eq(schema.transactions.grantId, before.id));
+      await tx.update(schema.entries).set({ grantId: null }).where(eq(schema.entries.grantId, before.id));
       await tx.delete(schema.councilGrants).where(where);
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "council_grant", entityId: before.id, action: "delete", before });
       return true;

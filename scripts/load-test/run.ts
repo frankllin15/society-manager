@@ -45,7 +45,7 @@ async function seed() {
     await db.insert(schema.activities).values(
       Array.from({ length: ACTIVITIES_PER_ORG }, (_, i) => ({ organizationId: orgId, title: `Atividade ${i + 1}`, startDate: day(i * 15) })),
     );
-    await db.insert(schema.transactions).values(
+    await db.insert(schema.entries).values(
       Array.from({ length: TRANSACTIONS_PER_ORG }, (_, i) => {
         const category = pick(categories);
         return {

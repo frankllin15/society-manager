@@ -236,12 +236,12 @@ export function ActivityPage() {
       <section aria-labelledby="money-title" className="card card-border bg-base-100">
         <div className="card-body gap-2">
         <h2 id="money-title" className="card-title mt-0">Entradas e gastos</h2>
-        {a.transactions.length === 0 ? (
+        {a.entries.length === 0 ? (
           <p className="text-sm text-base-content/70">Nenhum lançamento ligado. Use o botão abaixo, ou, no Caixa, escolha esta atividade na coluna "Atividade" dos lançamentos dela.</p>
         ) : (
           <>
             <ul className="text-sm">
-              {a.transactions.map((t) => (
+              {a.entries.map((t) => (
                 <li key={t.id} className="flex gap-3 border-b border-base-300 py-1">
                   <span className="w-24 shrink-0 text-base-content/70">{formatDate(t.date)}</span>
                   <span className="flex-1">{t.description}</span>

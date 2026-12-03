@@ -12,7 +12,8 @@ import {
   maritalStatuses,
   membershipTypes,
   sexes,
-  transactionCategoryKeys,
+  entryCategoryKeys,
+  entryOrigins,
 } from "@sm/shared";
 import { sql } from "drizzle-orm";
 import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
@@ -148,20 +149,24 @@ export const accounts = pgTable("accounts", {
   ...timestamps,
 });
 
-export const transactionDirection = pgEnum("transaction_direction", ["in", "out"]);
+export const entryDirection = pgEnum("entry_direction", ["in", "out"]);
 
-export const transactionCategory = pgEnum("transaction_category", transactionCategoryKeys);
+export const entryCategory = pgEnum("entry_category", entryCategoryKeys);
 
-export const transactions = pgTable(
-  "transactions",
+export const entryOrigin = pgEnum("entry_origin", entryOrigins);
+
+export const entries = pgTable(
+  "entries",
   {
     id: id(),
     organizationId: orgId(),
     accountId: uuid("account_id").notNull().references(() => accounts.id),
     date: date("date").notNull(),
     // Derivada da categoria pela API; guardada para somar sem consultar a tabela de categorias.
-    direction: transactionDirection("direction").notNull(),
-    category: transactionCategory("category").notNull(),
+    direction: entryDirection("direction").notNull(),
+    category: entryCategory("category").notNull(),
+    // Quem criou o lançamento e, por isso, onde ele pode ser alterado (ver entryPolicy).
+    origin: entryOrigin("origin").notNull().default("manual"),
     amount: bigint("amount_cents", { mode: "number" }).notNull(),
     description: text("description").notNull(),
     personId: uuid("person_id").references(() => people.id),
@@ -175,7 +180,7 @@ export const transactions = pgTable(
     ...timestamps,
   },
   // Listagem do caixa: sempre por sociedade e período.
-  (t) => [index("transactions_org_date_idx").on(t.organizationId, t.date)],
+  (t) => [index("entries_org_date_idx").on(t.organizationId, t.date)],
 );
 
 export const mandateRole = pgEnum("mandate_role", mandateRoles);
@@ -222,7 +227,7 @@ export const feeCoverages = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    transactionId: uuid("transaction_id").notNull().references(() => transactions.id),
+    entryId: uuid("entry_id").notNull().references(() => entries.id),
     personId: uuid("person_id").notNull().references(() => people.id),
     year: integer("year").notNull(),
     month: smallint("month").notNull(),
@@ -231,7 +236,7 @@ export const feeCoverages = pgTable(
     // Um mês de uma pessoa só pode ser pago uma vez.
     unique().on(t.personId, t.year, t.month),
     index("fee_coverages_org_year_idx").on(t.organizationId, t.year),
-    index("fee_coverages_transaction_idx").on(t.transactionId),
+    index("fee_coverages_entry_idx").on(t.entryId),
   ],
 );
 
@@ -243,7 +248,7 @@ export const attachments = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    transactionId: uuid("transaction_id").notNull().references(() => transactions.id),
+    entryId: uuid("entry_id").notNull().references(() => entries.id),
     provider: attachmentProvider("provider").notNull(),
     ref: text("ref").notNull(),
     fileName: text("file_name").notNull(),
@@ -252,7 +257,7 @@ export const attachments = pgTable(
     createdBy: text("created_by").notNull().references(() => authUsers.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("attachments_transaction_idx").on(t.transactionId)],
+  (t) => [index("attachments_entry_idx").on(t.entryId)],
 );
 
 // Google Drive ligado à sociedade. Sem linha, os comprovantes vão para o disco da instância.
@@ -317,7 +322,7 @@ export const aciPayments = pgTable(
     rateBps: integer("rate_bps").notNull(),
     perMember: bigint("per_member_cents", { mode: "number" }).notNull(),
     total: bigint("total_cents", { mode: "number" }).notNull(),
-    transactionId: uuid("transaction_id").notNull().references(() => transactions.id),
+    entryId: uuid("entry_id").notNull().references(() => entries.id),
     status: aciStatus("status").notNull().default("confirmed"),
     createdBy: text("created_by").notNull().references(() => authUsers.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
