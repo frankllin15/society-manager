@@ -1,7 +1,7 @@
 import { formatVoterCode, normalizeVoterCode, plural, voterCodePattern } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../api";
 import { useLiveInvalidate } from "../live";
 import { useFeedback } from "../components/Feedback";
@@ -28,25 +28,36 @@ const storage = {
   set: (v: string) => { try { if (v) sessionStorage.setItem("voter-code", v); else sessionStorage.removeItem("voter-code"); } catch { /* sem armazenamento: vale até recarregar */ } },
 };
 
+// Link pessoal (/votar#codigo=ABC123): só preenche o campo. Entrar marca presença, então continua sendo um toque da pessoa.
+const linkedCode = () => normalizeVoterCode(new URLSearchParams(window.location.hash.slice(1)).get("codigo") ?? "");
+
 export function VotePage() {
-  const [code, setCode] = useState(storage.get);
+  const [linked] = useState(linkedCode);
+  // Um link pessoal vence o código guardado: no mesmo aparelho, quem abre o próprio link não cai na cédula de outro.
+  const [code, setCode] = useState(() => (linked ? "" : storage.get()));
   const save = (v: string) => { storage.set(v); setCode(v); };
+  useEffect(() => {
+    if (!linked) return;
+    storage.set("");
+    // Tira o código da barra de endereço e do histórico.
+    history.replaceState(history.state, "", window.location.pathname + window.location.search);
+  }, [linked]);
   return (
     <main className="mx-auto grid min-h-dvh max-w-md content-start gap-4 bg-base-200 px-4 py-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="m-0">Votação</h1>
         <HelpButton />
       </div>
-      {code ? <Ballot code={code} onExit={() => save("")} /> : <Enter onEnter={save} />}
+      {code ? <Ballot code={code} onExit={() => save("")} /> : <Enter initial={linked} onEnter={save} />}
     </main>
   );
 }
 
 type VoterState = Awaited<ReturnType<Awaited<ReturnType<typeof api.public.voting.$get>>["json"]>>;
 
-function Enter({ onEnter }: { onEnter: (code: string) => void }) {
+function Enter({ initial, onEnter }: { initial: string; onEnter: (code: string) => void }) {
   const queryClient = useQueryClient();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initial);
   const enter = useMutation({
     mutationFn: async (code: string) => {
       const res = await api.public.voting.entrar.$post({ json: { code } });

@@ -39,7 +39,7 @@ export const electionSetupHelp: HelpTopic = {
   purpose: "A lista de eleitores com os códigos, e os cargos que serão votados.",
   steps: [
     "A lista vem dos sócios ativos na data de referência. Quem virou sócio depois entra com \"Atualizar lista pelo cadastro\" (até a votação começar) ou com \"Incluir pessoa\".",
-    "Entregue os códigos na assembleia: entrar com o código já marca a pessoa como presente. Use a planilha, a mensagem do WhatsApp ou clique no código para mostrar em tela cheia.",
+    "Entregue os códigos na assembleia: entrar com o código já marca a pessoa como presente. Use a planilha, a mensagem do WhatsApp ou clique no código para mostrar em tela cheia. O botão de link copia o link pessoal de cada eleitor, que abre a votação com o código já preenchido.",
     "Desligue \"Pode ser votado\" para quem vota mas não pode ser eleito.",
     "A diretoria vê os códigos e quem falta votar. Cada ação fica no Registro, com quem fez.",
     "Membro da diretoria sem cadastro de pessoa conduz a eleição, mas não vota.",

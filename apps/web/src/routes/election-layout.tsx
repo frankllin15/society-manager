@@ -45,7 +45,9 @@ export function useElectionAction(orgId: string) {
 
 /** Endereço que os eleitores abrem. Sem WEB_URL na API, usa o endereço pelo qual a mesa entrou. */
 export const votingLink = (state: Pick<ElectionState, "votingLink">) => state.votingLink ?? `${window.location.origin}/votar`;
-export const isLocalLink = (link: string) => /\/\/(localhost|127\.|\[::1\]|192\.168\.|10\.)/.test(link);
+// O código vai no fragmento (#): não chega ao servidor nem aos logs; a tela de votação só preenche o campo.
+export const personalVotingLink = (link: string, code: string) => `${link}#codigo=${code}`;
+export const isLocalLink =(link: string) => /\/\/(localhost|127\.|\[::1\]|192\.168\.|10\.)/.test(link);
 
 const toneClass = { success: "badge-success", neutral: "badge-ghost", warning: "badge-warning" } as const;
 

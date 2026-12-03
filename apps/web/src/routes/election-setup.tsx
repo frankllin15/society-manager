@@ -1,14 +1,14 @@
 import { csvLine, electionRuleLabels, formatVoterCode, mandateRoles, roleLabels, voterCodesMessage, type MandateRole } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Download, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Link2, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, apiError } from "../api";
 import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
-import { electionKey, isLocalLink, live, useElection, useElectionAction, votingLink, type ElectionOffice } from "./election-layout";
+import { electionKey, isLocalLink, live, personalVotingLink, useElection, useElectionAction, votingLink, type ElectionOffice } from "./election-layout";
 
 type OfficeDraft = { id?: string; name: string; position: number; rule: "absolute" | "simple"; maxNominations: number; mandateRole: MandateRole | "" };
 
@@ -64,6 +64,15 @@ export function ElectionSetupPage() {
       toast("Mensagem copiada. Cole no WhatsApp.");
     } catch {
       toast("Não foi possível copiar a mensagem.", "error");
+    }
+  }
+  async function copyLink(v: (typeof list)[number]) {
+    const url = personalVotingLink(link, v.code);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(`Link de ${v.name} copiado. Ele é pessoal: abre a votação com o código já preenchido.`);
+    } catch {
+      toast(`Não foi possível copiar. O link é ${url}`, "info");
     }
   }
   const whatsappHref = (v: (typeof list)[number]) => {
@@ -155,6 +164,9 @@ export function ElectionSetupPage() {
                     />
                   </td>
                   <td className="flex justify-end gap-1">
+                    <button type="button" className="btn-ghost" aria-label={`Copiar link de votação de ${v.name}`} title="Copiar link com o código" onClick={() => copyLink(v)}>
+                      <Link2 aria-hidden className="size-4" />
+                    </button>
                     <button
                       type="button"
                       className="btn-ghost"
