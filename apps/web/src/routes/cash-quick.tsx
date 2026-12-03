@@ -1,4 +1,4 @@
-import { formatBRL, isTransfer, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
+import { categoryProblem, formatBRL, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
@@ -16,7 +16,7 @@ type Direction = "in" | "out";
 // Mensalidade vai pela tela Contribuições (precisa dos meses) e transferência tem rota própria, como na linha nova do Caixa.
 const categoriesOf = (direction: Direction) =>
   Object.entries(entryCategories)
-    .filter(([value, c]) => c.direction === direction && !isTransfer(value) && value !== "monthly_fee")
+    .filter(([value, c]) => c.direction === direction && !categoryProblem("manual", value as EntryCategory))
     .map(([value, c]) => ({ value: value as EntryCategory, label: c.label }));
 const defaultCategory: Record<Direction, EntryCategory> = { in: "donation", out: "purchase" };
 

@@ -5,11 +5,13 @@ import {
   NONE,
   type CashFilters,
   parseBRL,
-  isTransfer,
   runningBalances,
   summarize,
   today,
+  categoryProblem,
   entryCategories,
+  entryPolicy,
+  type EntryField,
   splitSchema,
   entrySchema,
   transferSchema,
@@ -35,15 +37,11 @@ import { EditableCell, optionList } from "../components/EditableCell";
 import { formatDate } from "./people";
 
 const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-// Transferências têm rota própria (duas pernas): ficam fora das listas de categoria.
+// Só as categorias do lançamento manual: mensalidade (precisa dos meses) e transferência (duas pernas) têm tela própria.
 // Agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
-const categoryOptions = Object.entries(entryCategories).filter(([value]) => !isTransfer(value)).map(([value, c]) => ({
-  value,
-  label: c.label,
-  group: c.direction === "in" ? "Entradas" : "Saídas",
-}));
-// Mensalidade nova vai pela tela Mensalidades (precisa dos meses); aqui só aparece nas linhas já existentes.
-const newRowCategoryOptions = categoryOptions.filter((o) => o.value !== "monthly_fee");
+const categoryOptions = Object.entries(entryCategories)
+  .filter(([value]) => !categoryProblem("manual", value as EntryCategory))
+  .map(([value, c]) => ({ value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" }));
 const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 
 // A classe table do daisyUI já põe as bordas; as células ficam sem espaçamento porque o editor ocupa a célula inteira.
@@ -254,13 +252,40 @@ export function CashPage() {
   const rows = shown.map((i) => {
     const t = all[i]!;
     const locked = closedMonths.has(Number(t.date.slice(5, 7)));
-    const canSplit = !locked && !t.transferId && t.category !== "monthly_fee";
+    // Mesma regra da API: a origem diz o que o Caixa pode mudar (a ACI só muda na tela da ACI, etc.).
+    const policy = entryPolicy(t.origin);
+    const fixed = (field: EntryField) => locked || !policy.editable.includes(field);
+    const actions = [
+      ...(!locked && policy.canSplit ? [{ label: "Dividir em duas partes", icon: Split, onClick: () => setSplitting(t.id) }] : []),
+      ...(fixed("thirdParty")
+        ? []
+        : [{
+            label: t.thirdParty ? "Não é dinheiro de terceiros" : "Marcar como dinheiro de terceiros",
+            icon: Handshake,
+            onClick: () => saveField(t.id, { thirdParty: !t.thirdParty }),
+          }]),
+      ...(!locked && policy.canDelete
+        ? [{
+            label: "Excluir",
+            icon: Trash2,
+            danger: true,
+            onClick: () =>
+              void ask({
+                message: t.transferId
+                  ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
+                  : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
+                confirmLabel: "Excluir",
+                danger: true,
+              }).then((ok) => ok && remove.mutate(t.id)),
+          }]
+        : []),
+    ];
     return {
       i,
       t,
       amount: (
         <EditableCell
-              readOnly={locked}
+          readOnly={fixed("amount")}
           label={`Valor de ${t.description}`}
           display={<span className="tabular-nums">{toText(t.amount)}</span>}
           initial={toText(t.amount)}
@@ -273,11 +298,11 @@ export function CashPage() {
         />
       ),
       date: (
-        <EditableCell readOnly={locked} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
+        <EditableCell readOnly={fixed("date")} label={`Data de ${t.description}`} display={formatDate(t.date)} initial={t.date} input="date" onSave={(date) => saveField(t.id, { date })} />
       ),
       description: (
         <EditableCell
-          readOnly={locked}
+          readOnly={fixed("description")}
           label={`Descrição de ${t.description}`}
           display={
             <>
@@ -289,11 +314,10 @@ export function CashPage() {
           onSave={(description) => saveField(t.id, { description })}
         />
       ),
-      category: t.transferId ? (
+      category: fixed("category") ? (
         <span className="block px-2 py-1">{entryCategories[t.category].label}</span>
       ) : (
         <EditableCell
-          readOnly={locked}
           label={`Categoria de ${t.description}`}
           display={entryCategories[t.category].label}
           initial={t.category}
@@ -302,13 +326,13 @@ export function CashPage() {
         />
       ),
       account: (
-        <EditableCell readOnly={locked} label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
+        <EditableCell readOnly={fixed("accountId")} label={`Conta de ${t.description}`} display={accountName.get(t.accountId) ?? "?"} initial={t.accountId} options={accountOptions} onSave={(accountId) => saveField(t.id, { accountId })} />
       ),
       person: t.transferId ? (
         <span className="block px-2 py-1">—</span>
       ) : (
         <EditableCell
-          readOnly={locked}
+          readOnly={fixed("personId")}
           label={`Pessoa de ${t.description}`}
           display={personName.get(t.personId ?? "") ?? "—"}
           initial={t.personId ?? ""}
@@ -318,7 +342,7 @@ export function CashPage() {
       ),
       activity: (
         <EditableCell
-          readOnly={locked}
+          readOnly={fixed("activityId")}
           label={`Atividade de ${t.description}`}
           display={activityName.get(t.activityId ?? "") ?? "—"}
           initial={t.activityId ?? ""}
@@ -328,7 +352,7 @@ export function CashPage() {
       ),
       grant: (
         <EditableCell
-          readOnly={locked}
+          readOnly={fixed("grantId")}
           label={`Verba de ${t.description}`}
           display={grantName.get(t.grantId ?? "") ?? "—"}
           initial={t.grantId ?? ""}
@@ -341,34 +365,10 @@ export function CashPage() {
       ),
       actions: locked ? (
         <span className="badge badge-soft badge-warning whitespace-nowrap"><Lock aria-hidden className="size-3" /> Mês fechado</span>
+      ) : actions.length ? (
+        <RowActions id={t.id} description={t.description} items={actions} />
       ) : (
-          <RowActions
-            id={t.id}
-            description={t.description}
-            items={[
-              ...(canSplit ? [{ label: "Dividir em duas partes", icon: Split, onClick: () => setSplitting(t.id) }] : []),
-              ...(t.transferId
-                ? []
-                : [{
-                    label: t.thirdParty ? "Não é dinheiro de terceiros" : "Marcar como dinheiro de terceiros",
-                    icon: Handshake,
-                    onClick: () => saveField(t.id, { thirdParty: !t.thirdParty }),
-                  }]),
-              {
-                label: "Excluir",
-                icon: Trash2,
-                danger: true,
-                onClick: () =>
-                  void ask({
-                    message: t.transferId
-                      ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
-                      : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
-                    confirmLabel: "Excluir",
-                    danger: true,
-                  }).then((ok) => ok && remove.mutate(t.id)),
-              },
-            ]}
-          />
+        <span className="text-xs whitespace-nowrap text-base-content/60">Muda na tela {t.origin === "aci" ? "ACI" : "de origem"}</span>
       ),
     };
   });
@@ -736,7 +736,7 @@ function NewRow(props: {
       </td>
       <td className={`${cellClass} p-1`}>
         <select aria-label="Categoria do novo lançamento" className="select-sm" value={draft.category} onChange={(e) => set("category")(e.target.value as EntryCategory)} onKeyDown={onKey}>
-          {optionList(newRowCategoryOptions)}
+          {optionList(categoryOptions)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>{direction === "in" ? amountInput : null}</td>
