@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
+import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
 const idParam = z.object({ id: z.uuid() });
@@ -141,15 +142,15 @@ export const activityRoutes = new Hono<TenantEnv>()
     return c.json(result);
   })
 
-  // Excluir a atividade apaga a presença e desliga os lançamentos (eles continuam no Caixa).
+  // Excluir a atividade apaga a presença e desliga os lançamentos (eles continuam no Caixa). Com lançamento em mês fechado, não exclui.
   .delete("/:id", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
     const where = activityWhere(orgId, c.req.valid("param").id);
-    const removed = await db.transaction(async (tx) => {
+    const removed = await withEntries(c.var, async (entries, tx) => {
       const [before] = await tx.select().from(schema.activities).where(where);
       if (!before) return false;
+      await entries.unlink("activityId", before.id);
       const attendance = await tx.delete(schema.activityAttendance).where(eq(schema.activityAttendance.activityId, before.id)).returning();
-      await tx.update(schema.entries).set({ activityId: null }).where(eq(schema.entries.activityId, before.id));
       await tx.delete(schema.activities).where(where);
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "activity", entityId: before.id, action: "delete", before: { ...before, attendance } });
       return true;

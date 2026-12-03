@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
+import { lockOrganization } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
@@ -28,6 +29,8 @@ export const closingRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { year, month } = c.req.valid("json");
     const row = await db.transaction(async (tx) => {
+      // Mesma trava das gravações de lançamento: nada entra no mês enquanto ele fecha.
+      await lockOrganization(tx, orgId);
       const [existing] = await tx.select().from(schema.monthClosings).where(closingWhere(orgId, year, month));
       if (existing) return null;
       const [row] = await tx.insert(schema.monthClosings).values({ organizationId: orgId, year, month, closedBy: mandate.userId }).returning();
@@ -42,6 +45,7 @@ export const closingRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { year, month } = c.req.valid("param");
     const removed = await db.transaction(async (tx) => {
+      await lockOrganization(tx, orgId);
       const [before] = await tx.delete(schema.monthClosings).where(closingWhere(orgId, year, month)).returning();
       if (!before) return false;
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "month_closing", entityId: before.id, action: "delete", before });

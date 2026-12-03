@@ -14,9 +14,8 @@ import { zValidator } from "@hono/zod-validator";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
-import { closedMonthAmong } from "../closings";
 import { db } from "../db";
+import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
@@ -149,30 +148,24 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
   })
 
   .post("/", zValidator("json", feePaymentSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const input = c.req.valid("json");
     // Cada período leva o próprio ano: um mesmo PIX pode cobrir dezembro de um ano e janeiro do seguinte.
     const items = input.coverages.map((cv) => ({ ...cv, year: cv.year ?? input.year })).sort((a, b) => a.year - b.year);
     const personIds = items.map((cv) => cv.personId);
     const years = [...new Set(items.map((cv) => cv.year))].sort();
-    const closed = await closedMonthAmong(db, orgId, [input.date]);
-    if (closed) return c.json({ error: "month_closed", details: [closed] }, 409);
     const models = new Map(await Promise.all(years.map(async (y) => [y, (await yearParams(orgId, y)).model] as const)));
     const disabled = years.filter((y) => models.get(y) === "none");
     if (disabled.length) return c.json({ error: "fees_disabled", details: disabled.map(String) }, 409);
     const multiYear = years.length > 1;
     const label = (m: number, y: number) => (multiYear ? `${periodLabel(m)}/${y}` : periodLabel(m));
 
-    const result = await db.transaction(async (tx) => {
-      const [account] = await tx
-        .select({ id: schema.accounts.id })
-        .from(schema.accounts)
-        .where(and(eq(schema.accounts.organizationId, orgId), eq(schema.accounts.id, input.accountId)));
+    const result = await withEntries(c.var, async (entries, tx) => {
       const people = await tx
         .select({ id: schema.people.id, fullName: schema.people.fullName })
         .from(schema.people)
         .where(and(eq(schema.people.organizationId, orgId), inArray(schema.people.id, personIds)));
-      if (!account || people.length !== new Set(personIds).size) return { error: "invalid_reference" as const };
+      if (people.length !== new Set(personIds).size) return { error: "invalid_reference" as const };
 
       const memberships = await tx
         .select()
@@ -211,41 +204,29 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
           : `Mensalidade ${[...periodsByPerson]
               .map(([id, ps]) => `${nameOf.get(id)} (${ps.map((x) => x.text).join(", ")})`)
               .join("; ")}`);
-      const [transaction] = await tx
-        .insert(schema.entries)
-        .values({
-          organizationId: orgId,
+      const entry = await entries.create(
+        {
           accountId: input.accountId,
           date: input.date,
-          direction: "in",
           category: "monthly_fee",
           amount: input.amount,
           description,
           personId: new Set(personIds).size === 1 ? personIds[0] : null,
-        })
-        .returning();
-      const coverages = await tx
-        .insert(schema.feeCoverages)
-        .values(
-          items.flatMap((cv) =>
-            cv.months.map((month) => ({ organizationId: orgId, entryId: transaction!.id, personId: cv.personId, year: cv.year, month })),
-          ),
-        )
-        .returning();
-      await audit(tx, {
-        organizationId: orgId,
-        userId: mandate.userId,
-        entity: "entry",
-        entityId: transaction!.id,
-        action: "create",
-        after: { ...transaction, coverages },
-      });
-      return { transaction: transaction! };
+        },
+        "monthly_fee",
+        async (row) => ({
+          coverages: await tx
+            .insert(schema.feeCoverages)
+            .values(items.flatMap((cv) => cv.months.map((month) => ({ organizationId: orgId, entryId: row.id, personId: cv.personId, year: cv.year, month }))))
+            .returning(),
+        }),
+      );
+      return { entry };
     });
 
     if ("error" in result) {
       const status = result.error === "invalid_reference" ? 400 : 409;
       return c.json({ error: result.error, details: "details" in result ? result.details : [] }, status);
     }
-    return c.json(result.transaction, 201);
+    return c.json(result.entry, 201);
   });

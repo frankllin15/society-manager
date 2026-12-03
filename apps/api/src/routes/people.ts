@@ -1,13 +1,14 @@
 import { schema } from "@sm/db";
 import { membershipChangeSchema, membershipLeaveSchema, nameKey, openMembership, personDonationSchema, personSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { setPassword } from "../auth";
 import { isNoEmail, noEmailFor, readablePassword, usernameFromName } from "../passwords";
 import { db } from "../db";
+import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
 type Membership = typeof schema.memberships.$inferSelect;
@@ -129,7 +130,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
   .delete("/:id", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
     const { id } = c.req.valid("param");
-    const result = await db.transaction(async (tx) => {
+    const result = await withEntries(c.var, async (entries, tx) => {
       const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
       if (!person) return { error: "not_found" as const };
       // Só contam os lançamentos que ainda estão no Caixa; os excluídos ficam guardados só para o histórico.
@@ -148,10 +149,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
       await tx.delete(schema.activityAttendance).where(and(eq(schema.activityAttendance.organizationId, orgId), eq(schema.activityAttendance.personId, id)));
       await tx.delete(schema.personDonations).where(and(eq(schema.personDonations.organizationId, orgId), eq(schema.personDonations.personId, id)));
       // Lançamentos já excluídos perdem a ligação (o histórico guarda a cópia completa deles).
-      await tx
-        .update(schema.entries)
-        .set({ personId: null })
-        .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.personId, id), isNotNull(schema.entries.deletedAt)));
+      await entries.unlink("personId", id);
       await tx.update(schema.registrationRequests).set({ personId: null }).where(and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.personId, id)));
       await tx.delete(schema.people).where(eq(schema.people.id, id));
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: id, action: "delete", before: person });

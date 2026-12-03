@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
+import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
 const idParam = z.object({ id: z.uuid() });
@@ -64,14 +65,14 @@ export const grantRoutes = new Hono<TenantEnv>()
     return row ? c.json(row) : c.json({ error: "not_found" }, 404);
   })
 
-  // Excluir a verba só desfaz as ligações: os lançamentos continuam no Caixa.
+  // Excluir a verba só desfaz as ligações: os lançamentos continuam no Caixa. Com lançamento em mês fechado, não exclui.
   .delete("/:id", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
     const where = grantWhere(orgId, c.req.valid("param").id);
-    const removed = await db.transaction(async (tx) => {
+    const removed = await withEntries(c.var, async (entries, tx) => {
       const [before] = await tx.select().from(schema.councilGrants).where(where);
       if (!before) return false;
-      await tx.update(schema.entries).set({ grantId: null }).where(eq(schema.entries.grantId, before.id));
+      await entries.unlink("grantId", before.id);
       await tx.delete(schema.councilGrants).where(where);
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "council_grant", entityId: before.id, action: "delete", before });
       return true;
