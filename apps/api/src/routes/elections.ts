@@ -1,17 +1,18 @@
 import { schema } from "@sm/db";
 import {
-  boardDecides,
+  electProblem,
   electionCreateSchema,
   electionOfficeSchema,
   electionPhase,
   electionUpdateSchema,
   electionVoterUpdateSchema,
-  finalists,
+  includeProblem,
   mandateRoles,
   membershipOn,
   plural,
+  officeState,
   roleLabels,
-  type OfficeState,
+  type Command,
 } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
@@ -20,7 +21,6 @@ import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
 import {
-  eligibleVoters,
   electionState,
   isUniqueViolation,
   lockElection,
@@ -29,8 +29,6 @@ import {
   notifyElection,
   type LiveKind,
   notice,
-  openNomination,
-  openRound,
   roundResult,
   type Tx,
 } from "../elections";
@@ -78,10 +76,17 @@ async function activePeople(tx: Tx, orgId: string, date: string) {
   return new Set([...Map.groupBy(memberships, (m) => m.personId)].filter(([, h]) => membershipOn(h, date)?.type === "active").map(([id]) => id));
 }
 
-async function officeOf(tx: Tx, electionId: string, officeId: string) {
-  const [o] = await tx.select().from(schema.electionOffices).where(and(eq(schema.electionOffices.id, officeId), eq(schema.electionOffices.electionId, electionId)));
+// Retrato da eleição já travada e o Cargo pedido, com o fluxo dele: é por ele que os comandos da Mesa conferem cada passo.
+async function officeFlow(tx: Tx, e: { id: string; organizationId: string }, officeId: string) {
+  const s = (await electionState(e.id, e.organizationId, tx))!;
+  const o = s.offices.find((x) => x.id === officeId);
   if (!o) throw notice("Cargo inexistente", 404);
-  return o;
+  return { s, o };
+}
+
+function must<T>(c: Command<T>) {
+  if (!c.ok) throw notice(c.message);
+  return c;
 }
 
 async function voterOf(tx: Tx, electionId: string, voterId: string) {
@@ -90,18 +95,8 @@ async function voterOf(tx: Tx, electionId: string, voterId: string) {
   return v;
 }
 
-// Cargo "iniciado" = já teve indicação ou escrutínio: regra e indicações ficam fixas e ele não pode ser removido.
-async function officeStarted(tx: Tx, office: typeof schema.electionOffices.$inferSelect) {
-  if (office.nominationStatus) return true;
-  const [r] = await tx.select({ n: count() }).from(schema.electionRounds).where(eq(schema.electionRounds.officeId, office.id));
-  return r!.n > 0;
-}
-
-async function anyOfficeStarted(tx: Tx, electionId: string) {
-  const offices = await tx.select().from(schema.electionOffices).where(eq(schema.electionOffices.electionId, electionId));
-  for (const o of offices) if (await officeStarted(tx, o)) return true;
-  return false;
-}
+// Depois que algum Cargo começou, a lista de eleitores e a data de referência ficam fixas.
+const anyOfficeStarted = async (tx: Tx, e: { id: string; organizationId: string }) => (await electionState(e.id, e.organizationId, tx))!.offices.some((o) => o.started);
 
 // Quem já votou, concorreu, indicou, foi indicado ou foi eleito não pode ser removido: mudaria o histórico.
 async function participants(tx: Tx, electionId: string) {
@@ -137,15 +132,8 @@ async function syncVoters(tx: Tx, e: typeof schema.elections.$inferSelect, userI
   return { added: toAdd.length, notActive };
 }
 
-// Só uma etapa (indicação ou escrutínio) aberta por vez em cada eleição.
-async function requireFree(tx: Tx, electionId: string) {
-  if (await openRound(tx, electionId)) throw notice("Já existe um escrutínio aberto nesta eleição");
-  if (await openNomination(tx, electionId)) throw notice("Há indicações abertas nesta eleição");
-}
 const presentCount = async (tx: Tx, electionId: string) =>
   (await tx.select({ n: count() }).from(schema.electionVoters).where(and(eq(schema.electionVoters.electionId, electionId), eq(schema.electionVoters.present, true))))[0]!.n;
-
-const isEligible = async (tx: Tx, electionId: string, voterId: string) => (await eligibleVoters(tx, electionId)).some((v) => v.id === voterId);
 
 // Transação com a eleição travada para a mesa.
 // Toda escrita da mesa avisa as telas abertas (o aviso só sai se a transação for confirmada).
@@ -169,7 +157,7 @@ export const electionRoutes = new Hono<TenantEnv>()
     const [elections, offices, rounds, voters] = await Promise.all([
       db.select().from(schema.elections).where(eq(schema.elections.organizationId, orgId)).orderBy(desc(schema.elections.createdAt)),
       db.select().from(schema.electionOffices).where(eq(schema.electionOffices.organizationId, orgId)),
-      db.selectDistinct({ officeId: schema.electionRounds.officeId }).from(schema.electionRounds).where(eq(schema.electionRounds.organizationId, orgId)),
+      db.selectDistinct({ officeId: schema.electionRounds.officeId, open: schema.electionRounds.open }).from(schema.electionRounds).where(eq(schema.electionRounds.organizationId, orgId)),
       db
         .select({ electionId: schema.electionVoters.electionId, n: count() })
         .from(schema.electionVoters)
@@ -177,11 +165,13 @@ export const electionRoutes = new Hono<TenantEnv>()
         .groupBy(schema.electionVoters.electionId),
     ]);
     const withRounds = new Set(rounds.map((r) => r.officeId));
+    const openRounds = new Set(rounds.filter((r) => r.open).map((r) => r.officeId));
     const votersOf = new Map(voters.map((v) => [v.electionId, v.n]));
     return c.json(
       elections.map((e) => {
         const own = offices.filter((o) => o.electionId === e.id);
-        const states = own.map<OfficeState>((o) => (o.electedVoterId ? "done" : o.nominationStatus || withRounds.has(o.id) ? "waiting" : "not_started"));
+        const stage = own.find((o) => o.nominationStatus === "open" || openRounds.has(o.id))?.id;
+        const states = own.map((o) => officeState({ id: o.id, done: !!o.electedVoterId, started: !!o.nominationStatus || withRounds.has(o.id) }, stage));
         return { ...e, phase: electionPhase(states), offices: own.length, filled: own.filter((o) => o.electedVoterId).length, voters: votersOf.get(e.id) ?? 0 };
       }),
     );
@@ -226,7 +216,7 @@ export const electionRoutes = new Hono<TenantEnv>()
         await logEvent(tx, e, "registry", `Renomeou a eleição de "${e.name}" para "${input.name}"`, mandate.userId);
       }
       if (input.referenceDate && input.referenceDate !== e.referenceDate) {
-        if (await anyOfficeStarted(tx, e.id)) throw notice("A votação já começou: a data de referência não muda mais.");
+        if (await anyOfficeStarted(tx, e)) throw notice("A votação já começou: a data de referência não muda mais.");
         const [updated] = await tx.update(schema.elections).set({ referenceDate: input.referenceDate }).where(eq(schema.elections.id, e.id)).returning();
         await logEvent(tx, e, "registry", `Mudou a data de referência para ${input.referenceDate.split("-").reverse().join("/")}`, mandate.userId);
         return syncVoters(tx, updated!, mandate.userId);
@@ -241,7 +231,7 @@ export const electionRoutes = new Hono<TenantEnv>()
     // Avisa todas as telas: o celular de quem tinha código desta eleição precisa sair da tela de espera.
     const { orgId, mandate } = c.var;
     await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
-      if (await anyOfficeStarted(tx, e.id)) throw notice("A votação desta eleição já começou, por isso ela não pode ser excluída.");
+      if (await anyOfficeStarted(tx, e)) throw notice("A votação desta eleição já começou, por isso ela não pode ser excluída.");
       await tx.delete(schema.elections).where(eq(schema.elections.id, e.id));
       await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "election", entityId: e.id, action: "delete", before: e });
     });
@@ -251,7 +241,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/sync", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
     const result = await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
-      if (await anyOfficeStarted(tx, e.id)) throw notice("A votação já começou: inclua novos eleitores um a um.");
+      if (await anyOfficeStarted(tx, e)) throw notice("A votação já começou: inclua novos eleitores um a um.");
       return syncVoters(tx, e, mandate.userId);
     });
     return c.json(result);
@@ -379,8 +369,8 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { id, officeId } = c.req.valid("param");
     const input = c.req.valid("json");
     await withElection(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
-      const started = await officeStarted(tx, o);
+      const { o } = await officeFlow(tx, e, officeId);
+      const started = o.started;
       const next = {
         name: input.name,
         position: input.position ?? o.position,
@@ -405,8 +395,8 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElectionBoardOnly(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
-      if (await officeStarted(tx, o)) throw notice(`A votação de ${o.name} já começou. Para recomeçar, use "Refazer cargo do zero" no Painel.`);
+      const { o } = await officeFlow(tx, e, officeId);
+      must(o.workflow.remove);
       await tx.delete(schema.electionOffices).where(eq(schema.electionOffices.id, o.id));
       await logEvent(tx, e, "registry", `Removeu o cargo ${o.name}`, mandate.userId);
     });
@@ -418,9 +408,8 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElection(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
-      if (o.electedVoterId || o.nominationStatus || o.maxNominations === 0) throw notice("Indicações indisponíveis para este cargo");
-      await requireFree(tx, e.id);
+      const { o } = await officeFlow(tx, e, officeId);
+      must(o.workflow.openNominations);
       await tx.update(schema.electionOffices).set({ nominationStatus: "open" }).where(eq(schema.electionOffices.id, o.id));
       await logEvent(tx, e, "voting", `${o.name}: abriu indicações (${plural(await presentCount(tx, e.id), "presente", "presentes")})`, mandate.userId);
     });
@@ -431,12 +420,12 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElection(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
-      if (o.nominationStatus !== "open") throw notice("Indicações não estão abertas");
+      const { s, o } = await officeFlow(tx, e, officeId);
+      must(o.workflow.closeNominations);
       await tx.update(schema.electionOffices).set({ nominationStatus: "closed" }).where(eq(schema.electionOffices.id, o.id));
       // Todo indicado elegível fica pendente; só entra na cédula depois que a mesa registra o aceite.
       const noms = await tx.select().from(schema.electionNominations).where(eq(schema.electionNominations.officeId, o.id));
-      const eligible = new Set((await eligibleVoters(tx, e.id)).map((v) => v.id));
+      const eligible = new Set(s.eligible.map((v) => v.id));
       const nominees = [...new Set(noms.map((n) => n.nomineeId))].filter((v) => eligible.has(v));
       if (nominees.length) await tx.insert(schema.electionCandidacies).values(nominees.map((voterId) => ({ officeId: o.id, voterId }))).onConflictDoNothing();
       const n = new Set(noms.map((x) => x.nominatorId)).size;
@@ -449,28 +438,12 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElection(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
-      if (o.electedVoterId) throw notice("Cargo já preenchido");
-      await requireFree(tx, e.id);
-      const [last] = await tx.select().from(schema.electionRounds).where(eq(schema.electionRounds.officeId, o.id)).orderBy(desc(schema.electionRounds.number)).limit(1);
-      const number = (last?.number ?? 0) + 1;
-      if (number > 3) throw notice("Limite de 3 escrutínios. Confirme o eleito ou refaça o cargo.");
-      if (number === 1 && o.maxNominations > 0 && o.nominationStatus !== "closed") throw notice("Feche as indicações antes");
-      const eligible = await eligibleVoters(tx, e.id);
-      // Sem etapa de indicação: todos os elegíveis concorrem.
-      if (number === 1 && o.maxNominations === 0 && eligible.length) {
-        await tx.insert(schema.electionCandidacies).values(eligible.map((v) => ({ officeId: o.id, voterId: v.id, status: "accepted" as const }))).onConflictDoNothing();
+      const { s, o } = await officeFlow(tx, e, officeId);
+      const { number, candidates: ids } = must(o.workflow.openRound);
+      // Sem etapa de indicação, no 1º escrutínio todos os elegíveis ficam como quem aceitou.
+      if (number === 1 && o.maxNominations === 0 && s.eligible.length) {
+        await tx.insert(schema.electionCandidacies).values(s.eligible.map((v) => ({ officeId: o.id, voterId: v.id, status: "accepted" as const }))).onConflictDoNothing();
       }
-      const accepted = new Set(
-        (await tx.select().from(schema.electionCandidacies).where(and(eq(schema.electionCandidacies.officeId, o.id), eq(schema.electionCandidacies.status, "accepted")))).map((k) => k.voterId),
-      );
-      let ids = eligible.map((v) => v.id).filter((v) => accepted.has(v));
-      if (number === 3) {
-        // Quem declinou ou ficou inelegível sai antes do corte: os finalistas são os 2 mais votados que restam.
-        const fin = new Set(finalists((await roundResult(tx, last!, o.rule)).lines.filter((l) => ids.includes(l.id))));
-        ids = ids.filter((v) => fin.has(v));
-      }
-      if (!ids.length) throw notice("Nenhum candidato disponível");
       const [round] = await tx.insert(schema.electionRounds).values({ organizationId: orgId, electionId: e.id, officeId: o.id, number }).returning();
       await tx.insert(schema.electionRoundCandidates).values(ids.map((voterId) => ({ roundId: round!.id, voterId })));
       await logEvent(
@@ -488,18 +461,16 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, roundId } = c.req.valid("param");
     await withElection(orgId, id, async (tx, e) => {
-      const [row] = await tx
-        .select({ round: schema.electionRounds, office: schema.electionOffices })
-        .from(schema.electionRounds)
-        .innerJoin(schema.electionOffices, eq(schema.electionOffices.id, schema.electionRounds.officeId))
-        .where(and(eq(schema.electionRounds.id, roundId), eq(schema.electionRounds.electionId, e.id), eq(schema.electionRounds.open, true)));
-      if (!row) throw notice("Escrutínio não está aberto");
-      await tx.update(schema.electionRounds).set({ open: false }).where(eq(schema.electionRounds.id, row.round.id));
-      const r = await roundResult(tx, row.round, row.office.rule);
-      const [att] = await tx.select({ n: count() }).from(schema.electionAttendance).where(eq(schema.electionAttendance.roundId, row.round.id));
-      if (att!.n !== r.total) throw new Error(`Escrutínio ${row.round.id}: ${r.total} votos para ${att!.n} comparecimentos`);
+      const { offices } = (await electionState(e.id, e.organizationId, tx))!;
+      const o = offices.find((x) => x.workflow.closeRound.ok && x.workflow.closeRound.roundId === roundId);
+      if (!o) throw notice("Escrutínio não está aberto");
+      const round = o.rounds.find((r) => r.id === roundId)!;
+      await tx.update(schema.electionRounds).set({ open: false }).where(eq(schema.electionRounds.id, round.id));
+      const r = await roundResult(tx, round, o.rule);
+      const [att] = await tx.select({ n: count() }).from(schema.electionAttendance).where(eq(schema.electionAttendance.roundId, round.id));
+      if (att!.n !== r.total) throw new Error(`Escrutínio ${round.id}: ${r.total} votos para ${att!.n} comparecimentos`);
       const score = r.lines.map((l) => `${l.name} ${l.votes}`).join(", ");
-      await logEvent(tx, e, "voting", `${row.office.name}: fechou o ${row.round.number}º escrutínio — ${plural(r.total, "voto", "votos")} (${score}, brancos ${r.blank})`, mandate.userId);
+      await logEvent(tx, e, "voting", `${o.name}: fechou o ${round.number}º escrutínio — ${plural(r.total, "voto", "votos")} (${score}, brancos ${r.blank})`, mandate.userId);
     });
     return c.json({ ok: true });
   })
@@ -508,18 +479,10 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElection(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
+      const { s, o } = await officeFlow(tx, e, officeId);
       const v = await voterOf(tx, e.id, c.req.valid("json").voterId);
-      if (o.electedVoterId) throw notice("Cargo já preenchido");
-      // Só vale o último escrutínio do cargo, já apurado.
-      const [last] = await tx.select().from(schema.electionRounds).where(eq(schema.electionRounds.officeId, o.id)).orderBy(desc(schema.electionRounds.number)).limit(1);
-      if (!last || last.open) throw notice("Apure o escrutínio antes de confirmar o eleito");
-      const r = await roundResult(tx, last, o.rule);
-      if (!r.lines.some((l) => l.id === v.id)) throw notice("Esta pessoa não concorreu no último escrutínio deste cargo");
-      if (r.elected !== v.id && !boardDecides(r, o.rule, last.number)) throw notice("Pela regra, esta pessoa não venceu o escrutínio");
-      const [k] = await tx.select().from(schema.electionCandidacies).where(and(eq(schema.electionCandidacies.officeId, o.id), eq(schema.electionCandidacies.voterId, v.id)));
-      if (k?.status === "declined") throw notice(`${v.name} declinou o cargo`);
-      if (!(await isEligible(tx, e.id, v.id))) throw notice(`${v.name} não está elegível (já eleito(a) para outro cargo ou marcado como não votável)`);
+      const problem = electProblem(o, s, v);
+      if (problem) throw notice(problem);
       await tx.update(schema.electionOffices).set({ electedVoterId: v.id, electedAt: new Date() }).where(eq(schema.electionOffices.id, o.id));
       await logEvent(tx, e, "voting", `${o.name}: confirmou ${v.name} como eleito(a)`, mandate.userId);
     });
@@ -532,8 +495,9 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { id, officeId, voterId } = c.req.valid("param");
     const { status } = c.req.valid("json");
     await withElectionBoardOnly(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
+      const { o } = await officeFlow(tx, e, officeId);
       const v = await voterOf(tx, e.id, voterId);
+      must(o.workflow.setCandidacy);
       const changed = await tx
         .update(schema.electionCandidacies)
         .set({ status })
@@ -550,13 +514,10 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElectionBoardOnly(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
+      const { s, o } = await officeFlow(tx, e, officeId);
       const v = await voterOf(tx, e.id, c.req.valid("json").voterId);
-      if (o.electedVoterId) throw notice("Cargo já preenchido");
-      const rounds = await tx.select().from(schema.electionRounds).where(eq(schema.electionRounds.officeId, o.id));
-      if (rounds.some((r) => r.open)) throw notice("Feche o escrutínio antes");
-      if (rounds.length >= 2) throw notice("Só é possível incluir candidatos antes do 2º escrutínio");
-      if (!(await isEligible(tx, e.id, v.id))) throw notice("Pessoa não elegível");
+      const problem = includeProblem(o, s, v.id);
+      if (problem) throw notice(problem);
       await tx
         .insert(schema.electionCandidacies)
         .values({ officeId: o.id, voterId: v.id, status: "accepted" })
@@ -571,7 +532,8 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     await withElection(orgId, id, async (tx, e) => {
-      const o = await officeOf(tx, e.id, officeId);
+      const { o } = await officeFlow(tx, e, officeId);
+      must(o.workflow.reset);
       await tx.delete(schema.electionRounds).where(eq(schema.electionRounds.officeId, o.id));
       await tx.delete(schema.electionCandidacies).where(eq(schema.electionCandidacies.officeId, o.id));
       await tx.delete(schema.electionNominations).where(eq(schema.electionNominations.officeId, o.id));

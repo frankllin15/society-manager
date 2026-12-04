@@ -270,3 +270,31 @@ test("an election can only be deleted before voting starts", async () => {
   await post(`${base()}/${id}/offices/${office.id}/reset`);
   expect((await f.request(`${base()}/${id}`, president, { method: "DELETE" })).status).toBe(200);
 });
+
+test("the Mesa follows the Cargo workflow: no inclusion while nominating, no Aceite while voting, inclusion with a winner pending", async () => {
+  const id = await newElection("Fluxo do cargo");
+  const v = (await voters(id)).voters;
+  for (const x of v) await enter(x.code);
+  const idOf = new Map(v.map((x) => [x.name, x.id]));
+  const office = (await state(id)).offices[0]!;
+  const at = `${base()}/${id}/offices/${office.id}`;
+  const message = async (res: Response) => ((await res.json()) as { message: string }).message;
+  await f.request(at, president, { method: "PATCH", body: { name: office.name, rule: "absolute", maxNominations: 1 } });
+
+  expect((await post(`${at}/nominations/open`)).status).toBe(200);
+  expect(await message(await post(`${at}/candidates`, { voterId: idOf.get("Ana") }))).toBe("Encerre as indicações antes");
+  expect((await post(`${at}/nominations/close`)).status).toBe(200);
+  expect((await post(`${at}/candidates`, { voterId: idOf.get("Ana") })).status).toBe(200);
+
+  expect((await post(`${at}/rounds`)).status).toBe(200);
+  const roundId = (await state(id)).stage!.roundId!;
+  const aceite = await f.request(`${at}/candidacies/${idOf.get("Ana")}`, president, { method: "PUT", body: { status: "declined" } });
+  expect(await message(aceite)).toBe("Feche o escrutínio antes");
+  for (const x of v) await voter(x.code, "/votar", { roundId, option: idOf.get("Ana")! });
+  await post(`${base()}/${id}/rounds/${roundId}/close`);
+
+  // Ana venceu e ainda não foi confirmada: a Mesa pode incluir alguém para o caso de ela declinar.
+  expect((await post(`${at}/candidates`, { voterId: idOf.get("Bia") })).status).toBe(200);
+  const [after] = (await state(id)).offices.filter((o) => o.id === office.id);
+  expect(after!.state).toBe("waiting");
+});

@@ -1,7 +1,7 @@
 // Consultas e travas comuns da votação (mesa e eleitor).
 import { schema } from "@sm/db";
 import type { Db } from "@sm/db";
-import { electionPhase, tally, voterCodeAlphabet, type OfficeState } from "@sm/shared";
+import { electionPhase, officeWorkflow, tally, voterCodeAlphabet } from "@sm/shared";
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { randomInt } from "node:crypto";
@@ -105,42 +105,42 @@ type Stage =
   | { kind: "nomination"; officeId: string; officeName: string; maxNominations: number; done: number; missing: string[] }
   | { kind: "round"; officeId: string; officeName: string; roundId: string; number: number; done: number; missing: string[] };
 
-// Estado completo da eleição: painel, telão e relatório leem daqui.
+// Estado completo da eleição: painel, telão e relatório leem daqui, e os comandos da Mesa conferem o fluxo de cada Cargo nele.
 // Escrutínio aberto nunca traz contagem de votos, só quantos já votaram: a tela não pode ligar eleitor a voto.
-export async function electionState(electionId: string, orgId: string) {
-  const [election] = await db.select().from(schema.elections).where(and(eq(schema.elections.id, electionId), eq(schema.elections.organizationId, orgId)));
+export async function electionState(electionId: string, orgId: string, q: Q = db) {
+  const [election] = await q.select().from(schema.elections).where(and(eq(schema.elections.id, electionId), eq(schema.elections.organizationId, orgId)));
   if (!election) return null;
   const officeOf = eq(schema.electionOffices.electionId, electionId);
   const roundOf = eq(schema.electionRounds.electionId, electionId);
   const [offices, voters, rounds, roundCands, candidacies, nominations, attendance, votes] = await Promise.all([
-    db.select().from(schema.electionOffices).where(officeOf).orderBy(asc(schema.electionOffices.position), asc(schema.electionOffices.id)),
-    db
+    q.select().from(schema.electionOffices).where(officeOf).orderBy(asc(schema.electionOffices.position), asc(schema.electionOffices.id)),
+    q
       .select({ id: schema.electionVoters.id, name: schema.electionVoters.name, present: schema.electionVoters.present, canBeElected: schema.electionVoters.canBeElected })
       .from(schema.electionVoters)
       .where(eq(schema.electionVoters.electionId, electionId))
       .orderBy(asc(schema.electionVoters.name)),
-    db.select().from(schema.electionRounds).where(roundOf).orderBy(asc(schema.electionRounds.number)),
-    db
+    q.select().from(schema.electionRounds).where(roundOf).orderBy(asc(schema.electionRounds.number)),
+    q
       .select({ roundId: schema.electionRoundCandidates.roundId, voterId: schema.electionRoundCandidates.voterId })
       .from(schema.electionRoundCandidates)
       .innerJoin(schema.electionRounds, eq(schema.electionRounds.id, schema.electionRoundCandidates.roundId))
       .where(roundOf),
-    db
+    q
       .select({ officeId: schema.electionCandidacies.officeId, voterId: schema.electionCandidacies.voterId, status: schema.electionCandidacies.status })
       .from(schema.electionCandidacies)
       .innerJoin(schema.electionOffices, eq(schema.electionOffices.id, schema.electionCandidacies.officeId))
       .where(officeOf),
-    db
+    q
       .select({ officeId: schema.electionNominations.officeId, nominatorId: schema.electionNominations.nominatorId, nomineeId: schema.electionNominations.nomineeId })
       .from(schema.electionNominations)
       .innerJoin(schema.electionOffices, eq(schema.electionOffices.id, schema.electionNominations.officeId))
       .where(officeOf),
-    db
+    q
       .select({ roundId: schema.electionAttendance.roundId, voterId: schema.electionAttendance.voterId })
       .from(schema.electionAttendance)
       .innerJoin(schema.electionRounds, eq(schema.electionRounds.id, schema.electionAttendance.roundId))
       .where(roundOf),
-    db
+    q
       .select({ roundId: schema.electionVotes.roundId, c: schema.electionVotes.candidateVoterId })
       .from(schema.electionVotes)
       .innerJoin(schema.electionRounds, eq(schema.electionRounds.id, schema.electionVotes.roundId))
@@ -165,9 +165,9 @@ export async function electionState(electionId: string, orgId: string) {
     stage = { kind: "nomination", officeId: openN.id, officeName: openN.name, maxNominations: openN.maxNominations, done: done.size, missing: missing(done) };
   }
 
-  const officeList = offices.map((o) => {
+  const eligible = voters.filter((v) => v.canBeElected && !electedIds.has(v.id)).map(({ id, name }) => ({ id, name }));
+  const snapshots = offices.map((o) => {
     const officeRounds = rounds.filter((r) => r.officeId === o.id);
-    const state: OfficeState = o.electedVoterId ? "done" : stage?.officeId === o.id ? "running" : o.nominationStatus || officeRounds.length ? "waiting" : "not_started";
     const officeNominations = nominations.filter((n) => n.officeId === o.id);
     return {
       id: o.id,
@@ -179,8 +179,6 @@ export async function electionState(electionId: string, orgId: string) {
       mandateRole: o.mandateRole,
       elected: o.electedVoterId ? { id: o.electedVoterId, name: nameOf.get(o.electedVoterId) ?? "" } : null,
       electedAt: o.electedAt,
-      state,
-      started: !!o.nominationStatus || officeRounds.length > 0,
       nominators: new Set(officeNominations.map((n) => n.nominatorId)).size,
       candidacies: candidacies
         .filter((k) => k.officeId === o.id)
@@ -199,6 +197,10 @@ export async function electionState(electionId: string, orgId: string) {
       }),
     };
   });
+  const officeList = snapshots.map((o) => {
+    const workflow = officeWorkflow(o, { eligible, stage });
+    return { ...o, state: workflow.state, started: workflow.started, workflow };
+  });
 
   return {
     election,
@@ -208,6 +210,6 @@ export async function electionState(electionId: string, orgId: string) {
     quorum: { total: voters.length, present: present.length },
     stage,
     offices: officeList,
-    eligible: voters.filter((v) => v.canBeElected && !electedIds.has(v.id)).map(({ id, name }) => ({ id, name })),
+    eligible,
   };
 }
