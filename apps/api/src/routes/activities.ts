@@ -1,11 +1,12 @@
 import { schema } from "@sm/db";
-import { activityFunding, activitySchema, attendanceSchema, membershipOn, summarize } from "@sm/shared";
+import { activityFunding, activitySchema, attendanceSchema, summarize } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
+import { roll } from "../roll";
 import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
@@ -55,14 +56,14 @@ export const activityRoutes = new Hono<TenantEnv>()
     const { id } = c.req.valid("param");
     const [activity] = await db.select().from(schema.activities).where(activityWhere(orgId, id));
     if (!activity) return c.json({ error: "not_found" }, 404);
-    const [attendance, memberships, entries] = await Promise.all([
+    const [attendance, members, entries] = await Promise.all([
       db
         .select({ personId: schema.activityAttendance.personId, role: schema.activityAttendance.role, fullName: schema.people.fullName })
         .from(schema.activityAttendance)
         .innerJoin(schema.people, eq(schema.people.id, schema.activityAttendance.personId))
         .where(eq(schema.activityAttendance.activityId, id))
         .orderBy(asc(schema.people.fullName)),
-      db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
+      roll(orgId),
       db
         .select()
         .from(schema.entries)
@@ -70,10 +71,11 @@ export const activityRoutes = new Hono<TenantEnv>()
         .orderBy(asc(schema.entries.date)),
     ]);
     // Situação de cada participante no dia da atividade, para o relatório separar sócios de não sócios.
-    const byPerson = Map.groupBy(memberships, (m) => m.personId);
     return c.json({
       ...activity,
-      attendees: attendance.map((a) => ({ ...a, membershipType: membershipOn(byPerson.get(a.personId) ?? [], activity.startDate)?.type ?? null })),
+      attendees: attendance.map((a) => ({ ...a, membershipType: members.typeOn(a.personId, activity.startDate) })),
+      // Rol no dia da atividade: a tela de presença marca sócio e não sócio por ele, como o relatório.
+      memberTypes: members.typesOn(activity.startDate),
       entries,
       totals: summarize(entries),
       funding: activityFunding(entries),

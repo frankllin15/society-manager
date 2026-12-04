@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { calculateFederationDues, duesBases, formatBRL, formatPercent, membershipOn } from "@sm/shared";
+import { calculateFederationDues, duesBases, formatBRL, formatPercent } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -7,6 +7,7 @@ import { z } from "zod";
 import { audit } from "../audit";
 import { cashBook, defaultDate } from "../cash-book";
 import { db } from "../db";
+import { roll } from "../roll";
 import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
@@ -28,8 +29,8 @@ export async function aciBase(orgId: string, year: number, date: string) {
     .select()
     .from(schema.socialYears)
     .where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year)));
-  const [memberships, coverages, book] = await Promise.all([
-    db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
+  const [members, coverages, book] = await Promise.all([
+    roll(orgId),
     db
       .selectDistinct({ personId: schema.feeCoverages.personId })
       .from(schema.feeCoverages)
@@ -37,7 +38,7 @@ export async function aciBase(orgId: string, year: number, date: string) {
     cashBook(orgId, { year, until: date }),
   ]);
   const paid = new Set(coverages.map((c) => c.personId));
-  const active = [...Map.groupBy(memberships, (m) => m.personId)].filter(([, history]) => membershipOn(history, date)?.type === "active").map(([id]) => id);
+  const active = [...members.activeOn(date)];
   return {
     socialYear: socialYear ?? null,
     activeMembers: active.length,

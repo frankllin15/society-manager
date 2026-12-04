@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { calculateFederationDues, duesBases, memberStatistics, membershipOn, reportTextsSchema } from "@sm/shared";
+import { calculateFederationDues, duesBases, memberStatistics, reportTextsSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { Hono } from "hono";
@@ -8,6 +8,7 @@ import { audit } from "../audit";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 import { cashBook, defaultDate } from "../cash-book";
+import { roll } from "../roll";
 import { aciBase } from "./aci";
 import { grantsOfYear } from "./grants";
 import { feeOverview } from "./monthly-fees";
@@ -30,12 +31,12 @@ export const reportRoutes = new Hono<TenantEnv>()
     const { year } = c.req.valid("query");
     const date = c.req.valid("query").date ?? defaultDate(year);
 
-    const [[org], currentBoard, electedBoard, people, memberships, activities, book, fees, aci, aciPayments, [texts], grants] = await Promise.all([
+    const [[org], currentBoard, electedBoard, people, rol, activities, book, fees, aci, aciPayments, [texts], grants] = await Promise.all([
       db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId)),
       board(orgId, year),
       board(orgId, year + 1),
       db.select().from(schema.people).where(eq(schema.people.organizationId, orgId)),
-      db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
+      roll(orgId),
       db
         .select()
         .from(schema.activities)
@@ -52,14 +53,13 @@ export const reportRoutes = new Hono<TenantEnv>()
       grantsOfYear(orgId, year, date),
     ]);
 
-    const membershipsByPerson = Map.groupBy(memberships, (m) => m.personId);
     // O usuário do sistema só tem e-mail; o nome vem do cadastro de pessoas quando o e-mail bate.
     const nameByEmail = new Map(people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p.fullName]));
     const withNames = (list: Awaited<ReturnType<typeof board>>) => list.map((m) => ({ ...m, name: nameByEmail.get(m.email.toLowerCase()) ?? m.name }));
     const personById = new Map(people.map((p) => [p.id, p]));
     const members = people.flatMap((p) => {
-      const m = membershipOn(membershipsByPerson.get(p.id) ?? [], date);
-      return m ? [{ ...p, type: m.type }] : [];
+      const type = rol.typeOn(p.id, date);
+      return type ? [{ ...p, type }] : [];
     });
 
     const attendance = activities.length
@@ -76,7 +76,7 @@ export const reportRoutes = new Hono<TenantEnv>()
       activities: activities.map((a) => {
         const list = attendanceByActivity.get(a.id) ?? [];
         // Sócio ou não conforme o vínculo no dia da atividade.
-        const isMember = (personId: string) => !!membershipOn(membershipsByPerson.get(personId) ?? [], a.startDate);
+        const isMember = (personId: string) => !!rol.typeOn(personId, a.startDate);
         const membersCount = list.filter((x) => isMember(x.personId)).length;
         return {
           ...a,

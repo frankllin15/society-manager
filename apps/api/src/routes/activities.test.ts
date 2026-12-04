@@ -86,6 +86,13 @@ test("attendance records members and non-members, with role and status on the da
   expect(ofStranger).toEqual([]);
 });
 
+test("the Rol on the activity day marks who was a Sócio then, not who is one now", async () => {
+  const [late] = await db.insert(schema.people).values({ organizationId: org, fullName: "Sócio Novo" }).returning();
+  await db.insert(schema.memberships).values({ organizationId: org, personId: late!.id, type: "cooperating", enrolledAt: "2026-03-10" });
+  const { memberTypes } = (await (await f.request(url(`/${plenaria}`), secretary)).json()) as { memberTypes: Record<string, string> };
+  expect(memberTypes).toEqual({ [member]: "active" });
+});
+
 test("attendance refuses people from another society", async () => {
   const res = await f.request(url(`/${plenaria}/attendance`), secretary, {
     method: "PUT",

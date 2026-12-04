@@ -66,3 +66,22 @@ Quem conduz a Eleição: abre e fecha as **Etapas**, registra os **Aceites** e c
 
 **Etapa**:
 O que está aberto para os eleitores votarem agora: as **Indicações** de um Cargo ou um **Escrutínio**. Só uma Etapa fica aberta por Eleição de cada vez.
+
+## Pessoas
+
+**Sócio**:
+Pessoa que tem um **Vínculo** com a **Sociedade** numa data. Quem nunca teve Vínculo, ou já saiu, é "não sócio".
+_Avoid_: membro, associado
+
+**Vínculo** (membership):
+O período em que uma pessoa é **Sócio** de um tipo (ativo ou cooperador): vale do dia em que entrou até o dia em que saiu. Mudar de tipo encerra um Vínculo e abre outro no mesmo dia.
+_Avoid_: matrícula, filiação
+
+**Sócio ativo**:
+**Sócio** que vota e pode ser votado, deve a Mensalidade (ou Anuidade) e conta na ACI.
+
+**Sócio cooperador**:
+**Sócio** que colabora sem votar nem contribuir; o que ele der entra no Caixa como doação.
+
+**Rol de sócios**:
+Quem é **Sócio**, e de que tipo, numa data.

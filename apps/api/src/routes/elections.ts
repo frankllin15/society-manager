@@ -8,7 +8,6 @@ import {
   electionVoterUpdateSchema,
   includeProblem,
   mandateRoles,
-  membershipOn,
   plural,
   officeState,
   roleLabels,
@@ -20,6 +19,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
+import { roll } from "../roll";
 import {
   electionState,
   isUniqueViolation,
@@ -71,11 +71,6 @@ const voterBody = z.object({ voterId: z.uuid() });
 const ruleLabel = (r: string) => (r === "simple" ? "simples" : "absoluta");
 
 // ---------- Peças comuns ----------
-async function activePeople(tx: Tx, orgId: string, date: string) {
-  const memberships = await tx.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId));
-  return new Set([...Map.groupBy(memberships, (m) => m.personId)].filter(([, h]) => membershipOn(h, date)?.type === "active").map(([id]) => id));
-}
-
 // Retrato da eleição já travada e o Cargo pedido, com o fluxo dele: é por ele que os comandos da Mesa conferem cada passo.
 async function officeFlow(tx: Tx, e: { id: string; organizationId: string }, officeId: string) {
   const s = (await electionState(e.id, e.organizationId, tx))!;
@@ -117,7 +112,7 @@ async function participants(tx: Tx, electionId: string) {
 
 // Inclui os sócios ativos na data que ainda não estão na lista. Ninguém é removido: quem deixou de ser ativo só é apontado.
 async function syncVoters(tx: Tx, e: typeof schema.elections.$inferSelect, userId: string) {
-  const active = await activePeople(tx, e.organizationId, e.referenceDate);
+  const active = (await roll(e.organizationId, tx)).activeOn(e.referenceDate);
   const voters = await tx.select().from(schema.electionVoters).where(eq(schema.electionVoters.electionId, e.id));
   const listed = new Set(voters.map((v) => v.personId));
   const toAdd = active.size
@@ -277,7 +272,7 @@ export const electionRoutes = new Hono<TenantEnv>()
       const [voters, people, active, part] = await Promise.all([
         tx.select().from(schema.electionVoters).where(eq(schema.electionVoters.electionId, e.id)).orderBy(asc(schema.electionVoters.name)),
         tx.select({ id: schema.people.id, fullName: schema.people.fullName, phone: schema.people.phone }).from(schema.people).where(eq(schema.people.organizationId, orgId)).orderBy(asc(schema.people.fullName)),
-        activePeople(tx, orgId, e.referenceDate),
+        roll(orgId, tx).then((r) => r.activeOn(e.referenceDate)),
         participants(tx, e.id),
       ]);
       const listed = new Set(voters.map((v) => v.personId));
@@ -309,7 +304,7 @@ export const electionRoutes = new Hono<TenantEnv>()
         if (isUniqueViolation(err)) throw notice(`${person.fullName} já está na lista de eleitores`);
         throw err;
       }
-      const active = (await activePeople(tx, orgId, e.referenceDate)).has(personId);
+      const active = (await roll(orgId, tx)).activeOn(e.referenceDate).has(personId);
       await logEvent(tx, e, "registry", `Incluiu ${person.fullName} na lista de eleitores${active ? "" : " (não é sócio ativo na data de referência)"}`, mandate.userId);
     });
     return c.json({ ok: true }, 201);

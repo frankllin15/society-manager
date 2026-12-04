@@ -1,11 +1,12 @@
 import { schema } from "@sm/db";
-import { membershipOn, registrationSchema, today } from "@sm/shared";
+import { registrationSchema, today } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import { db } from "../db";
+import { roll } from "../roll";
 import { isNoEmail } from "../passwords";
 import type { ResolveUserId } from "../tenancy";
 import { feeOverview } from "./monthly-fees";
@@ -41,18 +42,15 @@ export function memberRoutes(resolveUserId: ResolveUserId) {
     .get("/", async (c) => {
       const people = await peopleOf(c.var.user);
       if (people.length === 0) return c.json([]);
-      const [orgs, memberships] = await Promise.all([
-        db.select().from(schema.organizations).where(inArray(schema.organizations.id, [...new Set(people.map((p) => p.organizationId))])),
-        db.select().from(schema.memberships).where(inArray(schema.memberships.personId, people.map((p) => p.id))),
-      ]);
-      const byPerson = Map.groupBy(memberships, (m) => m.personId);
+      const orgs = await db.select().from(schema.organizations).where(inArray(schema.organizations.id, [...new Set(people.map((p) => p.organizationId))]));
+      const rolls = new Map(await Promise.all(orgs.map(async (o) => [o.id, await roll(o.id)] as const)));
       return c.json(
         orgs.map((o) => ({
           organizationId: o.id,
           organizationName: o.name,
           people: people
             .filter((p) => p.organizationId === o.id)
-            .map((p) => ({ personId: p.id, fullName: p.fullName, membershipType: membershipOn(byPerson.get(p.id) ?? [], today())?.type ?? null })),
+            .map((p) => ({ personId: p.id, fullName: p.fullName, membershipType: rolls.get(o.id)!.typeOn(p.id, today()) })),
         })),
       );
     })
