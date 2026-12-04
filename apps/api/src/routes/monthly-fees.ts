@@ -1,112 +1,14 @@
-import { schema } from "@sm/db";
-import {
-  calculateFederationDues,
-  duePeriods,
-  feeEngagement,
-  feePaymentSchema,
-  payablePeriods,
-  periodLabel,
-  type FeeEngagement,
-  type FeeModel,
-} from "@sm/shared";
+import { feePaymentSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db";
-import { roll } from "../roll";
-import { withEntries } from "../entries";
+import { schema } from "@sm/db";
+import { feeOverview, payFees } from "../contributions";
 import type { TenantEnv } from "../tenancy";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
-
-// Até que mês as mensalidades já venceram: ano passado inteiro, ano atual até o mês corrente.
-function cutoffMonth(year: number, now = new Date()) {
-  if (year < now.getFullYear()) return 12;
-  if (year > now.getFullYear()) return 0;
-  return now.getMonth() + 1;
-}
-
-// Sem parâmetros cadastrados para o ano, vale o modelo de mensalidade (o padrão).
-async function yearParams(orgId: string, year: number) {
-  const [row] = await db.select().from(schema.socialYears).where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year)));
-  const model: FeeModel = row?.feeModel ?? "monthly";
-  // Anuidade: o sócio paga o mesmo valor por cabeça da ACI (Anuidade por Contribuição Individual) paga à Federação.
-  const annualFee = row ? calculateFederationDues({ basis: "allActive", activeMembers: 1, contributingMembers: 1, minimumWage: row.minimumWage, rateBps: row.duesRateBps }).perMember : null;
-  return { row, model, annualFee };
-}
-
-async function loadYear(orgId: string, year: number) {
-  const [people, members, coverages] = await Promise.all([
-    db.select({ id: schema.people.id, fullName: schema.people.fullName }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
-    roll(orgId),
-    db
-      .select()
-      .from(schema.feeCoverages)
-      .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
-  ]);
-  return { people, members, coverages };
-}
-
-/** Grade de contribuições do ano e resumo de adimplência; usada pela tela e pelo relatório anual. */
-export async function feeOverview(orgId: string, year: number, cutoff = cutoffMonth(year)) {
-  const [{ people, members, coverages }, params, shares] = await Promise.all([
-    loadYear(orgId, year),
-    yearParams(orgId, year),
-    // Cada lançamento entra uma vez só; se cobre dois anos, cada ano fica com a parte dos períodos dele.
-    db
-      .select({
-        amount: schema.entries.amount,
-        inYear: sql<number>`count(*) filter (where ${schema.feeCoverages.year} = ${year})`.mapWith(Number),
-        total: count(),
-      })
-      .from(schema.entries)
-      .innerJoin(schema.feeCoverages, eq(schema.feeCoverages.entryId, schema.entries.id))
-      .where(
-        and(
-          eq(schema.entries.organizationId, orgId),
-          isNull(schema.entries.deletedAt),
-          inArray(
-            schema.entries.id,
-            db
-              .selectDistinct({ id: schema.feeCoverages.entryId })
-              .from(schema.feeCoverages)
-              .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
-          ),
-        ),
-      )
-      .groupBy(schema.entries.id),
-  ]);
-  // shortcut: arredonda por lançamento, então as partes de um pagamento em dois anos podem diferir 1 centavo do total.
-  const collected = shares.reduce((acc, t) => acc + Math.round((t.amount * t.inYear) / t.total), 0);
-  const coveragesByPerson = Map.groupBy(coverages, (cv) => cv.personId);
-
-  const rows = people
-    .map((p) => {
-      const active = members.activeMonths(p.id, year);
-      const paid = Object.fromEntries((coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.entryId]));
-      const payable = payablePeriods(params.model, active);
-      const due = duePeriods(params.model, active, cutoff);
-      const paidDue = due.filter((m) => paid[m]).length;
-      return { personId: p.id, fullName: p.fullName, activeMonths: active, payable, paid, due: due.length, paidDue, engagement: feeEngagement(due.length, paidDue) };
-    })
-    .filter((r) => r.payable.length > 0 || Object.keys(r.paid).length > 0)
-    .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"));
-
-  const summary: Record<FeeEngagement, number> = { full: 0, regular: 0, partial: 0, none: 0 };
-  for (const r of rows) if (r.engagement) summary[r.engagement]++;
-
-  return {
-    year,
-    cutoffMonth: cutoff,
-    feeModel: params.model,
-    monthlyFee: params.row?.monthlyFee ?? null,
-    annualFee: params.annualFee,
-    rows,
-    summary,
-    collected,
-  };
-}
 
 export const monthlyFeeRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", yearQuery), async (c) => {
@@ -148,78 +50,7 @@ export const monthlyFeeRoutes = new Hono<TenantEnv>()
   })
 
   .post("/", zValidator("json", feePaymentSchema), async (c) => {
-    const { orgId } = c.var;
-    const input = c.req.valid("json");
-    // Cada período leva o próprio ano: um mesmo PIX pode cobrir dezembro de um ano e janeiro do seguinte.
-    const items = input.coverages.map((cv) => ({ ...cv, year: cv.year ?? input.year })).sort((a, b) => a.year - b.year);
-    const personIds = items.map((cv) => cv.personId);
-    const years = [...new Set(items.map((cv) => cv.year))].sort();
-    const models = new Map(await Promise.all(years.map(async (y) => [y, (await yearParams(orgId, y)).model] as const)));
-    const disabled = years.filter((y) => models.get(y) === "none");
-    if (disabled.length) return c.json({ error: "fees_disabled", details: disabled.map(String) }, 409);
-    const multiYear = years.length > 1;
-    const label = (m: number, y: number) => (multiYear ? `${periodLabel(m)}/${y}` : periodLabel(m));
-
-    const result = await withEntries(c.var, async (entries, tx) => {
-      const people = await tx
-        .select({ id: schema.people.id, fullName: schema.people.fullName })
-        .from(schema.people)
-        .where(and(eq(schema.people.organizationId, orgId), inArray(schema.people.id, personIds)));
-      if (people.length !== new Set(personIds).size) return { error: "invalid_reference" as const };
-
-      const members = await roll(orgId, tx);
-      const nameOf = new Map(people.map((p) => [p.id, p.fullName]));
-
-      // Só sócio ativo contribui, e só nos períodos do modelo do ano; de cooperador o valor deve ser lançado como doação.
-      const notActive = items.flatMap((cv) => {
-        const payable = payablePeriods(models.get(cv.year)!, members.activeMonths(cv.personId, cv.year));
-        return cv.months.filter((m) => !payable.includes(m)).map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`);
-      });
-      if (notActive.length) return { error: "fee_not_active" as const, details: notActive };
-
-      const existing = await tx
-        .select()
-        .from(schema.feeCoverages)
-        .where(and(inArray(schema.feeCoverages.year, years), inArray(schema.feeCoverages.personId, personIds)));
-      const taken = items.flatMap((cv) =>
-        cv.months
-          .filter((m) => existing.some((e) => e.personId === cv.personId && e.year === cv.year && e.month === m))
-          .map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`),
-      );
-      if (taken.length) return { error: "fee_already_paid" as const, details: taken };
-
-      // Mesma pessoa em dois anos aparece uma vez só: "Fulano (dez/2025, jan/2026)".
-      const periodsByPerson = Map.groupBy(
-        items.flatMap((cv) => cv.months.map((m) => ({ personId: cv.personId, text: label(m, cv.year) }))),
-        (x) => x.personId,
-      );
-      const description =
-        input.description ||
-        (!multiYear && models.get(years[0]!) === "annual"
-          ? `Anuidade ${years[0]} ${[...periodsByPerson.keys()].map((id) => nameOf.get(id)).join("; ")}`
-          : `Mensalidade ${[...periodsByPerson]
-              .map(([id, ps]) => `${nameOf.get(id)} (${ps.map((x) => x.text).join(", ")})`)
-              .join("; ")}`);
-      const entry = await entries.create(
-        {
-          accountId: input.accountId,
-          date: input.date,
-          category: "monthly_fee",
-          amount: input.amount,
-          description,
-          personId: new Set(personIds).size === 1 ? personIds[0] : null,
-        },
-        "monthly_fee",
-        async (row) => ({
-          coverages: await tx
-            .insert(schema.feeCoverages)
-            .values(items.flatMap((cv) => cv.months.map((month) => ({ organizationId: orgId, entryId: row.id, personId: cv.personId, year: cv.year, month }))))
-            .returning(),
-        }),
-      );
-      return { entry };
-    });
-
+    const result = await payFees(c.var, c.req.valid("json"));
     if ("error" in result) {
       const status = result.error === "invalid_reference" ? 400 : 409;
       return c.json({ error: result.error, details: "details" in result ? result.details : [] }, status);

@@ -110,14 +110,14 @@ describe("fee models", () => {
       method: "PUT",
       body: { feeModel, monthlyFee: 1_000, minimumWage: 162_100, duesRateBps: 200, openingBalance: 0 },
     });
-  const grid2024 = async () => (await (await f.request(`${url()}?year=2024`, treasurer)).json()) as Grid & { feeModel: string; annualFee: number };
+  const grid2024 = async () => (await (await f.request(`${url()}?year=2024`, treasurer)).json()) as Grid & { feeModel: string; fee: number };
   const pay2024 = (body: object) => f.request(url(), treasurer, { method: "POST", body: { date: "2024-04-10", accountId: account, year: 2024, ...body } });
 
   test("annual: one payment per member per year, suggested at the dues per member", async () => {
     expect((await setModel(2024, "annual")).status).toBe(200);
     const g = await grid2024();
     expect(g.feeModel).toBe("annual");
-    expect(g.annualFee).toBe(3_200);
+    expect(g.fee).toBe(3_200);
     expect(g.rows.find((r) => r.personId === israel)).toMatchObject({ due: 1, paidDue: 0, engagement: "none" });
 
     expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [4] }] })).status).toBe(409);

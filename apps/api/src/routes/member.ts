@@ -9,7 +9,7 @@ import { db } from "../db";
 import { roll } from "../roll";
 import { isNoEmail } from "../passwords";
 import type { ResolveUserId } from "../tenancy";
-import { feeOverview } from "./monthly-fees";
+import { feeOverview } from "../contributions";
 
 type MemberUser = { id: string; email: string };
 type MemberEnv = { Variables: { user: MemberUser } };
@@ -84,14 +84,14 @@ export function memberRoutes(resolveUserId: ResolveUserId) {
           .limit(30),
       ]);
       // Só a própria linha da grade: o sócio não vê a situação dos outros.
-      const ownFees = fees.rows.filter((r) => ids.has(r.personId)).map(({ personId, fullName, payable, paid, due, paidDue }) => ({ personId, fullName, payable, paid: Object.keys(paid).map(Number), due, paidDue }));
+      const ownFees = fees.rows
+        .filter((r) => ids.has(r.personId))
+        .map(({ personId, fullName, periods, due, paidDue }) => ({ personId, fullName, periods: periods.map(({ period, state }) => ({ period, state })), due, paidDue }));
       return c.json({
         organizationName: org?.name ?? "",
         year,
-        cutoffMonth: fees.cutoffMonth,
         feeModel: fees.feeModel,
-        monthlyFee: fees.monthlyFee,
-        annualFee: fees.annualFee,
+        fee: fees.fee,
         fees: ownFees,
         activities,
         profiles: people.map(({ organizationId: _o, createdAt: _c, updatedAt: _u, ...p }) => p),

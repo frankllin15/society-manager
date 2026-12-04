@@ -85,3 +85,22 @@ _Avoid_: matrícula, filiação
 
 **Rol de sócios**:
 Quem é **Sócio**, e de que tipo, numa data.
+
+## Contribuições
+
+**Contribuição**:
+O que o **Sócio ativo** paga à **Sociedade**: Mensalidade ou Anuidade, conforme o modelo decidido para o ano. Pode ser que no ano não haja Contribuição.
+_Avoid_: taxa, cota
+
+**Período**:
+O que uma Contribuição paga: um mês, na Mensalidade, ou o ano inteiro, na Anuidade. Só conta Período em que a pessoa foi **Sócio ativo** em algum dia.
+
+**Vencido**:
+Período cuja Contribuição já devia ter sido paga: o mês vence no seu primeiro dia; a Anuidade, no primeiro mês em que a pessoa foi **Sócio ativo**.
+
+**Em aberto**:
+Período que a pessoa deve e ainda não pagou, **Vencido** ou não.
+
+**Adimplência**:
+Quantos Períodos **Vencidos** a pessoa pagou no ano: todos, metade ou mais, menos da metade ou nenhum.
+_Avoid_: inadimplência como medida, pontualidade

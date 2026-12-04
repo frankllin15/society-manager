@@ -57,4 +57,34 @@ export function duePeriods(model: FeeModel, active: number[], cutoffMonth: numbe
 }
 
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-export const periodLabel = (period: number) => (period === ANNUAL_PERIOD ? "anuidade" : monthNames[period - 1]!);
+/** "jan" e "anuidade"; com o ano, "jan/2026" e "anuidade 2026". */
+export const periodLabel = (period: number, year?: number) =>
+  period === ANNUAL_PERIOD ? (year ? `anuidade ${year}` : "anuidade") : year ? `${monthNames[period - 1]}/${year}` : monthNames[period - 1]!;
+
+/** Os Períodos do modelo: os 12 meses, a anuidade ou nenhum. */
+export const feePeriods = (model: FeeModel): number[] =>
+  model === "monthly" ? Array.from({ length: 12 }, (_, i) => i + 1) : model === "annual" ? [ANNUAL_PERIOD] : [];
+
+export type FeePeriodState = "paid" | "not_member" | "overdue" | "upcoming";
+
+/**
+ * Contribuições de uma pessoa no ano: o estado de cada Período, os Em aberto, os Vencidos e a Adimplência.
+ * paid: Período → lançamento que o pagou. cutoffMonth: até que mês já venceu (0 = nada vencido).
+ */
+export function feeYear(input: { model: FeeModel; activeMonths: number[]; paid: Record<number, string>; cutoffMonth: number }) {
+  const { model, activeMonths: active, paid, cutoffMonth } = input;
+  const payable = payablePeriods(model, active);
+  const due = duePeriods(model, active, cutoffMonth);
+  const paidDue = due.filter((p) => paid[p]).length;
+  const state = (p: number): FeePeriodState => (paid[p] ? "paid" : !payable.includes(p) ? "not_member" : due.includes(p) ? "overdue" : "upcoming");
+  return {
+    periods: feePeriods(model).map((p) => ({ period: p, state: state(p), entryId: paid[p] ?? null })),
+    open: payable.filter((p) => !paid[p]),
+    due: due.length,
+    paidDue,
+    engagement: feeEngagement(due.length, paidDue),
+  };
+}
+
+/** Valor sugerido de um pagamento: valor do Período × Períodos × pessoas. */
+export const suggestedFee = (fee: number | null, periods: number, payers: number) => (fee ?? 0) * periods * payers;

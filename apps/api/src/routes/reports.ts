@@ -11,7 +11,7 @@ import { cashBook, defaultDate } from "../cash-book";
 import { roll } from "../roll";
 import { aciBase } from "./aci";
 import { grantsOfYear } from "./grants";
-import { feeOverview } from "./monthly-fees";
+import { feeOverview } from "../contributions";
 
 const reportQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100), date: z.iso.date().optional() });
 const yearParam = z.object({ year: z.coerce.number().int().min(2000).max(2100) });

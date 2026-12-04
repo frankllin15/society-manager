@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calculateFederationDues } from "./federation-dues";
+import { calculateFederationDues, perMemberDues } from "./federation-dues";
 
 const dues = (minimumWage: number, rateBps: number, members = 1) =>
   calculateFederationDues({ basis: "allActive", activeMembers: members, contributingMembers: members, minimumWage, rateBps });
@@ -20,4 +20,9 @@ test("per-member rounding goes to the nearest real, half up", () => {
 
 test("exact value keeps cents for display, rounded to the cent", () => {
   expect(dues(162_175, 200).exactPerMember).toBe(3_244); // 32,435 → 32,44
+});
+
+test("the per-member value of the ACI and the Anuidade rounds to the nearest real", () => {
+  expect(perMemberDues(162_100, 200)).toBe(3_200);
+  expect(perMemberDues(162_500, 200)).toBe(3_300);
 });

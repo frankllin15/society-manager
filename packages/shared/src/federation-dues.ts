@@ -26,10 +26,13 @@ export interface DuesResult {
   total: Cents;
 }
 
+/** Valor por sócio da ACI (e da Anuidade): % do salário mínimo, arredondado ao real mais próximo. */
+export const perMemberDues = (minimumWage: number, rateBps: number) => Math.round((minimumWage * rateBps) / 10_000 / 100) * 100;
+
 export function calculateFederationDues(input: DuesInput): DuesResult {
   const memberCount = input.basis === "contributors" ? input.contributingMembers : input.activeMembers;
   const exact = (input.minimumWage * input.rateBps) / 10_000;
   // Regra da ACI: arredonda o valor por sócio ao real mais próximo (R$ 32,42 → R$ 32,00; R$ 32,50 → R$ 33,00) e depois multiplica.
-  const perMember = Math.round(exact / 100) * 100;
+  const perMember = perMemberDues(input.minimumWage, input.rateBps);
   return { memberCount, exactPerMember: Math.round(exact), perMember, total: perMember * memberCount };
 }

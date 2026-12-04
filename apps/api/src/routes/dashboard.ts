@@ -7,7 +7,7 @@ import { z } from "zod";
 import { cashBook } from "../cash-book";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
-import { feeOverview } from "./monthly-fees";
+import { feeOverview } from "../contributions";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
