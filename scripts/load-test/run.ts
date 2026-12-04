@@ -4,9 +4,9 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { schema } from "../../packages/db/src/index";
-import { auth, setPassword } from "../../apps/api/src/auth";
-import { db } from "../../apps/api/src/db";
-import { createFixture, currentYear } from "../../apps/api/src/test-fixture";
+import { auth, setPassword } from "../../apps/api/src/platform/auth";
+import { db } from "../../apps/api/src/platform/db";
+import { createFixture, currentYear } from "../../apps/api/src/platform/test-fixture";
 
 const BASE_URL = process.env.LOAD_BASE_URL ?? "http://localhost:8080";
 const ORGS = 5; // 5 sociedades x 20 contas = 100 usuários simultâneos
