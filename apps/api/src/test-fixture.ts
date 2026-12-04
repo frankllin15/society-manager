@@ -1,16 +1,64 @@
 // Dados de teste isolados por execução; precisa do Postgres rodando.
 import { schema } from "@sm/db";
-import type { MandateRole } from "@sm/shared";
-import { inArray } from "drizzle-orm";
+import { entryCategories, type MandateRole } from "@sm/shared";
+import { getTableColumns, inArray } from "drizzle-orm";
+import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { createApp } from "./app";
 import { db } from "./db";
 
 export const currentYear = new Date().getFullYear();
 
+type OrgTable = PgTable & { organizationId: PgColumn };
+
+/** Tabelas com organizationId, das que apontam para outras às apontadas: a ordem em que o cleanup apaga. */
+export function cleanupOrder(): OrgTable[] {
+  const tables = (Object.values(schema) as unknown[]).filter((t): t is OrgTable => t instanceof PgTable && "organizationId" in getTableColumns(t));
+  const refs = new Map(tables.map((t) => [t, getTableConfig(t).foreignKeys.map((fk) => fk.reference().foreignTable).filter((r) => r !== t)]));
+  const order: OrgTable[] = [];
+  while (order.length < tables.length) {
+    // Livre para apagar: nenhuma tabela ainda não apagada aponta para ela.
+    const free = tables.filter((t) => !order.includes(t) && !tables.some((o) => !order.includes(o) && refs.get(o)!.includes(t)));
+    if (free.length === 0) throw new Error("ciclo de chaves estrangeiras entre as tabelas da sociedade");
+    order.push(...free);
+  }
+  return order;
+}
+
+type New<T extends PgTable> = Partial<T["$inferInsert"]>;
+
 export function createFixture() {
   const app = createApp(async (req) => req.headers.get("x-test-user"));
   const userIds: string[] = [];
   const orgIds: string[] = [];
+  const defaultAccounts = new Map<string, string>();
+
+  // Builders: gravam direto, sem passar pelas regras, para montar o estado que o teste precisa (inclusive o que as regras recusam).
+  async function account(orgId: string, values: New<typeof schema.accounts> = {}) {
+    const [row] = await db.insert(schema.accounts).values({ name: "Banco", kind: "bank", ...values, organizationId: orgId }).returning();
+    return row!;
+  }
+  /** Lançamentos, nesta ordem. Sem conta, usam uma conta padrão da sociedade; a direção vem da categoria. */
+  async function entries(orgId: string, list: (New<typeof schema.entries> & { date: string })[]) {
+    if (!list.some((e) => !e.accountId)) return insertEntries(orgId, list);
+    if (!defaultAccounts.has(orgId)) defaultAccounts.set(orgId, (await account(orgId)).id);
+    return insertEntries(orgId, list);
+  }
+  async function insertEntries(orgId: string, list: (New<typeof schema.entries> & { date: string })[]) {
+    return db
+      .insert(schema.entries)
+      .values(
+        list.map(({ category = "donation", ...e }) => ({
+          accountId: defaultAccounts.get(orgId)!,
+          direction: entryCategories[category].direction,
+          amount: 1_000,
+          description: category,
+          category,
+          ...e,
+          organizationId: orgId,
+        })),
+      )
+      .returning();
+  }
 
   return {
     app,
@@ -25,6 +73,27 @@ export function createFixture() {
       await db.insert(schema.mandates).values({ organizationId: orgId, userId: id, role, year });
       userIds.push(id);
       return id;
+    },
+    account,
+    entries,
+    async entry(orgId: string, values: New<typeof schema.entries> & { date: string }) {
+      return (await entries(orgId, [values]))[0]!;
+    },
+    /** Pessoa do cadastro; com membership, já Sócio desde a data. */
+    async person(orgId: string, fullName: string, { membership, ...values }: New<typeof schema.people> & { membership?: { type: "active" | "cooperating"; since: string; leftAt?: string } } = {}) {
+      const [person] = await db.insert(schema.people).values({ ...values, fullName, organizationId: orgId }).returning();
+      if (membership) {
+        await db.insert(schema.memberships).values({ organizationId: orgId, personId: person!.id, type: membership.type, enrolledAt: membership.since, leftAt: membership.leftAt });
+      }
+      return person!;
+    },
+    /** Parâmetros do ano. */
+    async yearParams(orgId: string, year: number, values: New<typeof schema.socialYears> = {}) {
+      const [row] = await db
+        .insert(schema.socialYears)
+        .values({ monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 200, ...values, organizationId: orgId, year })
+        .returning();
+      return row!;
     },
     request(path: string, user?: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
       const headers: Record<string, string> = { ...init.headers, ...(user ? { "x-test-user": user } : {}) };
@@ -45,11 +114,8 @@ export function createFixture() {
         // Contas criadas por "Gerar acesso" ficam ligadas às pessoas das sociedades de teste.
         const linked = await db.select({ userId: schema.people.userId }).from(schema.people).where(inArray(schema.people.organizationId, orgIds));
         for (const { userId } of linked) if (userId) userIds.push(userId);
-        await db.delete(schema.orgSetupInvites).where(inArray(schema.orgSetupInvites.organizationId, orgIds));
-        // As tabelas da votação saem junto com a eleição (cascata).
-        for (const t of [schema.driveConnections, schema.elections, schema.auditLogs, schema.annualReportTexts, schema.activityAttendance, schema.aciPayments, schema.monthClosings, schema.registrationRequests, schema.personDonations, schema.attachments, schema.feeCoverages, schema.entries, schema.councilGrants, schema.activities, schema.accounts, schema.socialYears, schema.mandates, schema.memberships, schema.people]) {
-          await db.delete(t).where(inArray(t.organizationId, orgIds));
-        }
+        // Tabelas sem organizationId (votos, indicações) saem em cascata com a eleição.
+        for (const t of cleanupOrder()) await db.delete(t).where(inArray(t.organizationId, orgIds));
         await db.delete(schema.organizations).where(inArray(schema.organizations.id, orgIds));
       }
       if (userIds.length) await db.delete(schema.authUsers).where(inArray(schema.authUsers.id, userIds));
