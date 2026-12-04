@@ -8,6 +8,7 @@ export * from "./activities/schemas";
 export * from "./board/schemas";
 export * from "./cash/cash-book";
 export * from "./cash/cash-filters";
+export * from "./cash/entry-draft";
 export * from "./cash/entry-policy";
 export * from "./cash/schemas";
 export * from "./elections/board-launch";

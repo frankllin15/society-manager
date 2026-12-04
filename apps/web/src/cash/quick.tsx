@@ -1,60 +1,47 @@
-import { formatDate, categoryProblem, formatBRL, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  blankDraft,
+  defaultCategory,
+  defaultEntryDate,
+  draftAfterCreate,
+  formatBRL,
+  formatDate,
+  manualCategories,
+  parseBRL,
+  toEntryInput,
+  today,
+  type EntryDraft,
+  type EntryInput,
+} from "@sm/shared";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useAccounts, usePeople } from "../app/queries";
+import { useEntries } from "../app/queries";
+import { useCashLookups } from "./lookups";
 import { api, ok } from "../app/api";
 import { AttachmentsCell } from "./AttachmentsCell";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { currentYear, useOrgYear } from "../app/org-year";
+import { useOrgYear } from "../app/org-year";
 
 type Direction = "in" | "out";
-// Mensalidade vai pela tela Contribuições (precisa dos meses) e transferência tem rota própria, como na linha nova do Caixa.
-const categoriesOf = (direction: Direction) =>
-  Object.entries(entryCategories)
-    .filter(([value, c]) => c.direction === direction && !categoryProblem("manual", value as EntryCategory))
-    .map(([value, c]) => ({ value: value as EntryCategory, label: c.label }));
-const defaultCategory: Record<Direction, EntryCategory> = { in: "donation", out: "purchase" };
+const categoriesOf = (direction: Direction) => manualCategories.filter((c) => c.direction === direction);
 
 /** Uma entrada ou saída por vez, pensada para o celular: sem a tabela do Caixa. */
 export function QuickCashPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const { year } = useOrgYear();
-  const fetchList = <T,>(key: string, get: () => Promise<Response>) => ({
-    queryKey: ["orgs", orgId, key, year],
-    queryFn: async () => {
-      return (await ok(get())) as T;
-    },
-  });
-  const accounts = useAccounts(orgId);
-  const people = usePeople(orgId);
-  const activities = useQuery(
-    fetchList<{ id: string; title: string }[]>("activities", () => api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } })),
-  );
-  const grants = useQuery(fetchList<{ id: string; purpose: string }[]>("grants", () => api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } })));
-  const book = useQuery({
-    queryKey: ["orgs", orgId, "entries", year],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
+  const { accounts, personOptions, activityOptions, grantOptions } = useCashLookups(orgId, year);
+  const book = useEntries(orgId, year);
 
   const [direction, setDirection] = useState<Direction>("out");
-  const [form, setForm] = useState({
-    amount: "",
-    description: "",
-    category: defaultCategory.out,
-    date: year === currentYear ? today() : `${year}-01-01`,
-    accountId: "",
-    personId: "",
-    activityId: search.atividade ?? "",
-    grantId: "",
-  });
+  // Sem mês escolhido: a data padrão é a do ano todo.
+  const [form, setForm] = useState<EntryDraft>(() =>
+    blankDraft({ date: defaultEntryDate({ year, month: null }, today()), accountId: "", category: defaultCategory.out, activityId: search.atividade ?? "" }),
+  );
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; description: string; amount: number; direction: Direction; date: string } | null>(null);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
@@ -72,27 +59,15 @@ export function QuickCashPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const parsed = entrySchema.safeParse({
-      date: form.date,
-      description: form.description,
-      category: form.category,
-      amount: parseBRL(form.amount),
-      accountId,
-      personId: form.personId || null,
-      activityId: form.activityId || null,
-      grantId: form.grantId || null,
-    });
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return setError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor (ex.: 25,50)." : (issue?.message ?? "Dados inválidos."));
-    }
+    const r = toEntryInput({ ...form, accountId });
+    if ("error" in r) return setError(r.error);
     setError(null);
-    create.mutate(parsed.data);
+    create.mutate(r.input);
   }
 
-  // Lançar outro mantém tipo, categoria, data e conta: costuma ser uma série do mesmo dia.
+  // Lançar outro mantém o tipo e o que o rascunho mantém (data, conta, categoria, atividade e verba).
   function another() {
-    setForm({ ...form, amount: "", description: "", personId: "", activityId: "", grantId: "" });
+    setForm(draftAfterCreate(form));
     setCreated(null);
     create.reset();
   }
@@ -198,25 +173,26 @@ export function QuickCashPage() {
           </Field>
         </div>
 
-        <details className="collapse collapse-arrow border border-base-300" open={!!search.atividade || undefined}>
+        {/* Abre quando há atividade ou verba escolhida, para nada ser lançado com um vínculo fora de vista. */}
+        <details className="collapse collapse-arrow border border-base-300" open={!!(form.activityId || form.grantId) || undefined}>
           <summary className="collapse-title font-semibold">Mais detalhes (opcional)</summary>
           <div className="collapse-content grid gap-3">
             <Field id="quick-person" label="Pessoa">
               <select value={form.personId} onChange={set("personId")}>{selectedValue}
                 <option value="">Nenhuma</option>
-                {people.data?.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+                {personOptions.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Field>
             <Field id="quick-activity" label="Atividade">
               <select value={form.activityId} onChange={set("activityId")}>{selectedValue}
                 <option value="">Nenhuma</option>
-                {activities.data?.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                {activityOptions.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Field>
             <Field id="quick-grant" label="Verba do Conselho">
               <select value={form.grantId} onChange={set("grantId")}>{selectedValue}
                 <option value="">Nenhuma</option>
-                {grants.data?.map((g) => <option key={g.id} value={g.id}>{g.purpose}</option>)}
+                {grantOptions.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Field>
           </div>

@@ -80,3 +80,48 @@ export function financialSummary(opening: Cents, entries: ReportEntry[]) {
     byMonth: byMonth.map((m) => ({ ...m, result: m.income - m.expense })),
   };
 }
+
+const monthOf = (date: string) => Number(date.slice(5, 7));
+const firstDay = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}-01`;
+
+/** Período do Caixa: um mês (1 a 12) do ano ou o ano todo (month null). */
+export interface CashPeriodKey {
+  year: number;
+  month: number | null;
+}
+
+/** Data sugerida para um Lançamento novo: hoje, se o período mostrado contém hoje; senão, o primeiro dia do período. */
+export function defaultEntryDate({ year, month }: CashPeriodKey, today: string): string {
+  const containsToday = Number(today.slice(0, 4)) === year && (month === null || monthOf(today) === month);
+  return containsToday ? today : firstDay(year, month ?? 1);
+}
+
+/**
+ * O Caixa de um período, a partir do ano inteiro (linhas em ordem, cada uma com o Saldo depois dela):
+ * as linhas do período, Saldo anterior e final, totais e o Fechamento de mês.
+ */
+export function cashPeriod<T extends CashEntry & { balance: Cents }>(
+  book: { rows: T[]; openingBalance: Cents | null },
+  closedMonths: ReadonlySet<number>,
+  period: CashPeriodKey,
+  today: string,
+) {
+  const { year, month } = period;
+  const rows = month === null ? book.rows : book.rows.filter((r) => monthOf(r.date) === month);
+  // Sem Saldo inicial cadastrado, os saldos partem de zero (a tela avisa).
+  const opening = book.rows.findLast((r) => r.date < firstDay(year, month ?? 1))?.balance ?? book.openingBalance ?? 0;
+  const closed = month !== null && closedMonths.has(month);
+  return {
+    rows,
+    /** Saldo anterior: o Saldo depois da última linha antes do período; sem nenhuma, o Saldo inicial. */
+    opening,
+    /** Saldo final: o da última linha do período; sem nenhuma, o anterior. */
+    closing: rows.at(-1)?.balance ?? opening,
+    totals: summarize(rows),
+    /** O mês mostrado está fechado: nada se lança nele. */
+    closed,
+    /** O mês do lançamento está fechado: ele não muda. */
+    isLocked: (date: string) => closedMonths.has(monthOf(date)),
+    newEntryDate: defaultEntryDate(period, today),
+  };
+}

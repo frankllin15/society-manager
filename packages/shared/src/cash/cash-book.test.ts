@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { financialSummary, runningBalances, summarize } from "./cash-book";
+import { describe, expect, test } from "bun:test";
+import { cashPeriod, defaultEntryDate, financialSummary, runningBalances, summarize } from "./cash-book";
 
 // Setembro de 2025: mensalidades, doações do LAE (terceiros) e o repasse delas ao LAE.
 const september = [
@@ -44,4 +44,45 @@ test("financial summary: categories and months without transfers, third-party mo
     ["out", "event_expense", 40_000],
   ]);
   expect(s.byMonth[1]).toEqual({ month: 2, income: 16_520, expense: 40_000, result: -23_480 });
+});
+
+describe("cashPeriod", () => {
+  const row = (date: string, direction: "in" | "out", amount: number, balance: number) => ({ date, direction, amount, thirdParty: false, balance });
+  const book = { openingBalance: 10_000, rows: [row("2026-01-10", "in", 5_000, 15_000), row("2026-03-02", "out", 2_000, 13_000), row("2026-03-20", "in", 1_000, 14_000)] };
+  const none = new Set<number>();
+
+  test("o Saldo anterior do mês é o da última linha antes dele; o final, o da última linha do mês", () => {
+    const march = cashPeriod(book, none, { year: 2026, month: 3 }, "2026-12-04");
+    expect(march.rows.map((r) => r.date)).toEqual(["2026-03-02", "2026-03-20"]);
+    expect([march.opening, march.closing]).toEqual([15_000, 14_000]);
+    expect(march.totals).toEqual({ income: 1_000, expense: 2_000, result: -1_000 });
+  });
+
+  test("mês vazio: o Saldo final é o anterior; antes da primeira linha, o Saldo inicial", () => {
+    const feb = cashPeriod(book, none, { year: 2026, month: 2 }, "2026-12-04");
+    expect([feb.rows.length, feb.opening, feb.closing]).toEqual([0, 15_000, 15_000]);
+    expect(cashPeriod(book, none, { year: 2026, month: 1 }, "2026-12-04").opening).toBe(10_000);
+  });
+
+  test("ano todo parte do Saldo inicial; sem ele cadastrado, de zero", () => {
+    const year = cashPeriod(book, none, { year: 2026, month: null }, "2026-12-04");
+    expect([year.rows.length, year.opening, year.closing]).toEqual([3, 10_000, 14_000]);
+    expect(cashPeriod({ ...book, openingBalance: null }, none, { year: 2026, month: null }, "2026-12-04").opening).toBe(0);
+  });
+
+  test("mês fechado: as linhas dele travam e nada se lança nele", () => {
+    const closed = new Set([3]);
+    const march = cashPeriod(book, closed, { year: 2026, month: 3 }, "2026-12-04");
+    expect(march.closed).toBe(true);
+    expect([march.isLocked("2026-03-20"), march.isLocked("2026-01-10")]).toEqual([true, false]);
+    expect(cashPeriod(book, closed, { year: 2026, month: null }, "2026-12-04").closed).toBe(false);
+  });
+});
+
+test("defaultEntryDate: hoje se o período contém hoje; senão, o primeiro dia do período", () => {
+  expect(defaultEntryDate({ year: 2026, month: 12 }, "2026-12-04")).toBe("2026-12-04");
+  expect(defaultEntryDate({ year: 2026, month: null }, "2026-12-04")).toBe("2026-12-04");
+  expect(defaultEntryDate({ year: 2026, month: 3 }, "2026-12-04")).toBe("2026-03-01");
+  expect(defaultEntryDate({ year: 2025, month: null }, "2026-12-04")).toBe("2025-01-01");
+  expect(defaultEntryDate({ year: 2025, month: 12 }, "2026-12-04")).toBe("2025-12-01");
 });

@@ -10,7 +10,13 @@ import {
   parseBRL,
   summarize,
   today,
-  categoryProblem,
+  cashPeriod,
+  manualCategories,
+  blankDraft,
+  draftAfterCreate,
+  toEntryInput,
+  entryIssue,
+  type EntryDraft,
   entryCategories,
   entryPolicy,
   type EntryField,
@@ -20,11 +26,12 @@ import {
   type EntryCategory,
   type EntryInput,
 } from "@sm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Filter, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, X, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { useAccounts, usePeople } from "../app/queries";
+import { useClosings, useEntries } from "../app/queries";
+import { useCashLookups } from "./lookups";
 import { api, ok, type Reply } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
@@ -38,11 +45,8 @@ import { useOrgYear } from "../app/org-year";
 import { AttachmentsCell } from "./AttachmentsCell";
 import { EditableCell, optionList } from "./EditableCell";
 
-// Só as categorias do lançamento manual: mensalidade (precisa dos meses) e transferência (duas pernas) têm tela própria.
-// Agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
-const categoryOptions = Object.entries(entryCategories)
-  .filter(([value]) => !categoryProblem("manual", value as EntryCategory))
-  .map(([value, c]) => ({ value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" }));
+// Categorias do lançamento manual agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
+const categoryOptions = manualCategories.map((c) => ({ value: c.value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" }));
 // A classe table do daisyUI já põe as bordas; as células ficam sem espaçamento porque o editor ocupa a célula inteira.
 const cellClass = "p-0 align-middle";
 const headClass = "px-2";
@@ -51,37 +55,16 @@ const headClass = "px-2";
 const rowTint = (t: { thirdParty: boolean; transferId: string | null; direction: "in" | "out" }) =>
   t.thirdParty ? "bg-base-200 text-base-content/70" : t.transferId ? undefined : t.direction === "in" ? "bg-success/8" : "bg-error/8";
 
-type Draft = { date: string; description: string; category: EntryCategory; amount: string; accountId: string; personId: string; activityId: string; grantId: string };
-
 export function CashPage() {
   const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa" });
-  const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa" });
-  const [month, setMonth] = useState(search.mes ? search.mes - 1 : new Date().getMonth()); // 0-11, ou -1 para o ano todo
-  const queryKey = ["orgs", orgId, "entries", year];
+  // Mês de 1 a 12; null é o ano todo.
+  const [month, setMonth] = useState<number | null>(search.mes ?? new Date().getMonth() + 1);
 
-  const book = useQuery({
-    queryKey,
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
-  const accounts = useAccounts(orgId);
-  const grants = useQuery({
-    queryKey: ["orgs", orgId, "grants", year],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
-  const activities = useQuery({
-    queryKey: ["orgs", orgId, "activities", year],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
-  const people = usePeople(orgId);
+  const book = useEntries(orgId, year);
+  const { accounts, people, accountOptions, personOptions, activityOptions, grantOptions, accountName, personName, activityName, grantName } = useCashLookups(orgId, year);
 
   const [error, setError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
@@ -91,17 +74,12 @@ export function CashPage() {
   const wide = useMediaQuery("(min-width: 768px)");
   const { toast } = useFeedback();
   const onError = (e: Error) => setError(e.message);
-  const closings = useQuery({
-    queryKey: ["orgs", orgId, "closings", year],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].closings.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
+  const closings = useClosings(orgId, year);
   const closedMonths = new Map((closings.data ?? []).map((c) => [c.month, c]));
 
   const setClosed = useMutation({
     mutationFn: async (close: boolean) => {
-      const m = month + 1;
+      const m = month!;
       await ok<Reply>(
         close
           ? api.orgs[":orgId"].closings.$post({ param: { orgId }, json: { year, month: m } })
@@ -114,13 +92,11 @@ export function CashPage() {
     onError: (e: Error) => setError(e.message),
   });
 
-  const refresh = () => setError(null);
-
   const update = useMutation({
     mutationFn: async ({ id, json }: { id: string; json: Partial<EntryInput> }) => {
       await ok(api.orgs[":orgId"].entries[":id"].$patch({ param: { orgId, id }, json }));
     },
-    onSuccess: refresh,
+    onSuccess: () => setError(null),
     onError,
   });
   const remove = useMutation({
@@ -129,7 +105,7 @@ export function CashPage() {
     },
     onSuccess: () => {
       toast("Lançamento excluído. Ele continua no Histórico.");
-      return refresh();
+      setError(null);
     },
     onError,
   });
@@ -147,22 +123,10 @@ export function CashPage() {
   if (book.isPending || accounts.isPending || people.isPending) return <main>{header()}<Loading /></main>;
   if (book.isError) return <main>{header()}<p role="alert" className="alert alert-error alert-soft">{book.error.message}</p></main>;
 
-  const accountOptions = (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }));
-  const personOptions = [{ value: "", label: "—" }, ...(people.data ?? []).map((p) => ({ value: p.id, label: p.fullName }))];
-  const accountName = new Map(accountOptions.map((a) => [a.value, a.label]));
-  const personName = new Map(personOptions.map((p) => [p.value, p.label]));
-  const activityOptions = [{ value: "", label: "—" }, ...(activities.data ?? []).map((a) => ({ value: a.id, label: a.title }))];
-  const activityName = new Map(activityOptions.map((a) => [a.value, a.label]));
-  const grantOptions = [{ value: "", label: "—" }, ...(grants.data ?? []).map((g) => ({ value: g.id, label: g.purpose }))];
-  const grantName = new Map(grantOptions.map((g) => [g.value, g.label]));
-
-  const all = book.data.rows;
-  const balances = all.map((r) => r.balance);
-  const inMonth = (date: string) => month === -1 || Number(date.slice(5, 7)) - 1 === month;
-  const indexes = all.map((_, i) => i).filter((i) => inMonth(all[i]!.date));
+  const period = cashPeriod(book.data, new Set(closedMonths.keys()), { year, month }, today());
   const filtering = Object.values(filters).some(Boolean);
-  const shown = filtering ? indexes.filter((i) => matchesFilters(all[i]!, filters)) : indexes;
-  const shownTotals = summarize(shown.map((i) => all[i]!));
+  const shown = filtering ? period.rows.filter((t) => matchesFilters(t, filters)) : period.rows;
+  const shownTotals = summarize(shown);
   const setFilter = <K extends keyof CashFilters>(key: K) => (value: CashFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   // Um campo por coluna da tabela, todos no bloco "Filtrar lançamentos".
   const linkOptions = (options: { value: string; label: string }[], none: string) => [
@@ -220,9 +184,8 @@ export function CashPage() {
     ),
   };
   // Campos de cada lançamento, montados uma vez: a tabela (computador) e o cartão (celular) usam os mesmos.
-  const rows = shown.map((i) => {
-    const t = all[i]!;
-    const locked = closedMonths.has(Number(t.date.slice(5, 7)));
+  const rows = shown.map((t) => {
+    const locked = period.isLocked(t.date);
     // Mesma regra da API: a origem diz o que o Caixa pode mudar (a ACI só muda na tela da ACI, etc.).
     const policy = entryPolicy(t.origin);
     const fixed = (field: EntryField) => locked || !policy.editable.includes(field);
@@ -252,7 +215,6 @@ export function CashPage() {
         : []),
     ];
     return {
-      i,
       t,
       amount: (
         <EditableCell
@@ -332,7 +294,7 @@ export function CashPage() {
         />
       ),
       attachments: (
-        <AttachmentsCell orgId={orgId} entryId={t.id} description={t.description} attachments={t.attachments} onChange={refresh} onError={setError} />
+        <AttachmentsCell orgId={orgId} entryId={t.id} description={t.description} attachments={t.attachments} onChange={() => setError(null)} onError={setError} />
       ),
       actions: locked ? (
         <span className="badge badge-soft badge-warning whitespace-nowrap"><Lock aria-hidden className="size-3" /> Mês fechado</span>
@@ -343,12 +305,7 @@ export function CashPage() {
       ),
     };
   });
-  // Linhas vêm ordenadas por data: o saldo anterior é o da última linha antes do início do período.
-  const periodStart = month === -1 ? `${year}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
-  const periodOpening = balances.findLast((_, i) => all[i]!.date < periodStart) ?? book.data.openingBalance ?? 0;
-  const totals = summarize(indexes.map((i) => all[i]!));
-  const closing = indexes.length ? balances[indexes.at(-1)!]! : periodOpening;
-  const splitEntry = all.find((t) => t.id === splitting);
+  const splitEntry = book.data.rows.find((t) => t.id === splitting);
 
   if (accountOptions.length === 0) {
     return (
@@ -364,8 +321,8 @@ export function CashPage() {
     );
   }
 
-  const monthLabel = `${monthNames[month]}/${year}`;
-  const monthClosing = month === -1 ? undefined : closedMonths.get(month + 1);
+  const monthLabel = month === null ? String(year) : `${monthNames[month - 1]}/${year}`;
+  const monthClosing = month === null ? undefined : closedMonths.get(month);
 
   return (
     <main>
@@ -380,7 +337,7 @@ export function CashPage() {
               <ArrowLeftRight aria-hidden className="size-4" /> Transferir entre contas
             </button>
           )}
-          {month !== -1 && !monthClosing && (
+          {month !== null && !monthClosing && (
             <button
               type="button"
               disabled={setClosed.isPending}
@@ -392,7 +349,7 @@ export function CashPage() {
                 }).then((ok) => ok && setClosed.mutate(true))
               }
             >
-              <Lock aria-hidden className="size-4" /> Fechar {monthNames[month]}
+              <Lock aria-hidden className="size-4" /> Fechar {monthNames[month - 1]}
             </button>
           )}
         </>,
@@ -401,14 +358,14 @@ export function CashPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label htmlFor="cash-month" className="m-0">Período</label>
         <div className="join">
-          <button type="button" className="join-item bg-base-100" aria-label="Mês anterior" disabled={month <= 0} onClick={() => setMonth(month - 1)}>
+          <button type="button" className="join-item bg-base-100" aria-label="Mês anterior" disabled={month === null || month === 1} onClick={() => setMonth(month! - 1)}>
             <ChevronLeft aria-hidden className="size-4" />
           </button>
-          <select id="cash-month" className="join-item w-auto" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-            <option value={-1}>Ano todo</option>
-            {monthNames.map((m, i) => <option key={m} value={i}>{m}</option>)}
+          <select id="cash-month" className="join-item w-auto" value={month ?? ""} onChange={(e) => setMonth(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Ano todo</option>
+            {monthNames.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-          <button type="button" className="join-item bg-base-100" aria-label="Próximo mês" disabled={month === -1 || month === 11} onClick={() => setMonth(month + 1)}>
+          <button type="button" className="join-item bg-base-100" aria-label="Próximo mês" disabled={month === null || month === 12} onClick={() => setMonth(month! + 1)}>
             <ChevronRight aria-hidden className="size-4" />
           </button>
         </div>
@@ -423,13 +380,13 @@ export function CashPage() {
         )}
 
         <StatGrid>
-          <Stat label="Saldo anterior" value={formatBRL(periodOpening)} />
-          <Stat label="Entradas" value={formatBRL(totals.income)} tone="text-success" />
-          <Stat label="Saídas" value={formatBRL(totals.expense)} tone="text-error" />
-          <Stat label="Resultado" value={formatBRL(totals.result)} tip="Entradas menos saídas do período, sem o dinheiro de terceiros." />
+          <Stat label="Saldo anterior" value={formatBRL(period.opening)} />
+          <Stat label="Entradas" value={formatBRL(period.totals.income)} tone="text-success" />
+          <Stat label="Saídas" value={formatBRL(period.totals.expense)} tone="text-error" />
+          <Stat label="Resultado" value={formatBRL(period.totals.result)} tip="Entradas menos saídas do período, sem o dinheiro de terceiros." />
           <Stat
             label="Saldo final"
-            value={formatBRL(closing)}
+            value={formatBRL(period.closing)}
             tip="Quanto há nas contas no fim do período. Inclui o dinheiro de terceiros, por isso pode ser diferente do saldo anterior somado ao resultado."
           />
         </StatGrid>
@@ -473,7 +430,7 @@ export function CashPage() {
       {filtering && (
         <p role="status" className="alert alert-info alert-soft flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content">
           <span>
-            <strong>Filtro ativo:</strong> {shown.length} de {indexes.length} lançamentos do período · Entradas {formatBRL(shownTotals.income)} · Saídas {formatBRL(shownTotals.expense)}
+            <strong>Filtro ativo:</strong> {shown.length} de {period.rows.length} lançamentos do período · Entradas {formatBRL(shownTotals.income)} · Saídas {formatBRL(shownTotals.expense)}
           </span>
           <button type="button" className="btn-sm" onClick={() => setFilters(noFilters)}>
             <X aria-hidden className="size-4" /> Limpar filtros
@@ -514,7 +471,7 @@ export function CashPage() {
                       <dt>Verba</dt>
                       <dd>{r.grant}</dd>
                       <dt>Saldo depois</dt>
-                      <dd className="px-2 py-1 tabular-nums">{formatBRL(balances[r.i]!)}</dd>
+                      <dd className="px-2 py-1 tabular-nums">{formatBRL(r.t.balance)}</dd>
                     </dl>
                     <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                       {r.attachments}
@@ -525,7 +482,7 @@ export function CashPage() {
               ))}
             </ul>
           )}
-          {!(month !== -1 && closedMonths.has(month + 1)) && (
+          {!period.closed && (
             <Link to="/sociedades/$orgId/caixa/lancamento-rapido" params={{ orgId }} className="btn btn-primary">
               <Plus aria-hidden className="size-4" /> Novo lançamento
             </Link>
@@ -564,23 +521,21 @@ export function CashPage() {
                 <td className={cellClass}>{r.person}</td>
                 <td className={cellClass}>{r.activity}</td>
                 <td className={cellClass}>{r.grant}</td>
-                <td className={`${cellClass} px-2 text-right tabular-nums`}>{formatAmount(balances[r.i]!)}</td>
+                <td className={`${cellClass} px-2 text-right tabular-nums`}>{formatAmount(r.t.balance)}</td>
                 <td className={cellClass}>{r.attachments}</td>
                 <td className={`${cellClass} px-2`}>{r.actions}</td>
               </tr>
             ))}
-            {!(month !== -1 && closedMonths.has(month + 1)) && <NewRow
+            {!period.closed && <NewRow
+              // Outro período, outra data sugerida: a linha nova recomeça.
+              key={month ?? 0}
               orgId={orgId}
               accountOptions={accountOptions}
               personOptions={personOptions}
               activityOptions={activityOptions}
               grantOptions={grantOptions}
-              defaultDate={
-                year === currentYear && (month === -1 || month === new Date().getMonth())
-                  ? today()
-                  : `${year}-${String(month === -1 ? 1 : month + 1).padStart(2, "0")}-01`
-              }
-              onCreated={refresh}
+              defaultDate={period.newEntryDate}
+              onCreated={() => setError(null)}
               onError={setError}
             />}
           </tbody>
@@ -588,8 +543,8 @@ export function CashPage() {
       </div>
       )}
       <div className="grid gap-1 text-sm text-base-content/70">
-        {indexes.length > 0 && shown.length === 0 && <p>Nenhum lançamento do período passa nos filtros.</p>}
-        {indexes.length === 0 && (
+        {period.rows.length > 0 && shown.length === 0 && <p>Nenhum lançamento do período passa nos filtros.</p>}
+        {period.rows.length === 0 && (
           <p>{monthClosing ? "Nenhum lançamento neste mês." : `Nenhum lançamento neste período. ${wide ? "Use a linha em branco para lançar." : "Toque em \"Novo lançamento\" para lançar."}`}</p>
         )}
         <p>
@@ -606,7 +561,7 @@ export function CashPage() {
             onDone={async () => {
               setTransferring(false);
               toast("Transferência registrada.");
-              await refresh();
+              setError(null);
             }}
           />
         </FormDialog>
@@ -621,7 +576,7 @@ export function CashPage() {
             onDone={async () => {
               setSplitting(null);
               toast("Lançamento dividido em duas partes.");
-              await refresh();
+              setError(null);
             }}
             onCancel={() => setSplitting(null)}
           />
@@ -642,18 +597,7 @@ function NewRow(props: {
   onError: (message: string) => void;
 }) {
   const { orgId, accountOptions, personOptions, activityOptions, grantOptions, defaultDate, onCreated, onError } = props;
-  const blank = (keep?: Draft): Draft => ({
-    date: keep?.date ?? defaultDate,
-    description: "",
-    category: keep?.category ?? "donation",
-    amount: "",
-    accountId: keep?.accountId ?? accountOptions[0]!.value,
-    personId: "",
-    // Mantém a atividade para lançar várias compras do mesmo evento seguidas.
-    activityId: keep?.activityId ?? "",
-    grantId: keep?.grantId ?? "",
-  });
-  const [draft, setDraft] = useState<Draft>(() => blank());
+  const [draft, setDraft] = useState<EntryDraft>(() => blankDraft({ date: defaultDate, accountId: accountOptions[0]!.value }));
   const firstField = useRef<HTMLInputElement>(null);
 
   const create = useMutation({
@@ -661,8 +605,7 @@ function NewRow(props: {
       await ok(api.orgs[":orgId"].entries.$post({ param: { orgId }, json }));
     },
     onSuccess: async () => {
-      // Mantém data, conta e categoria para lançar vários seguidos (ex.: mensalidades do mês).
-      setDraft(blank(draft));
+      setDraft(draftAfterCreate(draft));
       onCreated();
       firstField.current?.focus();
     },
@@ -670,18 +613,9 @@ function NewRow(props: {
   });
 
   const submit = () => {
-    const parsed = entrySchema.safeParse({
-      ...draft,
-      amount: parseBRL(draft.amount),
-      personId: draft.personId || null,
-      activityId: draft.activityId || null,
-      grantId: draft.grantId || null,
-    });
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return onError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor (ex.: 10,00)." : (issue?.message ?? "Dados inválidos."));
-    }
-    create.mutate(parsed.data);
+    const r = toEntryInput(draft);
+    if ("error" in r) return onError(r.error);
+    create.mutate(r.input);
   };
   const onKey = (e: KeyboardEvent) => {
     // Enter numa opção da lista aberta só escolhe a opção; não lança.
@@ -690,7 +624,7 @@ function NewRow(props: {
       submit();
     }
   };
-  const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => setDraft({ ...draft, [key]: value });
+  const set = <K extends keyof EntryDraft>(key: K) => (value: EntryDraft[K]) => setDraft({ ...draft, [key]: value });
   const direction = entryCategories[draft.category].direction;
   const amountInput = (
     <input aria-label="Valor do novo lançamento" inputMode="decimal" placeholder="0,00" className="input-sm w-28 text-right" value={draft.amount} onChange={(e) => set("amount")(e.target.value)} onKeyDown={onKey} />
@@ -759,10 +693,7 @@ function TransferForm(props: { orgId: string; accountOptions: { value: string; l
   function submit(e: FormEvent) {
     e.preventDefault();
     const parsed = transferSchema.safeParse({ ...draft, amount: parseBRL(draft.amount) });
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return setError(issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor da transferência (ex.: 50,00)." : (issue?.message ?? "Dados inválidos."));
-    }
+    if (!parsed.success) return setError(entryIssue(parsed.error));
     setError(null);
     transfer.mutate(parsed.data);
   }
