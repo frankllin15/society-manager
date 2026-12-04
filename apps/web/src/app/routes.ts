@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, redirect } from "@tanstack/react-router";
-import { OrgLayout } from "../routes/org-layout";
+import { OrgLayout } from "../org/layout";
 import { authClient } from "./auth-client";
 import { Shell } from "./Shell";
 
