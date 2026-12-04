@@ -1,3 +1,4 @@
+import { fold } from "@sm/shared";
 import { randomInt } from "node:crypto";
 
 // Palavras comuns, sem acento e sem letras que se confundem ao ditar ou copiar (a senha vai pelo WhatsApp).
@@ -38,8 +39,6 @@ export function passwordProblem(password: string): string | null {
   if (common.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) return "Essa senha é muito comum. Escolha outra.";
   return null;
 }
-
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Login sugerido a partir do nome: primeiro e último nome, ex.: "Ana Beatriz Souza" → "ana.souza". */
 export function usernameFromName(fullName: string) {

@@ -1,5 +1,6 @@
 import type { MembershipType, PersonInput } from "./schemas";
 import { personSchema } from "./schemas";
+import { fold } from "../format";
 
 /** Colunas do modelo de importação, na ordem em que aparecem no arquivo de exemplo. */
 export const importColumns = [
@@ -38,10 +39,6 @@ const aliases: Record<string, Column> = {
   data_de_arrolamento: "socio_desde",
   arrolamento: "socio_desde",
 };
-
-/** Texto sem acento, minúsculo e sem espaços sobrando: base de toda comparação. */
-export const fold = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Chave para achar a mesma pessoa escrita de jeitos diferentes ("Débora  Santana" = "debora santana"). */
 export const nameKey = (name: string) => fold(name);

@@ -11,3 +11,7 @@ export const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "J
 
 /** Contagem com a palavra no número certo: plural(1, "sócio", "sócios") → "1 sócio". */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Texto sem acento, minúsculo e sem espaços sobrando: base de toda busca e comparação de nomes. */
+export const fold = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
