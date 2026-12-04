@@ -20,6 +20,7 @@ import { useState, type FormEvent } from "react";
 import { Check, HandCoins, Plus, Users, X } from "lucide-react";
 import { useAccounts } from "../app/queries";
 import { api, apiError, ok } from "../app/api";
+import { useFeeGrid } from "./fee-grid";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
@@ -158,17 +159,6 @@ export function MonthlyFeesPage() {
     </main>
   );
 }
-
-export function useFeeGrid(orgId: string, year: number, enabled = true) {
-  return useQuery({
-    queryKey: ["orgs", orgId, "monthly-fees", year],
-    enabled,
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"]["monthly-fees"].$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
-}
-
 
 function PaymentDetail({ orgId, entryId, onDone }: { orgId: string; entryId: string; onDone: () => void }) {
   const { confirm: ask, toast } = useFeedback();

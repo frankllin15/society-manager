@@ -6,7 +6,7 @@ import { api } from "../app/api";
 import { FormErrors } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
-import { emptyForm, PersonFields, toInput } from "./person";
+import { emptyForm, PersonFields, toInput } from "./person-fields";
 
 const publicErrors: Record<string, string> = {
   form_closed: "Este link de ficha não está mais ativo. Peça um link novo à diretoria.",

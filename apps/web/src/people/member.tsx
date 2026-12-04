@@ -6,7 +6,7 @@ import { api, ok } from "../app/api";
 import { FormErrors } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person";
+import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person-fields";
 
 const stateText: Record<FeePeriodState, string> = { paid: "pago", not_member: "não se aplica", overdue: "em aberto", upcoming: "a vencer" };
 
