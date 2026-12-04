@@ -3,7 +3,8 @@ import {
   membershipChange,
   membershipLeave,
   nameKey,
-  openMembership,
+  membershipStatus,
+  today,
   type MembershipChangeInput,
   type PersonDonationInput,
   type PersonInput,
@@ -32,18 +33,16 @@ export async function listPeople(orgId: string) {
     db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
   ]);
   const byPerson = Map.groupBy(memberships, (m) => m.personId);
-  return people.map((p) => {
-    const history = byPerson.get(p.id) ?? [];
-    return { ...p, currentMembership: openMembership(history) ?? null, everMember: history.length > 0 };
-  });
+  const date = today();
+  return people.map((p) => ({ ...p, status: membershipStatus(byPerson.get(p.id) ?? [], date) }));
 }
 
-/** A ficha: o cadastro, os Vínculos em ordem e a situação do acesso. */
+/** A ficha: o cadastro, os Vínculos em ordem, a situação de Sócio hoje e a do acesso. */
 export async function personDetail(orgId: string, id: string) {
   const [person] = await db.select().from(schema.people).where(personWhere(orgId, id));
   if (!person) throw refuse("not_found", 404);
   const memberships = await db.select().from(schema.memberships).where(membershipsWhere(orgId, id)).orderBy(asc(schema.memberships.enrolledAt));
-  return { ...person, memberships, access: await accessOf(person.userId) };
+  return { ...person, memberships, status: membershipStatus(memberships, today()), access: await accessOf(person.userId) };
 }
 
 /** Importação em lote: tudo ou nada; quem já existe (mesmo nome, ignorando acento e maiúscula) é pulado. */

@@ -9,6 +9,7 @@ import {
   personSchema,
   today,
   type DonationKind,
+  type MembershipStatus,
   type MembershipType,
   type PersonInput,
 } from "@sm/shared";
@@ -189,7 +190,7 @@ export function PersonPage() {
           </div>
         </form>
         <div className="grid content-start gap-6">
-          <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} />
+          <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} status={person.data.status} />
           <AccessCard orgId={orgId} personId={personId} fullName={person.data.fullName} userId={person.data.userId} access={person.data.access} />
           <YearSummary orgId={orgId} personId={personId} />
           <Donations orgId={orgId} personId={personId} />
@@ -455,8 +456,14 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
 
 type Membership = { id: string; type: MembershipType; enrolledAt: string; leftAt: string | null };
 
-function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[] }) {
-  const { orgId, personId, memberships } = props;
+const statusText = (s: MembershipStatus) => {
+  if (s.kind === "former") return "Desligado";
+  if (s.kind === "non_member") return "Não sócio";
+  return `${membershipTypeLabels[s.kind]} desde ${formatDate(s.since!)}${s.until ? `, até ${formatDate(s.until)}` : ""}`;
+};
+
+function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[]; status: MembershipStatus }) {
+  const { orgId, personId, memberships, status } = props;
   const { toast } = useFeedback();
   const open = openMembership(memberships);
   const [type, setType] = useState<MembershipType>("active");
@@ -484,14 +491,15 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
         <h2 id="membership-title" className="card-title mt-0">Vínculo</h2>
         <p>
           Situação atual:{" "}
-          <strong>{open ? `${membershipTypeLabels[open.type]} desde ${formatDate(open.enrolledAt)}` : memberships.length ? "Desligado" : "Não sócio"}</strong>
+          <strong>{statusText(status)}</strong>
         </p>
 
         {memberships.length > 0 && (
           <ol className="list-decimal pl-5 text-sm">
             {memberships.map((m) => (
               <li key={m.id}>
-                {membershipTypeLabels[m.type]}: {formatDate(m.enrolledAt)} {m.leftAt ? `até ${formatDate(m.leftAt)}` : "até hoje"}
+                {membershipTypeLabels[m.type]}:{" "}
+                {m.leftAt ? `${formatDate(m.enrolledAt)} até ${formatDate(m.leftAt)}` : m.enrolledAt > today() ? `a partir de ${formatDate(m.enrolledAt)}` : `${formatDate(m.enrolledAt)} até hoje`}
               </li>
             ))}
           </ol>

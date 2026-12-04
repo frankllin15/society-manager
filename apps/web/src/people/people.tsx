@@ -36,9 +36,7 @@ export function PeoplePage() {
 
   const people = usePeople(orgId);
 
-  const statusOf = (p: NonNullable<typeof people.data>[number]): Filter =>
-    p.currentMembership ? p.currentMembership.type : p.everMember ? "former" : "non_member";
-  const rows = people.data?.filter((p) => filter === "all" || statusOf(p) === filter) ?? [];
+  const rows = people.data?.filter((p) => filter === "all" || p.status.kind === filter) ?? [];
 
   return (
     <main>
@@ -103,14 +101,14 @@ export function PeoplePage() {
               </thead>
               <tbody>
                 {rows.map((p) => {
-                  const status = statusOf(p) as Exclude<Filter, "all">;
+                  const status = p.status.kind;
                   return (
                     <tr key={p.id}>
                       <td>
                         <Link to="/sociedades/$orgId/pessoas/$personId" params={{ orgId, personId: p.id }}>{p.fullName}</Link>
                       </td>
                       <td><span className={`badge badge-soft whitespace-nowrap ${statusBadge[status]}`}>{statusLabels[status]}</span></td>
-                      <td>{p.currentMembership ? formatDate(p.currentMembership.enrolledAt) : "—"}</td>
+                      <td>{p.status.since ? formatDate(p.status.since) : "—"}</td>
                       <td className="text-sm">{[p.phone, p.email].filter(Boolean).join(" · ") || "—"}</td>
                     </tr>
                   );

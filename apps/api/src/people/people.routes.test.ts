@@ -1,3 +1,4 @@
+import type { MembershipStatus } from "@sm/shared";
 import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
@@ -39,10 +40,18 @@ test("creates a member with an initial membership and lists the current one", as
   });
   expect(p.email).toBeNull();
 
-  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & {
-    currentMembership: Membership | null;
-  })[];
-  expect(list.find((x) => x.id === p.id)?.currentMembership?.type).toBe("active");
+  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & { status: MembershipStatus })[];
+  expect(list.find((x) => x.id === p.id)?.status).toEqual({ kind: "active", since: "2022-06-19", until: null });
+});
+
+test("a departure set for a later date keeps the person active until then, in the list and the record", async () => {
+  const p = await createPerson({ fullName: "Saída Marcada", membership: { type: "active", date: "2020-03-01" } });
+  const leave = await f.request(`/api/orgs/${org}/people/${p.id}/memberships/leave`, secretary, { method: "POST", body: { date: "2999-01-01" } });
+  expect(leave.status).toBe(200);
+  const expected: MembershipStatus = { kind: "active", since: "2020-03-01", until: "2999-01-01" };
+  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & { status: MembershipStatus })[];
+  expect(list.find((x) => x.id === p.id)?.status).toEqual(expected);
+  expect(((await detail(p.id)) as unknown as { status: MembershipStatus }).status).toEqual(expected);
 });
 
 test("changing type closes the old membership on the change date and keeps the history", async () => {
@@ -124,10 +133,8 @@ test("import creates people with memberships and skips names already registered"
     skipped: ["debora silva de santana importada"],
   });
 
-  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & {
-    currentMembership: Membership | null;
-  })[];
-  expect(list.find((p) => p.fullName === "Novo Sócio Importado")?.currentMembership?.enrolledAt).toBe("2023-02-25");
+  const list = (await (await f.request(`/api/orgs/${org}/people`, secretary)).json()) as (Person & { status: MembershipStatus })[];
+  expect(list.find((p) => p.fullName === "Novo Sócio Importado")?.status.since).toBe("2023-02-25");
 });
 
 test("import is all or nothing: one invalid row rejects the whole file", async () => {

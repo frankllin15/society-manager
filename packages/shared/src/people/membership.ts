@@ -1,3 +1,5 @@
+import type { MembershipType } from "./schemas";
+
 // Um vínculo vale de enrolledAt (inclusive) até leftAt (exclusive): quem muda de tipo no dia D
 // tem o vínculo antigo encerrado em D e o novo começando em D, sem sobreposição.
 export interface MembershipPeriod {
@@ -9,6 +11,17 @@ export function membershipOn<T extends MembershipPeriod>(memberships: T[], date:
   return memberships.find((m) => m.enrolledAt <= date && (m.leftAt === null || date < m.leftAt));
 }
 
+/** A situação da pessoa na data, pela mesma regra do Rol de sócios: o tipo do Vínculo que vale nela, de quando a quando;
+ *  sem Vínculo na data, "former" se já teve um que começou até ela, senão "non_member" (só entrada futura conta como não sócio). */
+export type MembershipStatus = { kind: MembershipType | "former" | "non_member"; since: string | null; until: string | null };
+
+export function membershipStatus(history: (MembershipPeriod & { type: MembershipType })[], date: string): MembershipStatus {
+  const current = membershipOn(history, date);
+  if (current) return { kind: current.type, since: current.enrolledAt, until: current.leftAt };
+  return { kind: history.some((m) => m.enrolledAt <= date) ? "former" : "non_member", since: null, until: null };
+}
+
+/** O Vínculo sem fim marcado: o que os comandos encerram ou trocam, seja qual for a data. A situação vem de membershipStatus. */
 export function openMembership<T extends MembershipPeriod>(memberships: T[]): T | undefined {
   return memberships.find((m) => m.leftAt === null);
 }
