@@ -1,3 +1,4 @@
+import { useEntries } from "../app/queries";
 import {
   monthNames,
   plural,
@@ -83,13 +84,7 @@ export function ReportPage() {
       return ok(api.orgs[":orgId"].reports.annual.$get({ param: { orgId }, query: date ? { year: String(year), date } : { year: String(year) } }));
     },
   });
-  const entries = useQuery({
-    queryKey: ["orgs", orgId, "entries", year],
-    enabled: showDetail,
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
+  const entries = useEntries(orgId, year, showDetail);
 
   useEffect(() => {
     if (report.data) setTexts({ goals: report.data.texts.goals ?? "", closing: report.data.texts.closing ?? "" });

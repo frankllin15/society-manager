@@ -1,5 +1,6 @@
+import { useAction } from "../app/use-action";
 import { formatDate, churchOfficerLabels, donorRegistryLabels, educationLabels, maritalStatusLabels, sexLabels } from "@sm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Check, Inbox, Trash2 } from "lucide-react";
@@ -7,7 +8,6 @@ import { api, ok, type Reply } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useFeedback } from "../components/Feedback";
 
 type Payload = Record<string, unknown>;
 
@@ -46,7 +46,7 @@ function Fields({ payload }: { payload: Payload }) {
 }
 
 export function RegistrationsPage() {
-  const { confirm: ask, toast } = useFeedback();
+  
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/fichas" });
   const queryKey = ["orgs", orgId, "registrations"];
   const [error, setError] = useState<string | null>(null);
@@ -59,38 +59,17 @@ export function RegistrationsPage() {
     },
   });
 
-  const done = () => setError(null);
-  const onError = (e: Error) => setError(e.message);
+  const act = useAction(setError);
+  const linkAction = (action: "create" | "disable") => ({
+    call: () => (action === "create" ? api.orgs[":orgId"].registrations.link.$post({ param: { orgId } }) : api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } })),
+    ok: action === "create" ? "Novo link criado. O link antigo deixou de funcionar." : "Link desativado. Ninguém consegue mais enviar ficha por ele.",
+  });
+  const approve = (id: string, personId?: string) =>
+    act.run({
+      call: () => api.orgs[":orgId"].registrations[":id"].approve.$post({ param: { orgId, id }, json: personId ? { personId } : {} }),
+      ok: personId ? "Cadastro atualizado com os dados da ficha." : "Pessoa cadastrada a partir da ficha.",
+    });
 
-  const link = useMutation({
-    mutationFn: async (action: "create" | "disable") => {
-      await ok<Reply>(
-        action === "create"
-          ? api.orgs[":orgId"].registrations.link.$post({ param: { orgId } })
-          : api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } }),
-      );
-    },
-    onSuccess: (_, action) => {
-      toast(action === "create" ? "Novo link criado. O link antigo deixou de funcionar." : "Link desativado. Ninguém consegue mais enviar ficha por ele.");
-      return done();
-    },
-    onError,
-  });
-  const decide = useMutation({
-    mutationFn: async ({ id, action, personId }: { id: string; action: "approve" | "reject"; personId?: string }) => {
-      const param = { orgId, id };
-      await ok<Reply>(
-        action === "approve"
-          ? api.orgs[":orgId"].registrations[":id"].approve.$post({ param, json: personId ? { personId } : {} })
-          : api.orgs[":orgId"].registrations[":id"].reject.$post({ param }),
-      );
-    },
-    onSuccess: (_, { action, personId }) => {
-      toast(action === "reject" ? "Ficha descartada." : personId ? "Cadastro atualizado com os dados da ficha." : "Pessoa cadastrada a partir da ficha.");
-      return done();
-    },
-    onError,
-  });
 
   const header = (
     <PageHeader
@@ -138,18 +117,24 @@ export function RegistrationsPage() {
                       )}
                       <div className="card-actions">
                         {r.suggestedPerson && (
-                          <button type="button" className="btn-primary" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, action: "approve", personId: r.suggestedPerson!.id })}>
+                          <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => approve(r.id, r.suggestedPerson!.id)}>
                             Atualizar cadastro de {r.suggestedPerson.fullName}
                           </button>
                         )}
-                        <button type="button" className={r.suggestedPerson ? "" : "btn-primary"} disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, action: "approve" })}>
+                        <button type="button" className={r.suggestedPerson ? "" : "btn-primary"} disabled={act.isPending} onClick={() => approve(r.id)}>
                           <Check aria-hidden className="size-4" /> {r.suggestedPerson ? "Criar como pessoa nova" : "Aprovar e cadastrar"}
                         </button>
                         <button
                           type="button"
                           className="btn-error btn-outline"
-                          disabled={decide.isPending}
-                          onClick={() => void ask({ message: `Descartar a ficha de ${name}?`, confirmLabel: "Descartar", danger: true }).then((ok) => ok && decide.mutate({ id: r.id, action: "reject" }))}
+                          disabled={act.isPending}
+                          onClick={() =>
+                            act.run({
+                              call: () => api.orgs[":orgId"].registrations[":id"].reject.$post({ param: { orgId, id: r.id } }),
+                              ok: "Ficha descartada.",
+                              confirm: { message: `Descartar a ficha de ${name}?`, confirmLabel: "Descartar", danger: true },
+                            })
+                          }
                         >
                           <Trash2 aria-hidden className="size-4" /> Descartar
                         </button>
@@ -197,13 +182,13 @@ export function RegistrationsPage() {
                   </button>
                 </div>
                 <div className="card-actions">
-                  <button type="button" onClick={() => void ask({ message: "Gerar um link novo? O link atual deixa de funcionar.", confirmLabel: "Gerar novo link" }).then((ok) => ok && link.mutate("create"))}>
+                  <button type="button" onClick={() => act.run({ ...linkAction("create"), confirm: { message: "Gerar um link novo? O link atual deixa de funcionar.", confirmLabel: "Gerar novo link" } })}>
                     Gerar novo link
                   </button>
                   <button
                     type="button"
                     className="btn-error btn-outline"
-                    onClick={() => void ask({ message: "Desativar a ficha? O link atual deixa de funcionar.", confirmLabel: "Desativar", danger: true }).then((ok) => ok && link.mutate("disable"))}
+                    onClick={() => act.run({ ...linkAction("disable"), confirm: { message: "Desativar a ficha? O link atual deixa de funcionar.", confirmLabel: "Desativar", danger: true } })}
                   >
                     Desativar ficha
                   </button>
@@ -213,7 +198,7 @@ export function RegistrationsPage() {
               <>
                 <p className="text-sm">A ficha está desativada. Ative para gerar um link e enviar aos sócios.</p>
                 <div className="card-actions">
-                  <button type="button" className="btn-primary" onClick={() => link.mutate("create")}>Ativar ficha</button>
+                  <button type="button" className="btn-primary" onClick={() => act.run(linkAction("create"))}>Ativar ficha</button>
                 </div>
               </>
             )}

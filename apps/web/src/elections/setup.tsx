@@ -1,3 +1,4 @@
+import { useAction } from "../app/use-action";
 import { csvLine, electionRuleLabels, formatVoterCode, mandateRoles, roleLabels, voterCodesMessage, type MandateRole } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -8,14 +9,14 @@ import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
-import { electionKey, isLocalLink, live, personalVotingLink, useElection, useElectionAction, votingLink, type ElectionOffice } from "./layout";
+import { electionKey, isLocalLink, live, personalVotingLink, useElection, votingLink, type ElectionOffice } from "./layout";
 
 type OfficeDraft = { id?: string; name: string; position: number; rule: "absolute" | "simple"; maxNominations: number; mandateRole: MandateRole | "" };
 
 export function ElectionSetupPage() {
   const { orgId, electionId } = useParams({ from: "/authed/sociedades/$orgId/eleicoes/$electionId/cadastro" });
   const election = useElection(orgId, electionId);
-  const act = useElectionAction(orgId);
+  const act = useAction();
   const { confirm, toast } = useFeedback();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -83,7 +84,7 @@ export function ElectionSetupPage() {
     e.preventDefault();
     if (!office) return;
     const json = { name: office.name, position: office.position, rule: office.rule, maxNominations: office.maxNominations, mandateRole: office.mandateRole || null };
-    act.mutate(
+    act.run(
       office.id
         ? { ok: "Cargo salvo", call: () => api.orgs[":orgId"].elections[":id"].offices[":officeId"].$patch({ param: { ...param, officeId: office.id! }, json }) }
         : { ok: "Cargo adicionado", call: () => api.orgs[":orgId"].elections[":id"].offices.$post({ param, json }) },
@@ -101,7 +102,7 @@ export function ElectionSetupPage() {
           <h2 id="voters-title" className="m-0">Eleitores ({list.length})</h2>
           <div className="flex flex-wrap gap-2">
             {!started && (
-              <button type="button" onClick={() => act.mutate({ ok: "Lista atualizada pelo cadastro", call: () => api.orgs[":orgId"].elections[":id"].sync.$post({ param }) })}>
+              <button type="button" onClick={() => act.run({ ok: "Lista atualizada pelo cadastro", call: () => api.orgs[":orgId"].elections[":id"].sync.$post({ param }) })}>
                 <RefreshCw aria-hidden className="size-4" /> Atualizar lista pelo cadastro
               </button>
             )}
@@ -149,7 +150,7 @@ export function ElectionSetupPage() {
                       checked={v.present}
                       aria-label={`${v.name} presente`}
                       // O valor vai calculado aqui: quando a chamada roda, o React já devolveu o interruptor ao status antigo.
-                      onChange={() => act.mutate({ ok: v.present ? `${v.name}: ausente` : `${v.name}: presente`, call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { present: !v.present } }) })}
+                      onChange={() => act.run({ ok: v.present ? `${v.name}: ausente` : `${v.name}: presente`, call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { present: !v.present } }) })}
                     />
                   </td>
                   <td>
@@ -158,7 +159,7 @@ export function ElectionSetupPage() {
                       className="toggle"
                       checked={v.canBeElected}
                       aria-label={`${v.name} pode ser votado`}
-                      onChange={() => act.mutate({ ok: "Elegibilidade atualizada", call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { canBeElected: !v.canBeElected } }) })}
+                      onChange={() => act.run({ ok: "Elegibilidade atualizada", call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$patch({ param: { ...param, voterId: v.id }, json: { canBeElected: !v.canBeElected } }) })}
                     />
                   </td>
                   <td className="flex justify-end gap-1">
@@ -182,7 +183,7 @@ export function ElectionSetupPage() {
                         aria-label={`Remover ${v.name}`}
                         onClick={async () => {
                           if (await confirm({ message: `Remover ${v.name} da lista de eleitores?`, confirmLabel: "Remover", danger: true }))
-                            act.mutate({ ok: "Eleitor removido", call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$delete({ param: { ...param, voterId: v.id } }) });
+                            act.run({ ok: "Eleitor removido", call: () => api.orgs[":orgId"].elections[":id"].voters[":voterId"].$delete({ param: { ...param, voterId: v.id } }) });
                         }}
                       >
                         <Trash2 aria-hidden className="size-4" />
@@ -233,7 +234,7 @@ export function ElectionSetupPage() {
                         aria-label={`Remover ${o.name}`}
                         onClick={async () => {
                           if (await confirm({ message: `Remover o cargo ${o.name}?`, confirmLabel: "Remover", danger: true }))
-                            act.mutate({ ok: "Cargo removido", call: () => api.orgs[":orgId"].elections[":id"].offices[":officeId"].$delete({ param: { ...param, officeId: o.id } }) });
+                            act.run({ ok: "Cargo removido", call: () => api.orgs[":orgId"].elections[":id"].offices[":officeId"].$delete({ param: { ...param, officeId: o.id } }) });
                         }}
                       >
                         <Trash2 aria-hidden className="size-4" />
@@ -258,7 +259,7 @@ export function ElectionSetupPage() {
               className="btn-error btn-outline"
               onClick={async () => {
                 if (!(await confirm({ message: `Excluir a eleição "${s.election.name}"? A lista de eleitores e os cargos dela serão apagados.`, confirmLabel: "Excluir", danger: true }))) return;
-                act.mutate(
+                act.run(
                   { ok: "Eleição excluída", call: () => api.orgs[":orgId"].elections[":id"].$delete({ param }) },
                   { onSuccess: () => navigate({ to: "/sociedades/$orgId/eleicoes", params: { orgId } }) },
                 );
@@ -279,7 +280,7 @@ export function ElectionSetupPage() {
                 {p.fullName}
                 {!p.active && <span className="badge badge-warning badge-soft ml-2 badge-sm">não é sócio ativo</span>}
               </span>
-              <button type="button" onClick={() => act.mutate({ ok: `${p.fullName} incluído(a)`, call: () => api.orgs[":orgId"].elections[":id"].voters.$post({ param, json: { personId: p.id } }) })}>
+              <button type="button" onClick={() => act.run({ ok: `${p.fullName} incluído(a)`, call: () => api.orgs[":orgId"].elections[":id"].voters.$post({ param, json: { personId: p.id } }) })}>
                 Incluir
               </button>
             </li>
@@ -326,7 +327,7 @@ export function ElectionSetupPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              act.mutate({ ok: "Eleição salva", call: () => api.orgs[":orgId"].elections[":id"].$patch({ param, json: settings }) }, { onSuccess: () => setSettings(null) });
+              act.run({ ok: "Eleição salva", call: () => api.orgs[":orgId"].elections[":id"].$patch({ param, json: settings }) }, { onSuccess: () => setSettings(null) });
             }}
             className="grid gap-3"
           >

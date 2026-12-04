@@ -1,20 +1,19 @@
 import { formatDate, duesBases, duesBasisLabels, formatBRL, formatPercent, parseBRL, type DuesBasis } from "@sm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check, Landmark } from "lucide-react";
 import { useAccounts } from "../app/queries";
-import { api, apiError, ok } from "../app/api";
+import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useFeedback } from "../components/Feedback";
 import { Stat, StatGrid } from "../components/StatGrid";
+import { useAction } from "../app/use-action";
 import { useOrgYear } from "../app/org-year";
 
 export function AciPage() {
-  const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/aci" });
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
@@ -34,32 +33,7 @@ export function AciPage() {
   });
   const accounts = useAccounts(orgId);
 
-  const refresh = () => setError(null);
-  const confirm = useMutation({
-    mutationFn: async () => {
-      const res = await api.orgs[":orgId"].aci.confirm.$post({
-        param: { orgId },
-        json: { year, date: aci.data!.date, basis, accountId: accountId || accounts.data![0]!.id, ...(informed ? { informedTotal: informed } : {}) },
-      });
-      if (!res.ok) throw await apiError(res);
-    },
-    onSuccess: () => {
-      toast("Pagamento da ACI confirmado e lançado no Caixa.");
-      return refresh();
-    },
-    onError: (e: Error) => setError(e.message),
-  });
-  const undo = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await api.orgs[":orgId"].aci[":id"].undo.$post({ param: { orgId, id } });
-      if (!res.ok) throw await apiError(res);
-    },
-    onSuccess: () => {
-      toast("Confirmação desfeita. O lançamento saiu do Caixa.");
-      return refresh();
-    },
-    onError: (e: Error) => setError(e.message),
-  });
+  const act = useAction(setError);
 
   const data = aci.data;
   const calculated = data?.simulations?.[basis]?.total ?? 0;
@@ -108,9 +82,13 @@ export function AciPage() {
             <button
               type="button"
               className="btn-error btn-outline justify-self-start"
-              disabled={undo.isPending}
+              disabled={act.isPending}
               onClick={() =>
-                void ask({ message: "Desfazer a confirmação? O lançamento sai do Caixa e a ACI pode ser confirmada de novo.", confirmLabel: "Desfazer confirmação", danger: true }).then((ok) => ok && undo.mutate(confirmed.id))
+                act.run({
+                  call: () => api.orgs[":orgId"].aci[":id"].undo.$post({ param: { orgId, id: confirmed.id } }),
+                  ok: "Confirmação desfeita. O lançamento saiu do Caixa.",
+                  confirm: { message: "Desfazer a confirmação? O lançamento sai do Caixa e a ACI pode ser confirmada de novo.", confirmLabel: "Desfazer confirmação", danger: true },
+                })
               }
             >
               Desfazer confirmação
@@ -224,18 +202,26 @@ export function AciPage() {
                 <button
                   type="button"
                   className="btn-primary btn-md w-full"
-                  disabled={confirm.isPending || !accounts.data?.length}
+                  disabled={act.isPending || !accounts.data?.length}
                   onClick={() => {
                     if (useCustom && !informed) return setError("Informe o valor pago (ex.: 162,00) ou desmarque \"Usar outro valor\".");
                     const note = informed && informed !== calculated ? ` (valor informado; o calculado é ${formatBRL(calculated)})` : "";
-                    void ask({
-                      title: "Confirmar o pagamento da ACI",
-                      message: `Pagamento da ACI ${year} de ${formatBRL(total)}${note}. Um lançamento de saída será criado no Caixa em ${formatDate(data.date)}.`,
-                      confirmLabel: "Confirmar pagamento",
-                    }).then((ok) => ok && confirm.mutate());
+                    act.run({
+                      call: () =>
+                        api.orgs[":orgId"].aci.confirm.$post({
+                          param: { orgId },
+                          json: { year, date: data.date, basis, accountId: accountId || accounts.data![0]!.id, ...(informed ? { informedTotal: informed } : {}) },
+                        }),
+                      ok: "Pagamento da ACI confirmado e lançado no Caixa.",
+                      confirm: {
+                        title: "Confirmar o pagamento da ACI",
+                        message: `Pagamento da ACI ${year} de ${formatBRL(total)}${note}. Um lançamento de saída será criado no Caixa em ${formatDate(data.date)}.`,
+                        confirmLabel: "Confirmar pagamento",
+                      },
+                    });
                   }}
                 >
-                  {confirm.isPending ? "Confirmando…" : "Confirmar pagamento"}
+                  {act.isPending ? "Confirmando…" : "Confirmar pagamento"}
                 </button>
               </div>
             </section>

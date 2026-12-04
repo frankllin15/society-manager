@@ -1,5 +1,6 @@
+import { useGrants } from "../app/queries";
 import { formatAmount, formatDate, formatBRL, grantSchema, parseBRL, type GrantInput } from "@sm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
 import { Pencil, PiggyBank, Trash2 } from "lucide-react";
@@ -9,6 +10,7 @@ import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
+import { useAction } from "../app/use-action";
 import { useOrgYear } from "../app/org-year";
 
 type Draft = { purpose: string; approvedAmount: string; approvedOn: string; notes: string };
@@ -63,21 +65,15 @@ function GrantForm(props: { year: number; initial: Draft; submitLabel: string; p
 }
 
 export function GrantsPage() {
-  const { confirm: ask, toast } = useFeedback();
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/verbas" });
   const { year } = useOrgYear();
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const queryKey = ["orgs", orgId, "grants", year];
 
-  const grants = useQuery({
-    queryKey,
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
-  const refresh = () => setError(null);
+  const grants = useGrants(orgId, year);
   const onError = (e: Error) => setError(e.message);
+  const act = useAction(setError);
 
   const create = useMutation({
     mutationFn: async (json: GrantInput) => {
@@ -85,7 +81,7 @@ export function GrantsPage() {
     },
     onSuccess: () => {
       toast("Verba cadastrada.");
-      return refresh();
+      setError(null);
     },
     onError,
   });
@@ -96,17 +92,7 @@ export function GrantsPage() {
     onSuccess: async () => {
       setEditing(null);
       toast("Verba salva.");
-      await refresh();
-    },
-    onError,
-  });
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      await ok(api.orgs[":orgId"].grants[":id"].$delete({ param: { orgId, id } }));
-    },
-    onSuccess: () => {
-      toast("Verba excluída. Os lançamentos continuam no Caixa.");
-      return refresh();
+      setError(null);
     },
     onError,
   });
@@ -202,8 +188,14 @@ export function GrantsPage() {
                           <button
                             type="button"
                             className="btn-error btn-outline"
-                            disabled={remove.isPending}
-                            onClick={() => void ask({ message: `Excluir a verba "${g.purpose}"? Os lançamentos continuam no Caixa, sem a ligação.`, confirmLabel: "Excluir verba", danger: true }).then((ok) => ok && remove.mutate(g.id))}
+                            disabled={act.isPending}
+                            onClick={() =>
+                              act.run({
+                                call: () => api.orgs[":orgId"].grants[":id"].$delete({ param: { orgId, id: g.id } }),
+                                ok: "Verba excluída. Os lançamentos continuam no Caixa.",
+                                confirm: { message: `Excluir a verba "${g.purpose}"? Os lançamentos continuam no Caixa, sem a ligação.`, confirmLabel: "Excluir verba", danger: true },
+                              })
+                            }
                           >
                             <Trash2 aria-hidden className="size-4" /> Excluir
                           </button>

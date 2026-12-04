@@ -12,8 +12,8 @@ export const useAccounts = (orgId: string) =>
 const byYear = (year: number) => ({ query: { year: String(year) } });
 
 /** O Caixa do ano inteiro, cada linha com o Saldo depois dela. */
-export const useEntries = (orgId: string, year: number) =>
-  useQuery({ queryKey: ["orgs", orgId, "entries", year], queryFn: () => ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, ...byYear(year) })) });
+export const useEntries = (orgId: string, year: number, enabled = true) =>
+  useQuery({ queryKey: ["orgs", orgId, "entries", year], enabled, queryFn: () => ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, ...byYear(year) })) });
 
 export const useClosings = (orgId: string, year: number) =>
   useQuery({ queryKey: ["orgs", orgId, "closings", year], queryFn: () => ok(api.orgs[":orgId"].closings.$get({ param: { orgId }, ...byYear(year) })) });

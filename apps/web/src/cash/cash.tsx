@@ -32,6 +32,7 @@ import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Filter, Handsha
 import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useClosings, useEntries } from "../app/queries";
 import { useCashLookups } from "./lookups";
+import { useAction } from "../app/use-action";
 import { api, ok, type Reply } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
@@ -56,7 +57,6 @@ const rowTint = (t: { thirdParty: boolean; transferId: string | null; direction:
   t.thirdParty ? "bg-base-200 text-base-content/70" : t.transferId ? undefined : t.direction === "in" ? "bg-success/8" : "bg-error/8";
 
 export function CashPage() {
-  const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa" });
   const { year } = useOrgYear();
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa" });
@@ -74,39 +74,27 @@ export function CashPage() {
   const wide = useMediaQuery("(min-width: 768px)");
   const { toast } = useFeedback();
   const onError = (e: Error) => setError(e.message);
+  const act = useAction(setError);
+  const setClosed = (close: boolean) =>
+    act.run({
+      call: () =>
+        close
+          ? api.orgs[":orgId"].closings.$post({ param: { orgId }, json: { year, month: month! } })
+          : api.orgs[":orgId"].closings[":year"][":month"].$delete({ param: { orgId, year: String(year), month: String(month) } }),
+      ok: close ? `${monthLabel} fechado. Os lançamentos dele não podem mais ser mudados.` : `${monthLabel} reaberto.`,
+      confirm: close
+        ? { title: `Conferiu ${monthLabel} com o extrato?`, message: `Fechar ${monthLabel}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`, confirmLabel: "Fechar mês" }
+        : { message: `Reabrir ${monthLabel}? A reabertura fica registrada no histórico.`, confirmLabel: "Reabrir mês" },
+    });
   const closings = useClosings(orgId, year);
   const closedMonths = new Map((closings.data ?? []).map((c) => [c.month, c]));
 
-  const setClosed = useMutation({
-    mutationFn: async (close: boolean) => {
-      const m = month!;
-      await ok<Reply>(
-        close
-          ? api.orgs[":orgId"].closings.$post({ param: { orgId }, json: { year, month: m } })
-          : api.orgs[":orgId"].closings[":year"][":month"].$delete({ param: { orgId, year: String(year), month: String(m) } }),
-      );
-    },
-    onSuccess: (_, close) => {
-      toast(close ? `${monthLabel} fechado. Os lançamentos dele não podem mais ser mudados.` : `${monthLabel} reaberto.`);
-    },
-    onError: (e: Error) => setError(e.message),
-  });
 
   const update = useMutation({
     mutationFn: async ({ id, json }: { id: string; json: Partial<EntryInput> }) => {
       await ok(api.orgs[":orgId"].entries[":id"].$patch({ param: { orgId, id }, json }));
     },
     onSuccess: () => setError(null),
-    onError,
-  });
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      await ok(api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id } }));
-    },
-    onSuccess: () => {
-      toast("Lançamento excluído. Ele continua no Histórico.");
-      setError(null);
-    },
     onError,
   });
 
@@ -204,13 +192,17 @@ export function CashPage() {
             icon: Trash2,
             danger: true,
             onClick: () =>
-              void ask({
-                message: t.transferId
-                  ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
-                  : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
-                confirmLabel: "Excluir",
-                danger: true,
-              }).then((ok) => ok && remove.mutate(t.id)),
+              act.run({
+                call: () => api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id: t.id } }),
+                ok: "Lançamento excluído. Ele continua no Histórico.",
+                confirm: {
+                  message: t.transferId
+                    ? `Excluir a transferência "${t.description}"? As duas pernas (saída e entrada) são excluídas juntas.`
+                    : `Excluir "${t.description}"? Ele continua guardado no histórico.`,
+                  confirmLabel: "Excluir",
+                  danger: true,
+                },
+              }),
           }]
         : []),
     ];
@@ -340,14 +332,8 @@ export function CashPage() {
           {month !== null && !monthClosing && (
             <button
               type="button"
-              disabled={setClosed.isPending}
-              onClick={() =>
-                void ask({
-                  title: `Conferiu ${monthLabel} com o extrato?`,
-                  message: `Fechar ${monthLabel}? Ninguém poderá lançar, alterar ou excluir lançamentos deste mês até ele ser reaberto.`,
-                  confirmLabel: "Fechar mês",
-                }).then((ok) => ok && setClosed.mutate(true))
-              }
+              disabled={act.isPending}
+              onClick={() => setClosed(true)}
             >
               <Lock aria-hidden className="size-4" /> Fechar {monthNames[month - 1]}
             </button>
@@ -402,8 +388,8 @@ export function CashPage() {
             </span>
             <button
               type="button"
-              disabled={setClosed.isPending}
-              onClick={() => void ask({ message: `Reabrir ${monthLabel}? A reabertura fica registrada no histórico.`, confirmLabel: "Reabrir mês" }).then((ok) => ok && setClosed.mutate(false))}
+              disabled={act.isPending}
+              onClick={() => setClosed(false)}
             >
               <LockOpen aria-hidden className="size-4" /> Reabrir mês
             </button>

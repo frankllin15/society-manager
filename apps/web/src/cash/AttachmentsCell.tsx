@@ -1,3 +1,4 @@
+import { useAction } from "../app/use-action";
 import { attachmentLinkSchema, attachmentMaxBytes, attachmentTypes, refusalMessage } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Link2, Paperclip, X } from "lucide-react";
@@ -22,7 +23,8 @@ export function AttachmentsCell(props: {
   prominent?: boolean;
 }) {
   const { orgId, entryId, description, attachments, onChange, onError, prominent } = props;
-  const { confirm: ask, toast } = useFeedback();
+  const act = useAction((message) => (message ? onError(message) : onChange?.()));
+  const { toast } = useFeedback();
   const inputId = useId();
   const [linking, setLinking] = useState(false);
 
@@ -42,16 +44,6 @@ export function AttachmentsCell(props: {
     onError: (e: Error) => onError(e.message),
   });
 
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      await ok(api.orgs[":orgId"].attachments[":id"].$delete({ param: { orgId, id } }));
-    },
-    onSuccess: () => {
-      toast("Comprovante removido.");
-      onChange?.();
-    },
-    onError: (e: Error) => onError(e.message),
-  });
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1">
@@ -65,7 +57,13 @@ export function AttachmentsCell(props: {
             data-bare
             className="cursor-pointer border-0 bg-transparent px-1 py-0 text-base-content/70 hover:text-error"
             aria-label={`Remover comprovante ${a.fileName} de ${description}`}
-            onClick={() => void ask({ message: `Remover o comprovante "${a.fileName}"?`, confirmLabel: "Remover comprovante", danger: true }).then((ok) => ok && remove.mutate(a.id))}
+            onClick={() =>
+              act.run({
+                call: () => api.orgs[":orgId"].attachments[":id"].$delete({ param: { orgId, id: a.id } }),
+                ok: "Comprovante removido.",
+                confirm: { message: `Remover o comprovante "${a.fileName}"?`, confirmLabel: "Remover comprovante", danger: true },
+              })
+            }
           >
             <X aria-hidden className="size-4" />
           </button>

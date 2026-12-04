@@ -1,3 +1,4 @@
+import { useAction } from "../app/use-action";
 import { boardMemberSchema, mandateRoles, roleLabels, type BoardMemberInput, type MandateRole } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
@@ -14,7 +15,7 @@ import { useOrgYear } from "../app/org-year";
 import { authClient } from "../app/auth-client";
 
 export function BoardPage() {
-  const { confirm: ask, toast } = useFeedback();
+  const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/diretoria" });
   const session = authClient.useSession();
   const currentYear = new Date().getFullYear();
@@ -23,6 +24,7 @@ export function BoardPage() {
   const editable = year === currentYear || year === currentYear + 1;
   const [draft, setDraft] = useState<{ personId: string; role: MandateRole }>({ personId: "", role: "vice_president" });
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const act = useAction((text) => setMessage(text ? { kind: "error", text } : null));
   const queryKey = ["orgs", orgId, "board", year];
 
   const board = useQuery({
@@ -64,17 +66,6 @@ export function BoardPage() {
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
 
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await api.orgs[":orgId"].board[":id"].$delete({ param: { orgId, id } });
-      if (!res.ok) throw await apiError(res);
-    },
-    onSuccess: () => {
-      setMessage(null);
-      toast("Removido(a) da diretoria.");
-    },
-    onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
-  });
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -137,7 +128,13 @@ export function BoardPage() {
                               type="button"
                               className="btn-error btn-outline"
                               aria-label={`Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}`}
-                              onClick={() => void ask({ message: `Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}?`, confirmLabel: "Remover", danger: true }).then((ok) => ok && remove.mutate(m.id))}
+                              onClick={() =>
+                                act.run({
+                                  call: () => api.orgs[":orgId"].board[":id"].$delete({ param: { orgId, id: m.id } }),
+                                  ok: "Removido(a) da diretoria.",
+                                  confirm: { message: `Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}?`, confirmLabel: "Remover", danger: true },
+                                })
+                              }
                             >
                               <Trash2 aria-hidden className="size-4" /> Remover
                             </button>

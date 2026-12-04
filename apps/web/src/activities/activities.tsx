@@ -1,9 +1,8 @@
+import { useActivities } from "../app/queries";
 import { dateRange, monthNames, today } from "@sm/shared";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -22,12 +21,7 @@ export function ActivitiesPage() {
     setMonth(((m % 12) + 12) % 12);
   };
 
-  const list = useQuery({
-    queryKey: ["orgs", orgId, "activities", year],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } }));
-    },
-  });
+  const list = useActivities(orgId, year);
 
   const now = today();
   const upcoming = list.data?.filter((a) => (a.endDate ?? a.startDate) >= now) ?? [];

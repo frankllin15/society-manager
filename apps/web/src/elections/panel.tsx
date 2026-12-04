@@ -1,3 +1,4 @@
+import { useAction } from "../app/use-action";
 import { electionRuleLabels, pct, plural } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
@@ -6,7 +7,7 @@ import { useState } from "react";
 import { api, ok } from "../app/api";
 import { useFeedback } from "../components/Feedback";
 import { Loading } from "../components/Loading";
-import { electionKey, useElection, useElectionAction, type ElectionOffice, type ElectionState } from "./layout";
+import { electionKey, useElection, type ElectionOffice, type ElectionState } from "./layout";
 
 const stateLabel = { done: "Concluído", running: "Em andamento", waiting: "Aguardando a mesa", not_started: "Não iniciado" } as const;
 const stateClass = { done: "badge-success", running: "badge-warning", waiting: "badge-info badge-soft", not_started: "badge-ghost" } as const;
@@ -45,7 +46,7 @@ const boardStatus = {
 // Depois de eleger, lança os eleitos como mandatos da Diretoria (só quem tem acesso e cujo cargo está livre).
 function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
   const [year, setYear] = useState(Number(s.election.referenceDate.slice(0, 4)) + 1);
-  const act = useElectionAction(orgId);
+  const act = useAction();
   const param = { orgId, id: s.election.id };
   const now = new Date().getFullYear();
   const preview = useQuery({
@@ -76,7 +77,7 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
           </ul>
         )}
         <div className="card-actions">
-          <button type="button" className="btn-primary" disabled={!ready || act.isPending} onClick={() => act.mutate({ ok: `${plural(ready, "mandato incluído", "mandatos incluídos")} na Diretoria de ${year}`, call: () => api.orgs[":orgId"].elections[":id"].board.$post({ param, json: { year } }) })}>
+          <button type="button" className="btn-primary" disabled={!ready || act.isPending} onClick={() => act.run({ ok: `${plural(ready, "mandato incluído", "mandatos incluídos")} na Diretoria de ${year}`, call: () => api.orgs[":orgId"].elections[":id"].board.$post({ param, json: { year } }) })}>
             Lançar {plural(ready, "eleito", "eleitos")}
           </button>
         </div>
@@ -87,7 +88,7 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
 
 // Faixa "Agora": o único lugar com a próxima ação da mesa — abrir, encerrar ou confirmar o eleito.
 function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus?: ElectionOffice }) {
-  const act = useElectionAction(orgId);
+  const act = useAction();
   const { confirm } = useFeedback();
   const [pick, setPick] = useState("");
   const param = { orgId, id: s.election.id };
@@ -110,7 +111,7 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
     const officeParam = { ...param, officeId: office.id };
     async function elect(id: string, name: string) {
       if (!(await confirm({ title: `Confirmar ${name} como eleito(a) para ${office.name}?`, message: "Antes, confirme que a pessoa aceitou o cargo.", confirmLabel: "Confirmar eleito" }))) return;
-      act.mutate({ ok: "Eleito confirmado", call: () => offices.elect.$post({ param: officeParam, json: { voterId: id } }) });
+      act.run({ ok: "Eleito confirmado", call: () => offices.elect.$post({ param: officeParam, json: { voterId: id } }) });
     }
     return (
       <section aria-labelledby="now-title" className="card border-2 border-primary bg-base-100">
@@ -120,12 +121,12 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
           <p className="m-0">{next.hint}</p>
           <div className="card-actions">
             {next.kind === "nominations" && (
-              <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => act.mutate({ ok: "Indicações abertas", call: () => offices.nominations.open.$post({ param: officeParam }) })}>
+              <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => act.run({ ok: "Indicações abertas", call: () => offices.nominations.open.$post({ param: officeParam }) })}>
                 Abrir indicações
               </button>
             )}
             {next.kind === "round" && (
-              <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => act.mutate({ ok: "Escrutínio aberto", call: () => offices.rounds.$post({ param: officeParam }) })}>
+              <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => act.run({ ok: "Escrutínio aberto", call: () => offices.rounds.$post({ param: officeParam }) })}>
                 Abrir {next.number}º escrutínio
               </button>
             )}
@@ -169,8 +170,8 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
       ? `Ainda faltam ${plural(missing, "presente", "presentes")}: ${stage.missing.join(", ")}. Quem não enviou até agora fica de fora desta etapa. Encerrar mesmo assim?`
       : "Todos os presentes já enviaram. Encerrar agora?";
     if (!(await confirm({ title: stage.kind === "round" ? "Fechar e apurar" : "Encerrar indicações", message, confirmLabel: "Encerrar" }))) return;
-    if (stage.kind === "round") act.mutate({ ok: "Escrutínio apurado", call: () => api.orgs[":orgId"].elections[":id"].rounds[":roundId"].close.$post({ param: { ...param, roundId: stage.roundId } }) });
-    else act.mutate({ ok: "Indicações encerradas", call: () => api.orgs[":orgId"].elections[":id"].offices[":officeId"].nominations.close.$post({ param: { ...param, officeId: stage.officeId } }) });
+    if (stage.kind === "round") act.run({ ok: "Escrutínio apurado", call: () => api.orgs[":orgId"].elections[":id"].rounds[":roundId"].close.$post({ param: { ...param, roundId: stage.roundId } }) });
+    else act.run({ ok: "Indicações encerradas", call: () => api.orgs[":orgId"].elections[":id"].offices[":officeId"].nominations.close.$post({ param: { ...param, officeId: stage.officeId } }) });
   }
 
   return (
@@ -231,7 +232,7 @@ function nextAction(o: ElectionOffice): Next {
 }
 
 function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState; office: ElectionOffice; orgId: string; focus: boolean; onChoose: () => void }) {
-  const act = useElectionAction(orgId);
+  const act = useAction();
   const { confirm } = useFeedback();
   const [include, setInclude] = useState("");
   const param = { orgId, id: s.election.id, officeId: o.id };
@@ -244,7 +245,7 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
   function setStatus(voterId: string, current: string, status: "accepted" | "declined", name: string) {
     // 2º clique no mesmo botão volta para "sem resposta".
     const next = current === status ? "pending" : status;
-    act.mutate({ ok: `${name}: ${next === "accepted" ? "aceitou" : next === "declined" ? "declinou" : "sem resposta"}`, call: () => offices.candidacies[":voterId"].$put({ param: { ...param, voterId }, json: { status: next } }) });
+    act.run({ ok: `${name}: ${next === "accepted" ? "aceitou" : next === "declined" ? "declinou" : "sem resposta"}`, call: () => offices.candidacies[":voterId"].$put({ param: { ...param, voterId }, json: { status: next } }) });
   }
 
   const record = (
@@ -325,7 +326,7 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (include) act.mutate({ ok: "Candidato incluído", call: () => offices.candidates.$post({ param, json: { voterId: include } }) }, { onSuccess: () => setInclude("") });
+              if (include) act.run({ ok: "Candidato incluído", call: () => offices.candidates.$post({ param, json: { voterId: include } }) }, { onSuccess: () => setInclude("") });
             }}
           >
             <label className="grid gap-1">
@@ -347,7 +348,7 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
               className="btn-error btn-outline mt-2"
               onClick={async () => {
                 if (await confirm({ title: `Refazer ${o.name} do zero`, message: "Apaga as indicações, os escrutínios, os votos e o eleito só deste cargo. Os outros cargos ficam como estão. Não dá para desfazer.", confirmLabel: "Refazer do zero", danger: true }))
-                  act.mutate({ ok: "Cargo reiniciado do zero", call: () => offices.reset.$post({ param }) });
+                  act.run({ ok: "Cargo reiniciado do zero", call: () => offices.reset.$post({ param }) });
               }}
             >
               Refazer cargo do zero

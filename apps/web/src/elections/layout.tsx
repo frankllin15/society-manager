@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Copy, MonitorPlay } from "lucide-react";
 import { api, ok } from "../app/api";
@@ -23,20 +23,6 @@ export function useElection(orgId: string, electionId: string, opts: { live?: bo
 }
 export type ElectionState = NonNullable<ReturnType<typeof useElection>["data"]>;
 export type ElectionOffice = ElectionState["offices"][number];
-
-/** Toda ação da mesa: chama a API, mostra o aviso e recarrega a eleição. */
-export function useElectionAction(orgId: string) {
-  const { toast } = useFeedback();
-  return useMutation({
-    mutationFn: async ({ call }: { call: () => Promise<Response>; ok: string }) => {
-      await ok(call());
-    },
-    onSuccess: (_, { ok }) => {
-      toast(ok);
-    },
-    onError: (e: Error) => toast(e.message, "error"),
-  });
-}
 
 /** Endereço que os eleitores abrem. Sem WEB_URL na API, usa o endereço pelo qual a mesa entrou. */
 export const votingLink = (state: Pick<ElectionState, "votingLink">) => state.votingLink ?? `${window.location.origin}/votar`;

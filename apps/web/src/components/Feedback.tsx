@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 type ToastKind = "success" | "error" | "info";
-type ConfirmRequest = { title?: string; message: string; confirmLabel?: string; danger?: boolean };
+export type ConfirmRequest = { title?: string; message: string; confirmLabel?: string; danger?: boolean };
 
 const FeedbackContext = createContext<{
   toast: (text: string, kind?: ToastKind) => void;
