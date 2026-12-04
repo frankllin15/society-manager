@@ -1,4 +1,4 @@
-import { ANNUAL_PERIOD, feeModelLabels, formatBRL, registrationSchema } from "@sm/shared";
+import { ANNUAL_PERIOD, feeModelLabels, formatBRL, periodLabel, registrationSchema, type FeePeriodState } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -9,7 +9,7 @@ import { PageHeader } from "../components/PageHeader";
 import { dateRange } from "./activities";
 import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person";
 
-const monthShort = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const stateText: Record<FeePeriodState, string> = { paid: "pago", not_member: "não se aplica", overdue: "em aberto", upcoming: "a vencer" };
 
 export function MemberPage() {
   const { orgId } = useParams({ from: "/authed/socio/$orgId" });
@@ -51,22 +51,17 @@ export function MemberPage() {
               {o.fees.length > 1 && <p className="font-semibold">{r.fullName}</p>}
               <p className="text-sm">
                 {feeModelLabels[o.feeModel]}
-                {o.feeModel === "monthly" && o.monthlyFee !== null && ` de ${formatBRL(o.monthlyFee)} por mês`}
-                {o.feeModel === "annual" && o.annualFee !== null && ` de ${formatBRL(o.annualFee)}`}. Pagos: {r.paidDue} de {r.due} vencidos.
+                {o.fee !== null && ` de ${formatBRL(o.fee)}${o.feeModel === "monthly" ? " por mês" : ""}`}. Pagos: {r.paidDue} de {r.due} vencidos.
               </p>
               <ul className="mt-2 flex flex-wrap gap-1">
-                {(o.feeModel === "annual" ? [ANNUAL_PERIOD] : monthShort.map((_, i) => i + 1)).map((p) => {
-                  const paid = r.paid.includes(p);
-                  const payable = r.payable.includes(p);
-                  const overdue = payable && !paid && (p === ANNUAL_PERIOD ? r.due > r.paidDue : p <= o.cutoffMonth);
-                  const name = p === ANNUAL_PERIOD ? `Anuidade ${o.year}` : monthShort[p - 1];
-                  const state = paid ? "pago" : !payable ? "não se aplica" : overdue ? "em aberto" : "a vencer";
+                {r.periods.map(({ period: p, state }) => {
+                  const name = periodLabel(p, p === ANNUAL_PERIOD ? o.year : undefined);
                   return (
                     <li
                       key={p}
-                      className={`badge badge-soft ${paid ? "badge-success" : overdue ? "badge-error" : ""}`}
+                      className={`badge badge-soft capitalize ${state === "paid" ? "badge-success" : state === "overdue" ? "badge-error" : ""}`}
                     >
-                      {name}: {state}
+                      {name}: {stateText[state]}
                     </li>
                   );
                 })}
