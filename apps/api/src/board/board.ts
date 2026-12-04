@@ -2,7 +2,7 @@ import { schema } from "@sm/db";
 import type { BoardMemberInput, MandateRole } from "@sm/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../platform/db";
-import { orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
+import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 import { isNoEmail } from "../platform/passwords";
 import { refuse } from "../platform/refusal";
 
@@ -65,11 +65,11 @@ export async function addMandate(
   { tx, orgId, audit }: OrgWrite,
   { user, role, year }: { user: { id: string; email: string }; role: MandateRole; year: number },
 ) {
-  const [existing] = await tx
-    .select()
-    .from(schema.mandates)
-    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, user.id), eq(schema.mandates.year, year)));
-  if (existing) throw refuse("already_in_board", 409);
+  // Trava a Diretoria: dois cliques ao mesmo tempo não criam dois presidentes.
+  await lockOrganization(tx, orgId);
+  const board = await tx.select().from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)));
+  if (board.some((m) => m.userId === user.id)) throw refuse("already_in_board", 409);
+  if (board.some((m) => m.role === role)) throw refuse("role_taken", 409);
   const [created] = await tx.insert(schema.mandates).values({ organizationId: orgId, userId: user.id, role, year }).returning();
   await audit({ entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
   return created!;
@@ -96,6 +96,12 @@ export async function changeRole(actor: Actor, id: string, role: MandateRole) {
     if (!before) throw refuse("not_found", 404);
     // Como incluir e remover: só a diretoria do ano atual e a eleita; as anteriores ficam para consulta.
     if (!allowedYear(before.year)) throw refuse("invalid_year", 400);
+    await lockOrganization(tx, orgId);
+    const [holder] = await tx
+      .select()
+      .from(schema.mandates)
+      .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, before.year), eq(schema.mandates.role, role)));
+    if (holder && holder.id !== id) throw refuse("role_taken", 409);
     const [after] = await tx.update(schema.mandates).set({ role }).where(where).returning();
     await audit({ entity: "mandate", entityId: id, action: "update", before, after });
     return after!;

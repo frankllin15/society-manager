@@ -3,9 +3,8 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { orgWrite } from "../platform/org-write";
+import { lockOrganization, orgWrite } from "../platform/org-write";
 import { db } from "../platform/db";
-import { lockOrganization } from "./entries";
 import type { TenantEnv } from "../platform/tenancy";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });

@@ -12,7 +12,7 @@ import {
 import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { type Tx } from "../platform/db";
 import { refuse } from "../platform/refusal";
-import { orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
+import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 
 // Único lugar que grava lançamentos (o último teste de entries.test.ts garante). Toda gravação passa por withEntries:
 // trava a sociedade, confere mês fechado, referências e origem, e registra no histórico, tudo na mesma transação.
@@ -34,11 +34,6 @@ type EntryErrorCode = keyof typeof errorStatus;
 
 /** Recusa de uma gravação de lançamento (o mês fechado leva o mês junto). */
 const entryError = (code: EntryErrorCode, month?: string) => refuse(code, errorStatus[code], month ? { month } : undefined);
-
-/** Trava a sociedade até o fim da transação: gravar lançamento e fechar mês nunca correm ao mesmo tempo. */
-export async function lockOrganization(tx: Tx, orgId: string) {
-  await tx.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
-}
 
 /** Abre a escrita com a sociedade travada; recebe c.var das rotas. */
 export function withEntries<T>(actor: Actor, fn: (entries: Entries, w: OrgWrite) => Promise<T>): Promise<T> {

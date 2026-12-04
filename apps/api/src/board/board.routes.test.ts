@@ -45,6 +45,14 @@ test("the same person cannot get two roles in the same year", async () => {
   expect((await add(president, { email: invited("gustavo"), role: "treasurer", year: currentYear })).status).toBe(409);
 });
 
+test("a role has one holder per year", async () => {
+  const year = currentYear + 1;
+  expect((await add(president, { email: invited("clara"), role: "president", year })).status).toBe(201);
+  const second = await add(president, { email: invited("davi"), role: "president", year });
+  expect(second.status).toBe(409);
+  expect(((await second.json()) as { error: string }).error).toBe("role_taken");
+});
+
 test("any board member manages the board, but only for this year or the next", async () => {
   expect((await add(secretary, { email: invited("x"), role: "second_secretary", year: currentYear })).status).toBe(201);
   expect((await add(president, { email: invited("y"), role: "treasurer", year: currentYear - 1 })).status).toBe(400);
@@ -73,10 +81,11 @@ test("any board member changes a role, their own included, only in the current o
 
   expect((await change(own.id, "vice_president")).status).toBe(200);
   const presidentMandate = mandates.find((m) => m.userId === president)!;
-  expect((await change(presidentMandate.id, "second_secretary")).status).toBe(200);
+  expect((await change(presidentMandate.id, "second_secretary")).status).toBe(409);
+  expect((await change(presidentMandate.id, "treasurer")).status).toBe(200);
   const after = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & { userId: string })[];
   expect(after.find((m) => m.userId === secretary)!.role).toBe("vice_president");
-  expect(after.find((m) => m.userId === president)!.role).toBe("second_secretary");
+  expect(after.find((m) => m.userId === president)!.role).toBe("treasurer");
 
   expect((await change(own.id, "king")).status).toBe(400);
   const outsider = await f.user(otherOrg, "president");

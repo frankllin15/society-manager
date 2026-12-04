@@ -18,7 +18,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
+import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 import { db } from "../platform/db";
 import { notice } from "../platform/refusal";
 import { roll } from "../people/roll";
@@ -555,8 +555,8 @@ export const electionRoutes = new Hono<TenantEnv>()
     if (!allowedYear(year)) throw notice("Só é possível lançar na diretoria do ano atual ou do próximo.", 400);
     const added = await withElectionBoardOnly(c.var, c.req.valid("param").id, async (w, e) => {
       const { tx } = w;
-      // Trava a diretoria do ano: dois cliques ao mesmo tempo não criam dois presidentes.
-      await tx.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
+      // Trava a diretoria antes da prévia: o que ela mostra como "ok" é o que será lançado.
+      await lockOrganization(tx, orgId);
       const ok = (await boardPreview(tx, e, year)).filter((r) => r.status === "ok");
       const users = ok.length ? await tx.select().from(schema.authUsers).where(inArray(schema.authUsers.id, ok.map((r) => r.userId!))) : [];
       for (const r of ok) {

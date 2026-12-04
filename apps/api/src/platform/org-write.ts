@@ -37,6 +37,11 @@ export function scoped(tx: Tx, { orgId, userId }: { orgId: string; userId: strin
 
 export type OrgWrite = ReturnType<typeof scoped>;
 
+/** Trava a Sociedade até o fim da transação: lançamento e fechamento de mês, ou duas inclusões na Diretoria, nunca correm juntos. */
+export async function lockOrganization(tx: Tx, orgId: string) {
+  await tx.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
+}
+
 export function orgWrite<T>(actor: Actor, fn: (w: OrgWrite) => Promise<T>): Promise<T> {
   return db.transaction((tx) => fn(scoped(tx, { orgId: actor.orgId, userId: actor.mandate.userId })));
 }

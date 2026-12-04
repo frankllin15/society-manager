@@ -2,7 +2,8 @@ import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../platform/db";
-import { lockOrganization, withEntries } from "./entries";
+import { lockOrganization } from "../platform/org-write";
+import { withEntries } from "./entries";
 import { createFixture, refusalOf, sourceFiles } from "../platform/test-fixture";
 
 const f = createFixture();
