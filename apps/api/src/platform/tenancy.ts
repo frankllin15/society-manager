@@ -12,6 +12,15 @@ export interface TenantEnv {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** O mandato do usuário na Sociedade no ano corrente: quem tem um administra a Sociedade. */
+export async function currentMandate(orgId: string, userId: string): Promise<Mandate | undefined> {
+  const [mandate] = await db
+    .select()
+    .from(schema.mandates)
+    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, userId), eq(schema.mandates.year, new Date().getFullYear())));
+  return mandate;
+}
+
 // Toda rota em /orgs/:orgId passa por aqui: só entra quem tem mandato na sociedade no ano corrente.
 // As rotas devem filtrar as consultas por c.var.orgId, nunca pelo parâmetro da URL.
 export function requireMandate(resolveUserId: ResolveUserId) {
@@ -22,16 +31,7 @@ export function requireMandate(resolveUserId: ResolveUserId) {
     const orgId = c.req.param("orgId");
     if (!orgId || !uuidPattern.test(orgId)) return c.json({ error: "forbidden" }, 403);
 
-    const [mandate] = await db
-      .select()
-      .from(schema.mandates)
-      .where(
-        and(
-          eq(schema.mandates.organizationId, orgId),
-          eq(schema.mandates.userId, userId),
-          eq(schema.mandates.year, new Date().getFullYear()),
-        ),
-      );
+    const mandate = await currentMandate(orgId, userId);
     if (!mandate) return c.json({ error: "forbidden" }, 403);
 
     c.set("orgId", orgId);

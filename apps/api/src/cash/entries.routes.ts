@@ -1,11 +1,8 @@
-import { schema } from "@sm/db";
 import { entrySchema, splitSchema, transferSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { db } from "../platform/db";
-import { cashBook } from "./cash-book";
+import { cashYear } from "./cash-book";
 import { withEntries } from "./entries";
 import type { TenantEnv } from "../platform/tenancy";
 
@@ -13,30 +10,7 @@ const idParam = z.object({ id: z.uuid() });
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
 export const entryRoutes = new Hono<TenantEnv>()
-  .get("/", zValidator("query", yearQuery), async (c) => {
-    const { orgId } = c.var;
-    const { year } = c.req.valid("query");
-    // O Caixa lista o ano inteiro, com os lançamentos de data futura.
-    const book = await cashBook(orgId, { year, until: `${year}-12-31` });
-    const rows = book.rows;
-    const attachments = rows.length
-      ? await db
-          .select({
-            id: schema.attachments.id,
-            entryId: schema.attachments.entryId,
-            fileName: schema.attachments.fileName,
-            provider: schema.attachments.provider,
-          })
-          .from(schema.attachments)
-          .where(and(eq(schema.attachments.organizationId, orgId), inArray(schema.attachments.entryId, rows.map((r) => r.id))))
-      : [];
-    const byTransaction = Map.groupBy(attachments, (a) => a.entryId);
-    return c.json({
-      year,
-      openingBalance: book.openingSet ? book.opening : null,
-      rows: rows.map((r) => ({ ...r, attachments: byTransaction.get(r.id) ?? [] })),
-    });
-  })
+  .get("/", zValidator("query", yearQuery), async (c) => c.json(await cashYear(c.var.orgId, c.req.valid("query").year)))
 
   .post("/", zValidator("json", entrySchema), async (c) => {
     const row = await withEntries(c.var, (entries) => entries.create(c.req.valid("json")));

@@ -4,6 +4,8 @@ import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../platform/db";
 import { withEntries } from "../cash/entries";
 import { roll } from "../people/roll";
+import type { Actor } from "../platform/org-write";
+import { refuse } from "../platform/refusal";
 
 // Contribuições (ver o GLOSSARY.md): a grade do ano e o registro de pagamento. Desfazer é excluir o lançamento (entries.remove).
 
@@ -94,8 +96,6 @@ export async function feeOverview(orgId: string, year: number, cutoff = cutoffMo
   };
 }
 
-type Actor = { orgId: string; mandate: { userId: string } };
-
 /** Registra um pagamento: um lançamento no Caixa e os Períodos que ele cobre, de uma ou mais pessoas, em um ou dois anos. */
 export async function payFees(actor: Actor, input: FeePaymentInput) {
   const { orgId } = actor;
@@ -105,7 +105,7 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
   const years = [...new Set(items.map((cv) => cv.year))].sort();
   const models = new Map(await Promise.all(years.map(async (y) => [y, (await yearParams(orgId, y)).model] as const)));
   const disabled = years.filter((y) => models.get(y) === "none");
-  if (disabled.length) return { error: "fees_disabled" as const, details: disabled.map(String) };
+  if (disabled.length) throw refuse("fees_disabled", 409, { details: disabled.map(String) });
   const multiYear = years.length > 1;
   const label = (m: number, y: number) => periodLabel(m, multiYear ? y : undefined);
 
@@ -114,7 +114,7 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
       .select({ id: schema.people.id, fullName: schema.people.fullName })
       .from(schema.people)
       .where(and(eq(schema.people.organizationId, orgId), inArray(schema.people.id, personIds)));
-    if (people.length !== new Set(personIds).size) return { error: "invalid_reference" as const };
+    if (people.length !== new Set(personIds).size) throw refuse("invalid_reference", 400, { details: [] });
 
     const members = await roll(orgId, tx);
     const nameOf = new Map(people.map((p) => [p.id, p.fullName]));
@@ -124,7 +124,7 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
       const payable = payablePeriods(models.get(cv.year)!, members.activeMonths(cv.personId, cv.year));
       return cv.months.filter((m) => !payable.includes(m)).map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`);
     });
-    if (notActive.length) return { error: "fee_not_active" as const, details: notActive };
+    if (notActive.length) throw refuse("fee_not_active", 409, { details: notActive });
 
     const existing = await tx
       .select()
@@ -135,7 +135,7 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
         .filter((m) => existing.some((e) => e.personId === cv.personId && e.year === cv.year && e.month === m))
         .map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`),
     );
-    if (taken.length) return { error: "fee_already_paid" as const, details: taken };
+    if (taken.length) throw refuse("fee_already_paid", 409, { details: taken });
 
     // Mesma pessoa em dois anos aparece uma vez só: "Fulano (dez/2025, jan/2026)".
     const periodsByPerson = Map.groupBy(
@@ -166,6 +166,29 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
           .returning(),
       }),
     );
-    return { entry };
+    return entry;
   });
+}
+
+/** Detalhe de um pagamento (clique no ✓ da grade), para conferir ou desfazer. */
+export async function feePayment(orgId: string, id: string) {
+  const [payment] = await db
+    .select({
+      id: schema.entries.id,
+      date: schema.entries.date,
+      amount: schema.entries.amount,
+      description: schema.entries.description,
+      accountName: schema.accounts.name,
+    })
+    .from(schema.entries)
+    .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entries.accountId))
+    .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.id, id), eq(schema.entries.category, "monthly_fee"), isNull(schema.entries.deletedAt)));
+  if (!payment) throw refuse("not_found", 404);
+  const coverages = await db
+    .select({ fullName: schema.people.fullName, year: schema.feeCoverages.year, month: schema.feeCoverages.month })
+    .from(schema.feeCoverages)
+    .innerJoin(schema.people, eq(schema.people.id, schema.feeCoverages.personId))
+    .where(eq(schema.feeCoverages.entryId, id))
+    .orderBy(schema.people.fullName, schema.feeCoverages.year, schema.feeCoverages.month);
+  return { ...payment, coverages };
 }

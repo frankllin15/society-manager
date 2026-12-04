@@ -3,6 +3,9 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "../platform/db";
+import { orgWrite, type Actor } from "../platform/org-write";
+import { refuse } from "../platform/refusal";
+import { currentMandate } from "../platform/tenancy";
 import { storage, type StorageProvider } from "./storage";
 
 // Comprovantes no Google Drive da sociedade. Escopo drive.file: o sistema só enxerga os arquivos que ele mesmo criou.
@@ -165,4 +168,62 @@ export async function storageOf(orgId: string, provider: string) {
   const connection = await connectionOf(orgId);
   if (!connection) throw unavailable();
   return driveStorage(connection);
+}
+
+// ---------- Conexão da Sociedade com o Drive ----------
+
+// O histórico nunca guarda o token nem o id da pasta.
+const shown = (row: { accountEmail: string | null; uploadToDrive: boolean }) => ({ accountEmail: row.accountEmail, uploadToDrive: row.uploadToDrive });
+
+/** Onde a sociedade guarda os comprovantes: este computador ou o Google Drive. */
+export async function driveStatus(orgId: string) {
+  const row = await connectionOf(orgId);
+  return {
+    configured: driveConfigured(),
+    redirectUri: driveRedirectUri(),
+    connection: row ? { accountEmail: row.accountEmail, uploadToDrive: row.uploadToDrive, connectedAt: row.updatedAt } : null,
+  };
+}
+
+export async function setUploadToDrive(actor: Actor, uploadToDrive: boolean) {
+  const after = await orgWrite(actor, async ({ tx, orgId, audit }) => {
+    const where = eq(schema.driveConnections.organizationId, orgId);
+    const [before] = await tx.select().from(schema.driveConnections).where(where);
+    if (!before) throw refuse("not_found", 404);
+    const [after] = await tx.update(schema.driveConnections).set({ uploadToDrive, updatedAt: new Date() }).where(where).returning();
+    await audit({ entity: "drive_connection", entityId: orgId, action: "update", before: shown(before), after: shown(after!) });
+    return after!;
+  });
+  return shown(after);
+}
+
+/** Volta do Google: confere o state assinado e grava a conexão. Devolve o resultado para a tela de Contas. */
+export async function finishDriveConnection(stateText: string, userId: string | null, code: string | undefined) {
+  const state = readState(stateText);
+  // Mesmo usuário que pediu e ainda na diretoria deste ano: o state não serve para outra pessoa nem outra sociedade.
+  if (!state || state.userId !== userId || !(await currentMandate(state.orgId, userId))) throw refuse("forbidden", 403);
+  const orgId = state.orgId;
+  if (!code) return { orgId, result: "cancelado" as const };
+  const [org] = await db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId));
+  let connected: Awaited<ReturnType<typeof connectDrive>>;
+  try {
+    connected = await connectDrive(code, `Comprovantes - ${org!.name}`);
+  } catch (err) {
+    console.error("[drive] falha ao conectar", err);
+    return { orgId, result: "erro" as const };
+  }
+
+  // Fora do /orgs, quem escreve vem do state assinado.
+  await orgWrite({ orgId, mandate: { userId } }, async ({ tx, audit }) => {
+    const [before] = await tx.select().from(schema.driveConnections).where(eq(schema.driveConnections.organizationId, orgId));
+    const values = { ...connected, refreshToken: encryptToken(connected.refreshToken), uploadToDrive: true, connectedBy: userId, updatedAt: new Date() };
+    const [after] = await tx
+      .insert(schema.driveConnections)
+      .values({ organizationId: orgId, ...values })
+      .onConflictDoUpdate({ target: schema.driveConnections.organizationId, set: values })
+      .returning();
+    await audit({ entity: "drive_connection", entityId: orgId, action: before ? "update" : "create", before: before ? shown(before) : undefined, after: shown(after!) });
+  });
+  forgetAccessToken(orgId);
+  return { orgId, result: "conectado" as const };
 }

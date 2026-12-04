@@ -69,6 +69,7 @@ export const attachmentLinkSchema = z.object({
   url: z.url({ protocol: /^https$/, error: "Use um link https" }),
   fileName: z.string().trim().min(1, "Dê um nome ao comprovante").max(120),
 });
+export type AttachmentLinkInput = z.infer<typeof attachmentLinkSchema>;
 
 /** Transferência entre contas (ex.: depositar no banco o dinheiro em espécie). */
 export const transferSchema = z

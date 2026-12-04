@@ -1,7 +1,6 @@
 import { schema } from "@sm/db";
 import type { AuditEntity } from "@sm/shared";
-import { and, eq, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { eq } from "drizzle-orm";
 import { db, type Tx } from "./db";
 
 // Toda escrita da Diretoria passa por orgWrite: transação, Sociedade e Histórico juntos (org-write.test.ts garante).
@@ -30,8 +29,6 @@ export function scoped(tx: Tx, { orgId, userId }: { orgId: string; userId: strin
     async audit(e: AuditEntry) {
       await tx.insert(schema.auditLogs).values({ ...e, organizationId: orgId, userId, before: e.before ?? null, after: e.after ?? null });
     },
-    /** Filtro da Sociedade mais as condições dadas. */
-    inOrg: (T: { organizationId: PgColumn }, ...conds: (SQL | undefined)[]) => and(eq(T.organizationId, orgId), ...conds),
   };
 }
 

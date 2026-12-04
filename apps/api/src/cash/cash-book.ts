@@ -1,6 +1,6 @@
 import { schema } from "@sm/db";
 import { financialSummary, runningBalances, today } from "@sm/shared";
-import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "../platform/db";
 
 // Saldo e resumo do Caixa num lugar só: Caixa, Início, ACI e Relatório leem daqui (ver Saldo e Data de corte no GLOSSARY.md).
@@ -33,5 +33,28 @@ export async function cashBook(orgId: string, { year, until = defaultDate(year) 
     rows: rows.map((r, i) => ({ ...r, balance: balances[i]! })),
     balance: summary.closing,
     summary,
+  };
+}
+
+/** A tela do Caixa: o ano inteiro, com os lançamentos de data futura e os anexos de cada um. */
+export async function cashYear(orgId: string, year: number) {
+  const book = await cashBook(orgId, { year, until: `${year}-12-31` });
+  const rows = book.rows;
+  const attachments = rows.length
+    ? await db
+        .select({
+          id: schema.attachments.id,
+          entryId: schema.attachments.entryId,
+          fileName: schema.attachments.fileName,
+          provider: schema.attachments.provider,
+        })
+        .from(schema.attachments)
+        .where(and(eq(schema.attachments.organizationId, orgId), inArray(schema.attachments.entryId, rows.map((r) => r.id))))
+    : [];
+  const byTransaction = Map.groupBy(attachments, (a) => a.entryId);
+  return {
+    year,
+    openingBalance: book.openingSet ? book.opening : null,
+    rows: rows.map((r) => ({ ...r, attachments: byTransaction.get(r.id) ?? [] })),
   };
 }
