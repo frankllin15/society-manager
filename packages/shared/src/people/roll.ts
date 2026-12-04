@@ -1,6 +1,6 @@
 // Rol de sócios: quem é Sócio, e de que tipo, numa data. Recebe os Vínculos da Sociedade e responde em memória.
 import { membershipOn, type MembershipPeriod } from "./membership";
-import { activeMonths } from "./monthly-fees";
+import { activeMonths } from "../fees/contributions";
 import type { MembershipType } from "./schemas";
 export interface RollMembership extends MembershipPeriod {
   personId: string;

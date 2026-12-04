@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseCsv } from "./csv";
+import { parseCsv } from "../csv";
 import { importTemplate, nameKey, readPeopleTable } from "./people-import";
 
 test("parseCsv detects ';' from Excel and handles quotes and line breaks", () => {

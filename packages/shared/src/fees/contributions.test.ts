@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { activeMonths, ANNUAL_PERIOD, duePeriods, feeEngagement, feeYear, payablePeriods, periodLabel, suggestedFee } from "./monthly-fees";
+import { activeMonths, ANNUAL_PERIOD, duePeriods, feeEngagement, feeYear, payablePeriods, periodLabel, suggestedFee } from "./contributions";
 
 test("active months include a partial month and exclude cooperating periods", () => {
   const history = [

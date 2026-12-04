@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { activityFunding } from "./activity-funding";
+import { activityFunding } from "./funding";
 
 const e = (direction: "in" | "out", amount: number, category: string, grantId: string | null = null, thirdParty = false) => ({ direction, amount, category, grantId, thirdParty });
 

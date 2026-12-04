@@ -1,4 +1,4 @@
-import type { Cents } from "./money";
+import type { Cents } from "../money";
 
 export interface GrantEntry {
   direction: "in" | "out";

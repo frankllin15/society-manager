@@ -1,5 +1,5 @@
-import { isTransfer } from "./cash-book";
-import type { Cents } from "./money";
+import { isTransfer } from "../cash/cash-book";
+import type { Cents } from "../money";
 
 export interface FundingEntry {
   direction: "in" | "out";

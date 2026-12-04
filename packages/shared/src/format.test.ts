@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { dateRange, formatDate, monthNames, plural } from "./format";
-import { periodLabel } from "./monthly-fees";
+import { periodLabel } from "./fees/contributions";
 
 test("formatDate reads the date part of a date or a timestamp", () => {
   expect(formatDate("2026-03-05")).toBe("05/03/2026");

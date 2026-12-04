@@ -1,6 +1,6 @@
-import { isTransfer, type CashEntry } from "./cash-book";
-import type { Cents } from "./money";
-import { educationBand, type EducationLevel } from "./schemas";
+import { isTransfer, type CashEntry } from "../cash/cash-book";
+import type { Cents } from "../money";
+import { educationBand, type EducationLevel } from "../people/schemas";
 
 /** Faixas etárias do relatório anual (idade na data de corte). */
 export const ageBands = ["até 19", "20 a 24", "25 a 29", "30 a 34", "35 ou mais", "sem data de nascimento"] as const;

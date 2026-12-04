@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calculateFederationDues, perMemberDues } from "./federation-dues";
+import { calculateFederationDues, perMemberDues } from "./aci";
 
 const dues = (minimumWage: number, rateBps: number, members = 1) =>
   calculateFederationDues({ basis: "allActive", activeMembers: members, contributingMembers: members, minimumWage, rateBps });

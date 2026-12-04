@@ -1,4 +1,4 @@
-import type { Cents } from "./money";
+import type { Cents } from "../money";
 
 // ACI (Anuidade por Contribuição Individual) paga à Federação.
 // Base: só sócios ativos que contribuíram, ou todos os sócios ativos.

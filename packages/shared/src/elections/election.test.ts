@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { csvLine } from "./csv";
+import { csvLine } from "../csv";
 import { absoluteMajority, boardDecides, electionPhase, finalists, normalizeVoterCode, tally, voterCodePattern, voterCodesMessage } from "./election";
 
 const c = [

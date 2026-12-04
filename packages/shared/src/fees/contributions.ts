@@ -1,6 +1,6 @@
-import type { MembershipPeriod } from "./membership";
-import type { FeeModel } from "./schemas";
-import { monthNames } from "./format";
+import type { MembershipPeriod } from "../people/membership";
+import type { FeeModel } from "../org/schemas";
+import { monthNames } from "../format";
 
 /** Na anuidade, o pagamento do ano fica registrado como período 0 (em vez de um mês de 1 a 12). */
 export const ANNUAL_PERIOD = 0;
