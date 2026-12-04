@@ -35,6 +35,7 @@ export async function apiError(res: Response): Promise<Error> {
     email_in_use: "O e-mail desta pessoa já é usado pelo acesso de outra pessoa da sociedade. Corrija o e-mail no cadastro.",
     person_without_access: "Esta pessoa ainda não tem acesso. Gere o acesso na ficha dela e depois inclua na diretoria.",
     already_in_board: "Esta pessoa já está na diretoria deste ano.",
+    invalid_year: "Só a diretoria do ano atual e a eleita para o próximo podem ser alteradas; as anteriores ficam para consulta.",
     person_has_money: "Esta pessoa tem lançamentos ou contribuições no Caixa, por isso o cadastro não pode ser removido. Se ela saiu da sociedade, use \"Desarrolar\" no vínculo. Se é um cadastro duplicado, mude os lançamentos para o cadastro certo no Caixa e tente de novo.",
     username_taken: "Este login já existe. Escolha outro (ex.: acrescente um número).",
     email_taken: "Este e-mail já tem acesso ao sistema. Deixe em branco ou use outro.",

@@ -85,3 +85,9 @@ test("any board member changes a role, their own included, only in the current o
   const [old] = await db.insert(schema.mandates).values({ organizationId: org, userId: president, role: "treasurer", year: currentYear - 1 }).returning();
   expect((await change(old!.id, "president")).status).toBe(400);
 });
+
+test("a past year's board cannot be removed", async () => {
+  const [old] = await db.insert(schema.mandates).values({ organizationId: org, userId: secretary, role: "treasurer", year: currentYear - 2 }).returning();
+  expect((await f.request(`${url()}/${old!.id}`, president, { method: "DELETE" })).status).toBe(400);
+  expect(await db.select().from(schema.mandates).where(eq(schema.mandates.id, old!.id))).toHaveLength(1);
+});

@@ -79,11 +79,11 @@ export async function removeFromBoard(actor: Actor & { mandate: { id: string } }
   // Evita a sociedade ficar sem ninguém para administrar a diretoria.
   if (id === actor.mandate.id) throw refuse("cannot_remove_self", 409);
   await orgWrite(actor, async ({ tx, orgId, audit }) => {
-    const [before] = await tx
-      .delete(schema.mandates)
-      .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.id, id)))
-      .returning();
+    const where = and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.id, id));
+    const [before] = await tx.delete(schema.mandates).where(where).returning();
     if (!before) throw refuse("not_found", 404);
+    // As diretorias anteriores ficam para consulta (a recusa desfaz a exclusão).
+    if (!allowedYear(before.year)) throw refuse("invalid_year", 400);
     await audit({ entity: "mandate", entityId: id, action: "delete", before });
   });
 }
