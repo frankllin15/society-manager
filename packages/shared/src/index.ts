@@ -12,4 +12,5 @@ export * from "./activity-funding";
 export * from "./audit-diff";
 export * from "./cash-filters";
 export * from "./election";
+export * from "./office-workflow";
 export * from "./entry-policy";

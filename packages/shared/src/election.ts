@@ -17,6 +17,8 @@ export interface TallyResult {
   blank: number;
   lines: TallyLine[];
   elected: string | null;
+  /** Votos para a maioria absoluta; null quando vale a maioria simples (regra simples ou 3º Escrutínio). */
+  threshold: number | null;
 }
 
 // Sem vencedor pela regra no 3º escrutínio ou na maioria simples, a mesa decide entre os candidatos.
@@ -38,13 +40,13 @@ export function tally(input: { votes: (string | null)[]; candidates: { id: strin
     .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "pt-BR"));
   const total = input.votes.length;
   const [first, second] = lines;
+  const threshold = input.round >= 3 || input.rule === "simple" ? null : absoluteMajority(total);
   let elected: string | null = null;
   if (first && first.votes > 0) {
-    const simple = input.round >= 3 || input.rule === "simple";
-    if (simple) elected = !second || first.votes > second.votes ? first.id : null;
-    else elected = first.votes >= absoluteMajority(total) ? first.id : null;
+    if (threshold === null) elected = !second || first.votes > second.votes ? first.id : null;
+    else elected = first.votes >= threshold ? first.id : null;
   }
-  return { total, blank, lines, elected };
+  return { total, blank, lines, elected, threshold };
 }
 
 // Os dois mais votados para o 3º escrutínio; empatados no 2º lugar entram todos.

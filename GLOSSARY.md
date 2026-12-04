@@ -19,3 +19,32 @@ _Avoid_: movimentação entre contas
 **Fechamento de mês**:
 O congelamento de um mês do Caixa: nenhum **Lançamento** daquele mês pode ser criado, alterado, excluído ou ter suas ligações (**Verba**, **Atividade**) mudadas até o mês ser reaberto.
 _Avoid_: mês travado, conciliação
+
+## Eleição
+
+**Cargo** (office):
+Uma posição a preencher numa Eleição, com a sua regra de maioria (absoluta ou simples). Pode corresponder a um cargo da Diretoria.
+_Avoid_: posição, vaga
+
+**Elegível**:
+Eleitor que pode ser votado e ainda não foi eleito para outro **Cargo** da mesma Eleição.
+
+**Indicação** (nomination):
+Os eleitores presentes sugerem, pelo celular, nomes para um **Cargo**. É opcional por Cargo; sem ela, todos os **Elegíveis** concorrem.
+_Avoid_: candidatura
+
+**Aceite**:
+A resposta do indicado (aceitou, declinou ou sem resposta), registrada pela **Mesa**. Só quem aceitou entra na cédula; quem declinou não pode ser confirmado no Cargo.
+
+**Escrutínio** (round):
+Uma rodada de votação de um **Cargo**. São no máximo três; o 3º é só entre os **Finalistas** e por maioria simples.
+_Avoid_: turno, rodada
+
+**Finalistas**:
+Os dois mais votados do 2º **Escrutínio** que ainda podem assumir; empatados em 2º lugar entram todos.
+
+**Mesa**:
+Quem conduz a Eleição: abre e fecha as **Etapas**, registra os **Aceites** e confirma o eleito. Quando ninguém vence pela regra no 3º Escrutínio (ou na maioria simples), a Mesa decide entre os candidatos.
+
+**Etapa**:
+O que está aberto para os eleitores votarem agora: as **Indicações** de um Cargo ou um **Escrutínio**. Só uma Etapa fica aberta por Eleição de cada vez.
