@@ -22,6 +22,8 @@ import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { useValidated } from "../app/use-validated";
 
 type FormState = { title: string; startDate: string; endDate: string; location: string; emphasis: string; partners: string; description: string; recurring: boolean };
 const emptyForm: FormState = { title: "", startDate: today(), endDate: "", location: "", emphasis: "", partners: "", description: "", recurring: false };
@@ -67,33 +69,12 @@ function ActivityFields({ form, setForm }: { form: FormState; setForm: (f: FormS
   );
 }
 
-function useValidated(form: FormState) {
-  const [errors, setErrors] = useState<string[]>([]);
-  const validate = (): ActivityInput | null => {
-    const parsed = activitySchema.safeParse(toInput(form));
-    setErrors(parsed.success ? [] : parsed.error.issues.map((i) => i.message));
-    return parsed.success ? parsed.data : null;
-  };
-  return { errors, validate };
-}
-
-function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
-  return (
-    <div className="breadcrumbs mb-2 py-0 text-sm">
-      <ul>
-        <li><Link to="/sociedades/$orgId/atividades" params={{ orgId }}>Atividades</Link></li>
-        <li>{current}</li>
-      </ul>
-    </div>
-  );
-}
-
 export function NewActivityPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/nova" });
   const navigate = useNavigate();
   const [form, setForm] = useState(emptyForm);
-  const { errors, validate } = useValidated(form);
+  const { errors, validate } = useValidated(activitySchema, () => toInput(form));
 
   const create = useMutation({
     mutationFn: async (json: ActivityInput) => {
@@ -113,7 +94,7 @@ export function NewActivityPage() {
 
   return (
     <main>
-      <Breadcrumbs orgId={orgId} current="Nova atividade" />
+      <Breadcrumbs parent={<Link to="/sociedades/$orgId/atividades" params={{ orgId }}>Atividades</Link>} current="Nova atividade" />
       <PageHeader title="Nova atividade" description="Uma programação do calendário da sociedade. Depois de cadastrar, dá para marcar quem participou." />
       <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
         <div className="card-body gap-4">
@@ -138,7 +119,7 @@ export function ActivityPage() {
   const navigate = useNavigate();
   const queryKey = ["orgs", orgId, "activity", activityId];
   const [form, setForm] = useState(emptyForm);
-  const { errors, validate } = useValidated(form);
+  const { errors, validate } = useValidated(activitySchema, () => toInput(form));
 
   const activity = useQuery({
     queryKey,
@@ -192,7 +173,7 @@ export function ActivityPage() {
 
   return (
     <main>
-      <Breadcrumbs orgId={orgId} current={a.title} />
+      <Breadcrumbs parent={<Link to="/sociedades/$orgId/atividades" params={{ orgId }}>Atividades</Link>} current={a.title} />
       <PageHeader title={a.title} description="Os dados da atividade para o calendário e o relatório anual, quem participou e o dinheiro ligado a ela." />
 
       <div className="grid gap-6 lg:grid-cols-3">

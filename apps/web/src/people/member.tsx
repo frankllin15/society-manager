@@ -7,6 +7,7 @@ import { FormErrors } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person-fields";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 
 const stateText: Record<FeePeriodState, string> = { paid: "pago", not_member: "não se aplica", overdue: "em aberto", upcoming: "a vencer" };
 
@@ -25,12 +26,7 @@ export function MemberPage() {
 
   return (
     <main>
-      <div className="breadcrumbs mb-2 py-0 text-sm">
-        <ul>
-          <li><Link to="/">Suas sociedades</Link></li>
-          <li>{o.organizationName}</li>
-        </ul>
-      </div>
+      <Breadcrumbs parent={<Link to="/">Suas sociedades</Link>} current={o.organizationName} />
       <PageHeader title={o.organizationName} description="Suas contribuições, as próximas atividades e os seus dados de cadastro." />
 
       <div className="grid gap-6 lg:grid-cols-3">

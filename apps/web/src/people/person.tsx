@@ -24,19 +24,11 @@ import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { useValidated } from "../app/use-validated";
 import { useOrgYear } from "../app/org-year";
 import { useFeeGrid } from "../fees/fee-grid";
 import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person-fields";
-
-function useValidated(form: FormState) {
-  const [errors, setErrors] = useState<string[]>([]);
-  const validate = (): PersonInput | null => {
-    const parsed = personSchema.safeParse(toInput(form));
-    setErrors(parsed.success ? [] : parsed.error.issues.map((i) => i.message));
-    return parsed.success ? parsed.data : null;
-  };
-  return { errors, validate };
-}
 
 export function NewPersonPage() {
   const { toast } = useFeedback();
@@ -44,7 +36,7 @@ export function NewPersonPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState(emptyForm);
   const [membership, setMembership] = useState<{ type: MembershipType | ""; date: string }>({ type: "active", date: today() });
-  const { errors, validate } = useValidated(form);
+  const { errors, validate } = useValidated(personSchema, () => toInput(form));
 
   const create = useMutation({
     mutationFn: async (json: PersonInput & { membership?: { type: MembershipType; date: string } }) => {
@@ -65,7 +57,7 @@ export function NewPersonPage() {
 
   return (
     <main>
-      <Breadcrumbs orgId={orgId} current="Nova pessoa" />
+      <Breadcrumbs parent={<Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link>} current="Nova pessoa" />
       <PageHeader title="Nova pessoa" description="Cadastre um sócio, cooperador ou visitante. Só o nome é obrigatório; o resto pode ser completado depois." />
       <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
         <div className="card-body gap-4">
@@ -95,17 +87,6 @@ export function NewPersonPage() {
   );
 }
 
-function Breadcrumbs({ orgId, current }: { orgId: string; current: string }) {
-  return (
-    <div className="breadcrumbs mb-2 py-0 text-sm">
-      <ul>
-        <li><Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link></li>
-        <li>{current}</li>
-      </ul>
-    </div>
-  );
-}
-
 export function PersonPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId, personId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/$personId" });
@@ -113,7 +94,7 @@ export function PersonPage() {
   const navigate = useNavigate();
   const queryKey = ["orgs", orgId, "people", personId];
   const [form, setForm] = useState(emptyForm);
-  const { errors, validate } = useValidated(form);
+  const { errors, validate } = useValidated(personSchema, () => toInput(form));
 
   const person = useQuery({
     queryKey,
@@ -160,7 +141,7 @@ export function PersonPage() {
 
   return (
     <main>
-      <Breadcrumbs orgId={orgId} current={person.data.fullName} />
+      <Breadcrumbs parent={<Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link>} current={person.data.fullName} />
       <PageHeader title={person.data.fullName} description="Dados de cadastro da pessoa e o vínculo dela com a sociedade." />
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={submit} className="card card-border bg-base-100 lg:col-span-2">

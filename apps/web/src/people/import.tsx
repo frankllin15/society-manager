@@ -6,6 +6,7 @@ import { Upload } from "lucide-react";
 import { usePeople } from "../app/queries";
 import { api, ok } from "../app/api";
 import { PageHeader } from "../components/PageHeader";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 
 // Excel costuma salvar CSV em Windows-1252; se o UTF-8 vier com caracteres quebrados, tenta de novo.
 async function readText(file: File) {
@@ -42,12 +43,7 @@ export function PeopleImportPage() {
 
   return (
     <main>
-      <div className="breadcrumbs mb-2 py-0 text-sm">
-        <ul>
-          <li><Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link></li>
-          <li>Importar planilha</li>
-        </ul>
-      </div>
+      <Breadcrumbs parent={<Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link>} current="Importar planilha" />
       <PageHeader title="Importar pessoas" description="Cadastre de uma vez as pessoas de uma planilha (CSV). Antes de importar, você confere linha por linha." />
 
       <div className="grid gap-6">

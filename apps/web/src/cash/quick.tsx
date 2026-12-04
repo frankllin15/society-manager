@@ -25,6 +25,7 @@ import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useOrgYear } from "../app/org-year";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 
 type Direction = "in" | "out";
 const categoriesOf = (direction: Direction) => manualCategories.filter((c) => c.direction === direction);
@@ -85,12 +86,7 @@ export function QuickCashPage() {
   );
   const shell = (content: ReactNode) => (
     <main className="mx-auto w-full max-w-md">
-      <div className="breadcrumbs mb-2 py-0 text-sm">
-        <ul>
-          <li><Link to="/sociedades/$orgId/caixa" params={{ orgId }}>Caixa</Link></li>
-          <li>Lançamento rápido</li>
-        </ul>
-      </div>
+      <Breadcrumbs parent={<Link to="/sociedades/$orgId/caixa" params={{ orgId }}>Caixa</Link>} current="Lançamento rápido" />
       {header}
       {content}
     </main>
