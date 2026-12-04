@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useAccounts, usePeople } from "../queries";
 import { api, ok } from "../api";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EmptyState } from "../components/EmptyState";
@@ -26,13 +27,13 @@ export function QuickCashPage() {
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const { year } = useOrgYear();
   const fetchList = <T,>(key: string, get: () => Promise<Response>) => ({
-    queryKey: key === "accounts" || key === "people" ? ["orgs", orgId, key] : ["orgs", orgId, key, year],
+    queryKey: ["orgs", orgId, key, year],
     queryFn: async () => {
       return (await ok(get())) as T;
     },
   });
-  const accounts = useQuery(fetchList<{ id: string; name: string }[]>("accounts", () => api.orgs[":orgId"].accounts.$get({ param: { orgId } })));
-  const people = useQuery(fetchList<{ id: string; fullName: string }[]>("people", () => api.orgs[":orgId"].people.$get({ param: { orgId } })));
+  const accounts = useAccounts(orgId);
+  const people = usePeople(orgId);
   const activities = useQuery(
     fetchList<{ id: string; title: string }[]>("activities", () => api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } })),
   );

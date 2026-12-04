@@ -21,6 +21,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Filter, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, X, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useAccounts, usePeople } from "../queries";
 import { api, ok, type Reply } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
@@ -68,12 +69,7 @@ export function CashPage() {
       return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
-  const accounts = useQuery({
-    queryKey: ["orgs", orgId, "accounts"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
-    },
-  });
+  const accounts = useAccounts(orgId);
   const grants = useQuery({
     queryKey: ["orgs", orgId, "grants", year],
     queryFn: async () => {
@@ -86,12 +82,7 @@ export function CashPage() {
       return ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
-  const people = useQuery({
-    queryKey: ["orgs", orgId, "people"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
-    },
-  });
+  const people = usePeople(orgId);
 
   const [error, setError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);

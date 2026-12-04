@@ -14,6 +14,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { usePeople } from "../queries";
 import { api, ok } from "../api";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
@@ -316,12 +317,7 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
   const [newName, setNewName] = useState("");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
-  const people = useQuery({
-    queryKey: ["orgs", orgId, "people"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
-    },
-  });
+  const people = usePeople(orgId);
 
   const save = useMutation({
     mutationFn: async () => {

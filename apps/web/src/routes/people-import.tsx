@@ -1,8 +1,9 @@
 import { importColumns, importTemplate, membershipTypeLabels, nameKey, parseCsv, readPeopleTable, type ImportRow } from "@sm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Upload } from "lucide-react";
+import { usePeople } from "../queries";
 import { api, ok } from "../api";
 import { PageHeader } from "../components/PageHeader";
 import { formatDate } from "./people";
@@ -27,12 +28,7 @@ export function PeopleImportPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/importar" });
   const [parsed, setParsed] = useState<Parsed | null>(null);
 
-  const people = useQuery({
-    queryKey: ["orgs", orgId, "people"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
-    },
-  });
+  const people = usePeople(orgId);
   const existing = new Set((people.data ?? []).map((p) => nameKey(p.fullName)));
 
   const run = useMutation({

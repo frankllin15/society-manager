@@ -1,9 +1,8 @@
 import { membershipTypeLabels, type MembershipType } from "@sm/shared";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Upload, Users } from "lucide-react";
-import { api, ok } from "../api";
+import { usePeople } from "../queries";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -37,12 +36,7 @@ export function PeoplePage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/" });
   const [filter, setFilter] = useState<Filter>("all");
 
-  const people = useQuery({
-    queryKey: ["orgs", orgId, "people"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
-    },
-  });
+  const people = usePeople(orgId);
 
   const statusOf = (p: NonNullable<typeof people.data>[number]): Filter =>
     p.currentMembership ? p.currentMembership.type : p.everMember ? "former" : "non_member";

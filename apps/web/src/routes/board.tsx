@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Trash2, Users } from "lucide-react";
+import { usePeople } from "../queries";
 import { api, apiError, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
@@ -43,12 +44,7 @@ export function BoardPage() {
   });
 
   // Só entra na diretoria quem já tem acesso (login e senha gerados na ficha da pessoa).
-  const people = useQuery({
-    queryKey: ["orgs", orgId, "people"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
-    },
-  });
+  const people = usePeople(orgId);
   const withAccess = (people.data ?? []).filter((p) => p.userId);
 
   const add = useMutation({

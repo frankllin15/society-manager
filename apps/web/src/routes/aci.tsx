@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check, Landmark } from "lucide-react";
+import { useAccounts } from "../queries";
 import { api, apiError, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
@@ -44,12 +45,7 @@ export function AciPage() {
       return ok(api.orgs[":orgId"].aci.$get({ param: { orgId }, query: date ? { year: String(year), date } : { year: String(year) } }));
     },
   });
-  const accounts = useQuery({
-    queryKey: ["orgs", orgId, "accounts"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
-    },
-  });
+  const accounts = useAccounts(orgId);
 
   const refresh = () => setError(null);
   const confirm = useMutation({

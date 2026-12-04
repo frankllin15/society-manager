@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
+import { useAccounts } from "../queries";
 import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
@@ -13,17 +14,11 @@ import { useFeedback } from "../components/Feedback";
 export function AccountsPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/contas" });
-  const queryKey = ["orgs", orgId, "accounts"];
   const [draft, setDraft] = useState<AccountInput>({ name: "", kind: "bank" });
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const accounts = useQuery({
-    queryKey,
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
-    },
-  });
+  const accounts = useAccounts(orgId);
 
   const create = useMutation({
     mutationFn: async (json: AccountInput) => {

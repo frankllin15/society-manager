@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Check, HandCoins, Plus, Users, X } from "lucide-react";
+import { useAccounts } from "../queries";
 import { api, apiError, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
@@ -287,12 +288,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   const [amountText, setAmountText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const accounts = useQuery({
-    queryKey: ["orgs", orgId, "accounts"],
-    queryFn: async () => {
-      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
-    },
-  });
+  const accounts = useAccounts(orgId);
 
   const payers = partner ? [personId, partner] : [personId];
   // Mês só pode ser marcado se estiver em aberto para todos os pagantes.
