@@ -93,7 +93,7 @@ test("Aceites and inclusions wait for the Escrutínio to close and stop at the 2
 
   // Vencedor aguardando confirmação: a Mesa ainda pode incluir alguém para o caso de ele declinar.
   const pending = office({ candidacies: accepted("ana", "bia"), rounds: [closed(1, ["ana", "ana", "bia"])] });
-  expect(officeWorkflow(pending, free).include).toEqual({ ok: true, voters: [people[2], people[3]] });
+  expect(officeWorkflow(pending, free).include).toEqual({ ok: true, voters: people.slice(2) });
   expect(includeProblem(pending, { ...free, eligible: [] }, "caio")).toBe("Pessoa não elegível");
 
   const second = { ...pending, rounds: [...pending.rounds, closed(2, ["ana", "bia"])] };
