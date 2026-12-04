@@ -8,3 +8,4 @@ export const reportTextsSchema = z.object({
   goals: optionalLongText(20_000),
   closing: optionalLongText(20_000),
 });
+export type ReportTextsInput = z.infer<typeof reportTextsSchema>;
