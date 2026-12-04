@@ -35,7 +35,7 @@ import {
 import type { Tx } from "../platform/db";
 import type { TenantEnv } from "../platform/tenancy";
 import { electionStream } from "./live";
-import { addMandate, allowedYear } from "../board/mandates";
+import { addMandate, allowedYear } from "../board/board";
 
 // Situação de cada eleito para entrar na Diretoria do ano: só os "ok" são lançados.
 type BoardStatus = "ok" | "no_person" | "no_access" | "already_in_board" | "role_taken";
@@ -560,8 +560,7 @@ export const electionRoutes = new Hono<TenantEnv>()
       const ok = (await boardPreview(tx, e, year)).filter((r) => r.status === "ok");
       const users = ok.length ? await tx.select().from(schema.authUsers).where(inArray(schema.authUsers.id, ok.map((r) => r.userId!))) : [];
       for (const r of ok) {
-        const result = await addMandate(w, { user: users.find((u) => u.id === r.userId)!, role: r.role, year });
-        if ("error" in result) throw notice(`${r.name} já está na diretoria de ${year}`);
+        await addMandate(w, { user: users.find((u) => u.id === r.userId)!, role: r.role, year });
       }
       if (ok.length) await logEvent(tx, e, "registry", `Lançou na diretoria de ${year}: ${ok.map((r) => `${r.office} ${r.name}`).join(", ")}`, mandate.userId);
       return ok.length;
