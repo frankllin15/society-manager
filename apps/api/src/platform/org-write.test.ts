@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { orgWrite } from "./org-write";
-import { createFixture, sourceFiles } from "./test-fixture";
+import { createFixture, refusalOf, sourceFiles } from "./test-fixture";
 
 const f = createFixture();
 let org = "";
@@ -25,6 +25,14 @@ test("the Histórico entry carries the Sociedade and the user of the write", asy
   });
   const logs = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, account.id));
   expect(logs).toMatchObject([{ organizationId: org, userId: user, entity: "account", action: "create", before: null }]);
+});
+
+test("own refuses an id from another Sociedade and lets this one's (and empty ones) through", async () => {
+  const other = await f.org("Org vizinha");
+  const theirs = await f.person(other, "Pessoa de lá");
+  const ours = await f.person(org, "Pessoa daqui");
+  expect(await refusalOf(orgWrite(actor(), ({ own }) => own(schema.people, [ours.id, null, undefined])))).toBeNull();
+  expect(await refusalOf(orgWrite(actor(), ({ own }) => own(schema.people, [ours.id, theirs.id])))).toBe("invalid_reference");
 });
 
 test("an error inside the write undoes the change and its Histórico entry", async () => {

@@ -1,7 +1,8 @@
 import { schema } from "@sm/db";
 import type { AuditEntity } from "@sm/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, type Tx } from "./db";
+import { refuse } from "./refusal";
 
 // Toda escrita da Diretoria passa por orgWrite: transação, Sociedade e Histórico juntos (org-write.test.ts garante).
 
@@ -14,6 +15,9 @@ export interface AuditEntry {
 }
 
 /** Quem escreve: a Sociedade e o usuário (c.var das rotas). */
+/** Tabelas da Sociedade que o pedido pode apontar por id (conta, pessoa, atividade, verba). */
+type OrgTable = typeof schema.accounts | typeof schema.people | typeof schema.activities | typeof schema.councilGrants;
+
 export interface Actor {
   orgId: string;
   mandate: { userId: string };
@@ -28,6 +32,13 @@ export function scoped(tx: Tx, { orgId, userId }: { orgId: string; userId: strin
     /** Registra no Histórico, na mesma transação da alteração: nunca há mudança sem registro. */
     async audit(e: AuditEntry) {
       await tx.insert(schema.auditLogs).values({ ...e, organizationId: orgId, userId, before: e.before ?? null, after: e.after ?? null });
+    },
+    /** O id vem do cliente e não pode apontar para outra Sociedade: recusa (invalid_reference) se algum não for desta. Vazios são ignorados. */
+    async own(table: OrgTable, ids: (string | null | undefined)[]) {
+      const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+      if (!wanted.length) return;
+      const found = await tx.select({ id: table.id }).from(table).where(and(eq(table.organizationId, orgId), inArray(table.id, wanted)));
+      if (found.length !== wanted.length) throw refuse("invalid_reference", 400);
     },
   };
 }

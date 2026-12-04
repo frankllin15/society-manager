@@ -90,13 +90,10 @@ export async function updateActivity(actor: Actor, id: string, input: ActivityIn
 /** Troca a lista de presença inteira e o número de convidados. */
 export async function setAttendance(actor: Actor, id: string, { attendees, guestsCount }: AttendanceInput) {
   const personIds = [...new Set(attendees.map((a) => a.personId))];
-  await orgWrite(actor, async ({ tx, orgId, audit }) => {
+  await orgWrite(actor, async ({ tx, orgId, audit, own }) => {
     const [activity] = await tx.select().from(schema.activities).where(activityWhere(orgId, id));
     if (!activity) throw refuse("not_found", 404);
-    const known = personIds.length
-      ? await tx.select({ id: schema.people.id }).from(schema.people).where(and(eq(schema.people.organizationId, orgId), inArray(schema.people.id, personIds)))
-      : [];
-    if (known.length !== personIds.length) throw refuse("invalid_reference", 400);
+    await own(schema.people, personIds);
 
     const before = await tx.select().from(schema.activityAttendance).where(eq(schema.activityAttendance.activityId, id));
     await tx.delete(schema.activityAttendance).where(eq(schema.activityAttendance.activityId, id));

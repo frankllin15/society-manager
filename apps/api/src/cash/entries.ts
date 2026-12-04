@@ -45,7 +45,7 @@ export function withEntries<T>(actor: Actor, fn: (entries: Entries, w: OrgWrite)
 export type Entries = ReturnType<typeof entriesOf>;
 type Link = "grantId" | "activityId" | "personId";
 
-function entriesOf({ tx, orgId, audit }: OrgWrite) {
+function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
   const T = schema.entries;
   const log = (entityId: string, action: "create" | "update" | "delete", before: unknown, after: unknown) =>
     audit({ entity: "entry", entityId, action, before, after });
@@ -62,19 +62,12 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
     return row;
   }
 
-  // Conta, verba, atividade e pessoa precisam ser da mesma sociedade: o id vem do cliente e não pode apontar para outra.
+  // Conta, verba, atividade e pessoa precisam ser da mesma sociedade.
   async function assertReferences(input: Partial<Pick<EntryInput, "accountId" | Link>>) {
-    const checks = [
-      [schema.accounts, input.accountId],
-      [schema.councilGrants, input.grantId],
-      [schema.activities, input.activityId],
-      [schema.people, input.personId],
-    ] as const;
-    for (const [table, id] of checks) {
-      if (!id) continue;
-      const [row] = await tx.select({ id: table.id }).from(table).where(and(eq(table.organizationId, orgId), eq(table.id, id)));
-      if (!row) throw entryError("invalid_reference");
-    }
+    await own(schema.accounts, [input.accountId]);
+    await own(schema.councilGrants, [input.grantId]);
+    await own(schema.activities, [input.activityId]);
+    await own(schema.people, [input.personId]);
   }
 
   return {
