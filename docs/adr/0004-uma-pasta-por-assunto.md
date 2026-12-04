@@ -7,7 +7,7 @@ O que fica fora das pastas de assunto:
 - o que não é de assunto nenhum: `components/` no web, e `money`, `format` e `csv` no shared.
 
 Convenções dentro das pastas:
-- **API:** o adapter HTTP é `<nome>.routes.ts`, ao lado do módulo do assunto, e só exporta as suas rotas (um teste confere).
+- **API:** o adapter HTTP é `<nome>.routes.ts`, ao lado do module do assunto, e só exporta as suas rotas (um teste confere). `<nome>.routes.ts` chama `<nome>.ts`, onde ficam a consulta, a regra e a gravação (ADR 0005).
 - **Web:** cada pasta tem `routes.ts`, com as telas, a ajuda e os parâmetros de busca, e `help.ts`. O `router.tsx` só junta as rotas.
 - **Shared:** cada pasta tem `schemas.ts`, com o formato da entrada. O `index.ts` continua exportando tudo por `@sm/shared`.
 

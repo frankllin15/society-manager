@@ -5,7 +5,7 @@ Gestão de uma sociedade (associação): sócios, diretoria, caixa, contribuiç�
 ## Sociedade
 
 **Histórico**:
-Registro de quem criou, alterou ou excluiu o quê na **Sociedade**, e quando. Toda alteração feita pela Diretoria entra nele; voto não entra.
+Registro de quem criou, alterou ou excluiu o quê na **Sociedade**, e quando. Toda alteração feita pela Diretoria entra nele, exceto a condução da Eleição pela **Mesa**, que fica no registro da própria Eleição; voto não entra.
 _Avoid_: log, auditoria
 
 ## Caixa
