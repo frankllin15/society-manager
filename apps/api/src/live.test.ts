@@ -1,4 +1,3 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
@@ -20,8 +19,7 @@ beforeAll(async () => {
   otherOrg = await f.org("Outra ao vivo");
   president = await f.user(org, "president");
   outsider = await f.user(otherOrg, "president");
-  const people = await db.insert(schema.people).values(["Ana", "Bia", "Caio"].map((fullName) => ({ organizationId: org, fullName }))).returning();
-  await db.insert(schema.memberships).values(people.map((p) => ({ organizationId: org, personId: p.id, type: "active" as const, enrolledAt: "2020-01-01" })));
+  for (const name of ["Ana", "Bia", "Caio"]) await f.person(org, name, { membership: { type: "active", since: "2020-01-01" } });
   const res = await f.request(`/api/orgs/${org}/elections`, president, { method: "POST", body: { name: "Ao vivo", referenceDate: "2026-01-31" } });
   electionId = ((await res.json()) as { id: string }).id;
   const v = (await (await f.request(`/api/orgs/${org}/elections/${electionId}/voters`, president)).json()) as { voters: { id: string; code: string }[] };

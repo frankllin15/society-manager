@@ -13,10 +13,8 @@ beforeAll(async () => {
   orgA = await f.org("Org A");
   orgB = await f.org("Org B");
   user = await f.user(orgA, "treasurer");
-  await db.insert(schema.accounts).values([
-    { organizationId: orgA, name: "Conta A", kind: "bank" },
-    { organizationId: orgB, name: "Conta B", kind: "bank" },
-  ]);
+  await f.account(orgA, { name: "Conta A" });
+  await f.account(orgB, { name: "Conta B" });
 });
 afterAll(() => f.cleanup());
 

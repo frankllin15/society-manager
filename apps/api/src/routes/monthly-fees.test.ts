@@ -1,6 +1,4 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { db } from "../db";
 import { createFixture } from "../test-fixture";
 
 const f = createFixture();
@@ -21,22 +19,10 @@ type Grid = {
 beforeAll(async () => {
   org = await f.org("Org");
   treasurer = await f.user(org, "treasurer");
-  const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  account = acc!.id;
-  const people = await db
-    .insert(schema.people)
-    .values([
-      { organizationId: org, fullName: "Israel Rangel" },
-      { organizationId: org, fullName: "Ingrid Rangel" },
-      { organizationId: org, fullName: "Cooperador Teste" },
-    ])
-    .returning();
-  [israel, ingrid, cooperator] = people.map((p) => p.id) as [string, string, string];
-  await db.insert(schema.memberships).values([
-    { organizationId: org, personId: israel, type: "active", enrolledAt: "2020-01-01" },
-    { organizationId: org, personId: ingrid, type: "active", enrolledAt: "2025-03-01" },
-    { organizationId: org, personId: cooperator, type: "cooperating", enrolledAt: "2020-01-01" },
-  ]);
+  account = (await f.account(org, { name: "Nubank" })).id;
+  israel = (await f.person(org, "Israel Rangel", { membership: { type: "active", since: "2020-01-01" } })).id;
+  ingrid = (await f.person(org, "Ingrid Rangel", { membership: { type: "active", since: "2025-03-01" } })).id;
+  cooperator = (await f.person(org, "Cooperador Teste", { membership: { type: "cooperating", since: "2020-01-01" } })).id;
 });
 afterAll(() => f.cleanup());
 

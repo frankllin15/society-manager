@@ -31,20 +31,10 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   secretary = await f.user(org, "first_secretary");
   outsider = await f.user(otherOrg, "president");
-  const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  account = acc!.id;
-  const [m, v] = await db
-    .insert(schema.people)
-    .values([
-      { organizationId: org, fullName: "Sócio Teste" },
-      { organizationId: org, fullName: "Visitante Teste" },
-    ])
-    .returning();
-  member = m!.id;
-  visitor = v!.id;
-  await db.insert(schema.memberships).values({ organizationId: org, personId: member, type: "active", enrolledAt: "2020-01-01" });
-  const [fp] = await db.insert(schema.people).values({ organizationId: otherOrg, fullName: "De Outra Sociedade" }).returning();
-  foreignPerson = fp!.id;
+  account = (await f.account(org, { name: "Nubank" })).id;
+  member = (await f.person(org, "Sócio Teste", { membership: { type: "active", since: "2020-01-01" } })).id;
+  visitor = (await f.person(org, "Visitante Teste")).id;
+  foreignPerson = (await f.person(otherOrg, "De Outra Sociedade")).id;
 
   const res = await f.request(url(), secretary, {
     method: "POST",
@@ -87,8 +77,7 @@ test("attendance records members and non-members, with role and status on the da
 });
 
 test("the Rol on the activity day marks who was a Sócio then, not who is one now", async () => {
-  const [late] = await db.insert(schema.people).values({ organizationId: org, fullName: "Sócio Novo" }).returning();
-  await db.insert(schema.memberships).values({ organizationId: org, personId: late!.id, type: "cooperating", enrolledAt: "2026-03-10" });
+  await f.person(org, "Sócio Novo", { membership: { type: "cooperating", since: "2026-03-10" } });
   const { memberTypes } = (await (await f.request(url(`/${plenaria}`), secretary)).json()) as { memberTypes: Record<string, string> };
   expect(memberTypes).toEqual({ [member]: "active" });
 });

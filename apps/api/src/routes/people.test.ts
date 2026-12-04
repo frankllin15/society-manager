@@ -182,16 +182,14 @@ test("removing a person: only without money in the Caixa, and what is only their
   expect((await f.request(`/api/orgs/${org}/people/${dup.id}`, secretary)).status).toBe(404);
 
   const payer = await createPerson({ fullName: "Pessoa Com Lançamento" });
-  const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Caixa teste", kind: "cash" }).returning();
-  await db.insert(schema.entries).values({ organizationId: org, accountId: account!.id, date: "2026-03-01", direction: "in", category: "donation", amount: 1000, description: "Oferta", personId: payer.id });
-  const [tx] = await db.select().from(schema.entries).where(eq(schema.entries.personId, payer.id));
+  const tx = await f.entry(org, { date: "2026-03-01", description: "Oferta", personId: payer.id });
   const res = await f.request(`/api/orgs/${org}/people/${payer.id}`, secretary, { method: "DELETE" });
   expect(res.status).toBe(409);
   expect(((await res.json()) as { error: string }).error).toBe("person_has_money");
 
   // Depois de excluir o lançamento no Caixa, o cadastro pode ser removido; o lançamento excluído perde a ligação.
-  await db.update(schema.entries).set({ deletedAt: new Date() }).where(eq(schema.entries.id, tx!.id));
+  await db.update(schema.entries).set({ deletedAt: new Date() }).where(eq(schema.entries.id, tx.id));
   expect((await f.request(`/api/orgs/${org}/people/${payer.id}`, secretary, { method: "DELETE" })).status).toBe(200);
-  const [kept] = await db.select().from(schema.entries).where(eq(schema.entries.id, tx!.id));
+  const [kept] = await db.select().from(schema.entries).where(eq(schema.entries.id, tx.id));
   expect(kept).toMatchObject({ personId: null });
 });

@@ -18,18 +18,10 @@ beforeAll(async () => {
   org = await f.org("Org");
   otherOrg = await f.org("Other");
   treasurer = await f.user(org, "treasurer");
-  const [own, foreign] = await db
-    .insert(schema.accounts)
-    .values([
-      { organizationId: org, name: "Nubank", kind: "bank" },
-      { organizationId: otherOrg, name: "Alheia", kind: "bank" },
-    ])
-    .returning();
-  account = own!.id;
-  foreignAccount = foreign!.id;
-  const [person] = await db.insert(schema.people).values({ organizationId: otherOrg, fullName: "Pessoa de Outra Sociedade" }).returning();
-  foreignPerson = person!.id;
-  await db.insert(schema.socialYears).values({ organizationId: org, year: 2025, monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 200, openingBalance: 210_633 });
+  account = (await f.account(org, { name: "Nubank" })).id;
+  foreignAccount = (await f.account(otherOrg, { name: "Alheia" })).id;
+  foreignPerson = (await f.person(otherOrg, "Pessoa de Outra Sociedade")).id;
+  await f.yearParams(org, 2025, { openingBalance: 210_633 });
 });
 afterAll(() => f.cleanup());
 
@@ -90,8 +82,7 @@ describe("transfers", () => {
     ((await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { rows: (Leg & { deletedAt: string | null })[] }).rows.filter((r) => r.transferId);
 
   beforeAll(async () => {
-    const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Espécie", kind: "cash" }).returning();
-    cash = acc!.id;
+    cash = (await f.account(org, { name: "Espécie", kind: "cash" })).id;
   });
 
   test("creates two linked legs and refuses the same account or a foreign one", async () => {

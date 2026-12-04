@@ -19,8 +19,7 @@ const url = (path: string) => `/api/orgs/${org}${path}`;
 beforeAll(async () => {
   org = await f.org("Org");
   treasurer = await f.user(org, "treasurer");
-  const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  account = acc!.id;
+  account = (await f.account(org, { name: "Nubank" })).id;
   const [g] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2026, purpose: "Acampamento", approvedAmount: 300_000 }).returning();
   grant = g!.id;
   const [a] = await db.insert(schema.activities).values({ organizationId: org, title: "Acampamento", startDate: "2026-04-30" }).returning();
@@ -73,9 +72,9 @@ test("the activity shows where the money came from", async () => {
 });
 
 test("transfers, monthly fees and closed months cannot be split", async () => {
-  const [cash] = await db.insert(schema.accounts).values({ organizationId: org, name: "Espécie", kind: "cash" }).returning();
+  const cash = await f.account(org, { name: "Espécie", kind: "cash" });
   const legs = (await (
-    await f.request(url("/entries/transfer"), treasurer, { method: "POST", body: { date: "2026-05-02", fromAccountId: cash!.id, toAccountId: account, amount: 1_000 } })
+    await f.request(url("/entries/transfer"), treasurer, { method: "POST", body: { date: "2026-05-02", fromAccountId: cash.id, toAccountId: account, amount: 1_000 } })
   ).json()) as Row[];
   expect((await split(legs[0]!.id, [{ amount: 500 }, { amount: 500 }])).status).toBe(400);
 

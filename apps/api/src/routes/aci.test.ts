@@ -30,29 +30,19 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   secretary = await f.user(org, "first_secretary");
   outsider = await f.user(otherOrg, "president");
-  const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  account = acc!.id;
-  await db.insert(schema.socialYears).values({ organizationId: org, year: 2025, monthlyFee: 1_000, minimumWage: 162_100, duesRateBps: 200, openingBalance: 100_000 });
+  account = (await f.account(org, { name: "Nubank" })).id;
+  await f.yearParams(org, 2025, { minimumWage: 162_100, openingBalance: 100_000 });
 
   // 3 ativos (2 pagaram algo no ano), 1 cooperador que pagou por engano não conta, 1 desligado antes da data.
-  const people = await db
-    .insert(schema.people)
-    .values(["Ativo Pagou A", "Ativo Pagou B", "Ativo Sem Pagar", "Cooperador", "Desligado"].map((fullName) => ({ organizationId: org, fullName })))
-    .returning();
-  const [a, b, c, coop, gone] = people.map((p) => p.id) as [string, string, string, string, string];
-  await db.insert(schema.memberships).values([
-    { organizationId: org, personId: a, type: "active", enrolledAt: "2020-01-01" },
-    { organizationId: org, personId: b, type: "active", enrolledAt: "2020-01-01" },
-    { organizationId: org, personId: c, type: "active", enrolledAt: "2025-03-01" },
-    { organizationId: org, personId: coop, type: "cooperating", enrolledAt: "2020-01-01" },
-    { organizationId: org, personId: gone, type: "active", enrolledAt: "2020-01-01", leftAt: "2025-08-01" },
-  ]);
-  const [fee] = await db
-    .insert(schema.entries)
-    .values({ organizationId: org, accountId: account, date: "2025-03-10", direction: "in", category: "monthly_fee", amount: 3_000, description: "Mensalidades" })
-    .returning();
+  const member = async (name: string, membership: { type: "active" | "cooperating"; since: string; leftAt?: string }) => (await f.person(org, name, { membership })).id;
+  const a = await member("Ativo Pagou A", { type: "active", since: "2020-01-01" });
+  const b = await member("Ativo Pagou B", { type: "active", since: "2020-01-01" });
+  await member("Ativo Sem Pagar", { type: "active", since: "2025-03-01" });
+  const coop = await member("Cooperador", { type: "cooperating", since: "2020-01-01" });
+  const gone = await member("Desligado", { type: "active", since: "2020-01-01", leftAt: "2025-08-01" });
+  const fee = await f.entry(org, { accountId: account, date: "2025-03-10", category: "monthly_fee", amount: 3_000, description: "Mensalidades" });
   await db.insert(schema.feeCoverages).values(
-    [a, b, coop, gone].map((personId) => ({ organizationId: org, entryId: fee!.id, personId, year: 2025, month: 3 })),
+    [a, b, coop, gone].map((personId) => ({ organizationId: org, entryId: fee.id, personId, year: 2025, month: 3 })),
   );
 });
 afterAll(() => f.cleanup());

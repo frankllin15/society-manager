@@ -10,7 +10,6 @@ let org = "";
 let otherOrg = "";
 let member = "";
 let memberUser = "";
-let otherPerson = "";
 
 const year = new Date().getFullYear();
 const get = (path: string, user = memberUser) => f.request(`/api/me/member${path}`, user);
@@ -20,19 +19,9 @@ beforeAll(async () => {
   otherOrg = await f.org("Outra");
   memberUser = `member-${tag}`;
   await db.insert(schema.authUsers).values({ id: memberUser, name: "Sócia", email: `Socia-${tag}@Test.Local` });
-  const [p, o] = await db
-    .insert(schema.people)
-    .values([
-      { organizationId: org, fullName: "Sócia Teste", email: `socia-${tag}@test.local`, phone: "(84) 90000-0000" },
-      { organizationId: org, fullName: "Outro Sócio", email: `outro-${tag}@test.local` },
-    ])
-    .returning();
-  member = p!.id;
-  otherPerson = o!.id;
-  await db.insert(schema.memberships).values([
-    { organizationId: org, personId: member, type: "active", enrolledAt: `${year - 1}-01-01` },
-    { organizationId: org, personId: otherPerson, type: "active", enrolledAt: `${year - 1}-01-01` },
-  ]);
+  const membership = { type: "active" as const, since: `${year - 1}-01-01` };
+  member = (await f.person(org, "Sócia Teste", { email: `socia-${tag}@test.local`, phone: "(84) 90000-0000", membership })).id;
+  await f.person(org, "Outro Sócio", { email: `outro-${tag}@test.local`, membership });
   await db.insert(schema.activities).values([
     { organizationId: org, title: "Próxima plenária", startDate: `${year + 1}-02-01` },
     { organizationId: org, title: "Plenária passada", startDate: `${year - 1}-02-01` },

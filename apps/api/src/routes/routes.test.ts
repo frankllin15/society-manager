@@ -62,9 +62,9 @@ test("any board member creates and renames an account, with audit", async () => 
 });
 
 test("cannot edit an account of another organization through its own org route", async () => {
-  const [foreign] = await db.insert(schema.accounts).values({ organizationId: otherOrg, name: "Alheia", kind: "cash" }).returning();
-  const res = await f.request(`/api/orgs/${org}/accounts/${foreign!.id}`, president, { method: "PATCH", body: { name: "x" } });
+  const foreign = await f.account(otherOrg, { name: "Alheia", kind: "cash" });
+  const res = await f.request(`/api/orgs/${org}/accounts/${foreign.id}`, president, { method: "PATCH", body: { name: "x" } });
   expect(res.status).toBe(404);
-  const [still] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, foreign!.id));
+  const [still] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, foreign.id));
   expect(still!.name).toBe("Alheia");
 });

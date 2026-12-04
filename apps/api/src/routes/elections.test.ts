@@ -16,17 +16,10 @@ beforeAll(async () => {
   otherOrg = await f.org("Outra");
   president = await f.user(org, "president");
   outsider = await f.user(otherOrg, "president");
-  const people = await db
-    .insert(schema.people)
-    .values([...names, "Cooperador", "Novato"].map((fullName) => ({ organizationId: org, fullName })))
-    .returning();
-  const byName = new Map(people.map((p) => [p.fullName, p.id]));
-  await db.insert(schema.memberships).values([
-    ...names.map((n) => ({ organizationId: org, personId: byName.get(n)!, type: "active" as const, enrolledAt: "2020-01-01" })),
-    { organizationId: org, personId: byName.get("Cooperador")!, type: "cooperating" as const, enrolledAt: "2020-01-01" },
-    // Arrolado depois da data de referência: só entra se a data mudar.
-    { organizationId: org, personId: byName.get("Novato")!, type: "active" as const, enrolledAt: "2026-06-01" },
-  ]);
+  for (const name of names) await f.person(org, name, { membership: { type: "active", since: "2020-01-01" } });
+  await f.person(org, "Cooperador", { membership: { type: "cooperating", since: "2020-01-01" } });
+  // Arrolado depois da data de referência: só entra se a data mudar.
+  await f.person(org, "Novato", { membership: { type: "active", since: "2026-06-01" } });
 });
 afterAll(() => f.cleanup());
 

@@ -24,22 +24,12 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   secretary = await f.user(org, "second_secretary");
   outsider = await f.user(otherOrg, "president");
-  const [b, c] = await db
-    .insert(schema.accounts)
-    .values([
-      { organizationId: org, name: "Nubank", kind: "bank" },
-      { organizationId: org, name: "Espécie", kind: "cash" },
-    ])
-    .returning();
-  bank = b!.id;
-  cash = c!.id;
-  const [m, a] = await db
-    .insert(schema.entries)
-    .values([
-      { organizationId: org, accountId: bank, date: "2025-03-10", direction: "out", ...entry, category: "purchase" },
-      { organizationId: org, accountId: bank, date: "2025-04-10", direction: "out", ...entry, category: "purchase" },
-    ])
-    .returning();
+  bank = (await f.account(org, { name: "Nubank" })).id;
+  cash = (await f.account(org, { name: "Espécie", kind: "cash" })).id;
+  const [m, a] = await f.entries(org, [
+    { accountId: bank, date: "2025-03-10", ...entry, category: "purchase" },
+    { accountId: bank, date: "2025-04-10", ...entry, category: "purchase" },
+  ]);
   marchEntry = m!.id;
   aprilEntry = a!.id;
   expect((await close(3)).status).toBe(201);
@@ -74,11 +64,10 @@ test("an entry cannot be moved into or out of a closed month", async () => {
 });
 
 test("a fee payment dated in a closed month is refused", async () => {
-  const [person] = await db.insert(schema.people).values({ organizationId: org, fullName: "Sócia Teste" }).returning();
-  await db.insert(schema.memberships).values({ organizationId: org, personId: person!.id, type: "active", enrolledAt: "2025-01-01" });
+  const person = await f.person(org, "Sócia Teste", { membership: { type: "active", since: "2025-01-01" } });
   const pay = await f.request(url("/monthly-fees"), secretary, {
     method: "POST",
-    body: { date: "2025-03-15", accountId: bank, amount: 1_000, year: 2025, coverages: [{ personId: person!.id, months: [3] }] },
+    body: { date: "2025-03-15", accountId: bank, amount: 1_000, year: 2025, coverages: [{ personId: person.id, months: [3] }] },
   });
   expect(pay.status).toBe(409);
 });

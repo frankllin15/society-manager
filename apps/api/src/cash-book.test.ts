@@ -1,6 +1,4 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { db } from "./db";
 import { cashBook } from "./cash-book";
 import { createFixture } from "./test-fixture";
 
@@ -13,30 +11,21 @@ let cash = "";
 beforeAll(async () => {
   org = await f.org("Org caixa");
   other = await f.org("Outra");
-  const [b, c, o] = await db
-    .insert(schema.accounts)
-    .values([
-      { organizationId: org, name: "Banco", kind: "bank" },
-      { organizationId: org, name: "Espécie", kind: "cash" },
-      { organizationId: other, name: "Banco", kind: "bank" },
-    ])
-    .returning();
-  bank = b!.id;
-  cash = c!.id;
-  await db.insert(schema.socialYears).values({ organizationId: org, year: 2024, monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 200, openingBalance: 50_000 });
+  bank = (await f.account(org)).id;
+  cash = (await f.account(org, { name: "Espécie", kind: "cash" })).id;
+  await f.yearParams(org, 2024, { openingBalance: 50_000 });
   const transferId = crypto.randomUUID();
-  const entry = (date: string, category: string, direction: "in" | "out", amount: number, more = {}) => ({ organizationId: org, accountId: bank, date, description: category, category: category as "donation", direction, amount, ...more });
-  await db.insert(schema.entries).values([
-    entry("2024-01-10", "donation", "in", 10_000),
-    entry("2024-02-05", "purchase", "out", 3_000),
-    entry("2024-02-06", "donation", "in", 2_000, { thirdParty: true }),
-    entry("2024-03-01", "transfer_out", "out", 4_000, { transferId }),
-    entry("2024-03-01", "transfer_in", "in", 4_000, { accountId: cash, transferId }),
-    entry("2024-04-01", "purchase", "out", 9_999, { deletedAt: new Date() }),
-    entry("2024-11-20", "purchase", "out", 1_000),
-    entry("2023-12-31", "donation", "in", 7_777),
-    { ...entry("2024-01-10", "donation", "in", 5_555), organizationId: other, accountId: o!.id },
+  await f.entries(org, [
+    { date: "2024-01-10", category: "donation", amount: 10_000, accountId: bank },
+    { date: "2024-02-05", category: "purchase", amount: 3_000, accountId: bank },
+    { date: "2024-02-06", category: "donation", amount: 2_000, accountId: bank, thirdParty: true },
+    { date: "2024-03-01", category: "transfer_out", amount: 4_000, accountId: bank, transferId },
+    { date: "2024-03-01", category: "transfer_in", amount: 4_000, accountId: cash, transferId },
+    { date: "2024-04-01", category: "purchase", amount: 9_999, accountId: bank, deletedAt: new Date() },
+    { date: "2024-11-20", category: "purchase", amount: 1_000, accountId: bank },
+    { date: "2023-12-31", category: "donation", amount: 7_777, accountId: bank },
   ]);
+  await f.entry(other, { date: "2024-01-10", amount: 5_555 });
 });
 afterAll(() => f.cleanup());
 

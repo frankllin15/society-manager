@@ -22,20 +22,14 @@ beforeAll(async () => {
   empty = await f.org("Nova");
   user = await f.user(org, "treasurer");
   emptyPresident = await f.user(empty, "president");
-  await db.insert(schema.socialYears).values({ organizationId: org, year, feeModel: "monthly", monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 300, openingBalance: 10_000 });
-  const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Banco", kind: "bank" }).returning();
-  const [person] = await db.insert(schema.people).values({ organizationId: org, fullName: "Sócio Atrasado" }).returning();
-  await db.insert(schema.memberships).values({ organizationId: org, personId: person!.id, type: "active", enrolledAt: `${year - 1}-01-01` });
-  const base = { organizationId: org, accountId: account!.id, description: "x" };
-  const [, withReceipt] = await db
-    .insert(schema.entries)
-    .values([
-      { ...base, date: `${year}-02-10`, direction: "in", category: "donation", amount: 5_000 },
-      { ...base, date: `${year}-03-10`, direction: "out", category: "purchase", amount: 2_000 },
-      { ...base, date: `${year}-04-10`, direction: "out", category: "purchase", amount: 1_000 },
-      { ...base, date: `${year}-05-10`, direction: "out", category: "purchase", amount: 9_999, deletedAt: new Date() },
-    ])
-    .returning();
+  await f.yearParams(org, year, { duesRateBps: 300, openingBalance: 10_000 });
+  await f.person(org, "Sócio Atrasado", { membership: { type: "active", since: `${year - 1}-01-01` } });
+  const [, withReceipt] = await f.entries(org, [
+    { date: `${year}-02-10`, category: "donation", amount: 5_000 },
+    { date: `${year}-03-10`, category: "purchase", amount: 2_000 },
+    { date: `${year}-04-10`, category: "purchase", amount: 1_000 },
+    { date: `${year}-05-10`, category: "purchase", amount: 9_999, deletedAt: new Date() },
+  ]);
   await db.insert(schema.attachments).values({ organizationId: org, entryId: withReceipt!.id, provider: "local", ref: "x", fileName: "nota.pdf", createdBy: user });
   await db.insert(schema.monthClosings).values({ organizationId: org, year, month: 1, closedBy: user });
   await db.insert(schema.registrationRequests).values([
@@ -75,13 +69,11 @@ test("in the current year, an entry dated in the future counts neither in the Sa
   const thisYear = new Date().getFullYear();
   const now = await f.org("Painel hoje");
   const treasurer = await f.user(now, "treasurer");
-  await db.insert(schema.socialYears).values({ organizationId: now, year: thisYear, feeModel: "monthly", monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 300, openingBalance: 10_000 });
-  const [account] = await db.insert(schema.accounts).values({ organizationId: now, name: "Banco", kind: "bank" }).returning();
+  await f.yearParams(now, thisYear, { duesRateBps: 300, openingBalance: 10_000 });
   const later = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-  const base = { organizationId: now, accountId: account!.id, description: "x", category: "purchase" as const, direction: "out" as const };
-  await db.insert(schema.entries).values([
-    { ...base, date: `${thisYear}-01-01`, amount: 1_000 },
-    { ...base, date: later, amount: 3_000 },
+  await f.entries(now, [
+    { date: `${thisYear}-01-01`, category: "purchase", amount: 1_000 },
+    { date: later, category: "purchase", amount: 3_000 },
   ]);
   const d = (await (await f.request(`/api/orgs/${now}/dashboard?year=${thisYear}`, treasurer)).json()) as Dashboard;
   expect(d.numbers).toMatchObject({ balance: 9_000, expense: 1_000 });

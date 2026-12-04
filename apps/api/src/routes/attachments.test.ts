@@ -20,12 +20,7 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   treasurer = await f.user(org, "treasurer");
   outsider = await f.user(otherOrg, "treasurer");
-  const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  const [tx] = await db
-    .insert(schema.entries)
-    .values({ organizationId: org, accountId: account!.id, date: "2025-06-28", direction: "out", category: "purchase", amount: 43_345, description: "Churrasco aniversário" })
-    .returning();
-  entryId = tx!.id;
+  entryId = (await f.entry(org, { date: "2025-06-28", category: "purchase", amount: 43_345, description: "Churrasco aniversário" })).id;
 });
 afterAll(async () => {
   // Remove do disco o que algum teste deixou para trás.

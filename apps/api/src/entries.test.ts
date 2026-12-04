@@ -27,8 +27,7 @@ async function waitForLockWait() {
 beforeAll(async () => {
   org = await f.org("Org");
   user = await f.user(org, "treasurer");
-  const [b] = await db.insert(schema.accounts).values({ organizationId: org, name: "Banco", kind: "bank" }).returning();
-  bank = b!.id;
+  bank = (await f.account(org)).id;
 });
 afterAll(() => f.cleanup());
 

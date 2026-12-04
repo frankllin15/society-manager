@@ -1,6 +1,4 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { db } from "../db";
 import { createFixture } from "../test-fixture";
 
 const f = createFixture();
@@ -17,18 +15,13 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   treasurer = await f.user(org, "treasurer");
   outsider = await f.user(otherOrg, "president");
-  const [cash, bank] = await db
-    .insert(schema.accounts)
-    .values([
-      { organizationId: org, name: "Espécie", kind: "cash" },
-      { organizationId: org, name: "Nubank", kind: "bank" },
-    ])
-    .returning();
+  const cash = await f.account(org, { name: "Espécie", kind: "cash" });
+  const bank = await f.account(org, { name: "Nubank" });
   // Uma transferência grava dois registros na mesma transação, com o mesmo instante.
   for (const amount of [1_000, 2_000, 3_000]) {
     await f.request(`/api/orgs/${org}/entries/transfer`, treasurer, {
       method: "POST",
-      body: { date: "2026-05-02", fromAccountId: cash!.id, toAccountId: bank!.id, amount },
+      body: { date: "2026-05-02", fromAccountId: cash.id, toAccountId: bank.id, amount },
     });
   }
   await f.request(`/api/orgs/${org}/accounts`, treasurer, { method: "POST", body: { name: "Caixinha", kind: "cash" } });

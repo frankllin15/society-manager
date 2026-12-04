@@ -24,8 +24,7 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   treasurer = await f.user(org, "treasurer");
   outsider = await f.user(otherOrg, "president");
-  const [acc] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  account = acc!.id;
+  account = (await f.account(org, { name: "Nubank" })).id;
   const res = await f.request(url(), treasurer, { method: "POST", body: { year: 2026, purpose: "Acampamento com a UPA", approvedAmount: 500_000, approvedOn: "2026-03-15" } });
   expect(res.status).toBe(201);
   grant = ((await res.json()) as { id: string }).id;

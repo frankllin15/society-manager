@@ -48,12 +48,7 @@ beforeAll(async () => {
   otherOrg = await f.org("Outra");
   treasurer = await f.user(org, "treasurer");
   outsider = await f.user(otherOrg, "treasurer");
-  const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  const [tx] = await db
-    .insert(schema.entries)
-    .values({ organizationId: org, accountId: account!.id, date: "2025-06-28", direction: "out", category: "purchase", amount: 1000, description: "Bolo" })
-    .returning();
-  entryId = tx!.id;
+  entryId = (await f.entry(org, { date: "2025-06-28", category: "purchase", description: "Bolo" })).id;
 });
 afterAll(async () => {
   globalThis.fetch = realFetch;

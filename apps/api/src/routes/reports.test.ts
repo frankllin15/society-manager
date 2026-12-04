@@ -1,6 +1,5 @@
 import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { createFixture } from "../test-fixture";
 
@@ -33,23 +32,12 @@ beforeAll(async () => {
   outsider = await f.user(otherOrg, "president");
   await f.user(org, "president", 2027);
 
-  const [account] = await db.insert(schema.accounts).values({ organizationId: org, name: "Nubank", kind: "bank" }).returning();
-  await db.insert(schema.socialYears).values({ organizationId: org, year: 2026, monthlyFee: 1_000, minimumWage: 162_100, duesRateBps: 200, openingBalance: 19_640 });
-  const people = await db
-    .insert(schema.people)
-    .values([
-      { organizationId: org, fullName: "Ana Sócia", sex: "female", birthDate: "2001-10-17" },
-      { organizationId: org, fullName: "Bruno Cooperador", sex: "male" },
-      { organizationId: org, fullName: "Carla Entrou em Novembro", sex: "female" },
-      { organizationId: org, fullName: "Visitante" },
-    ])
-    .returning();
-  const [ana, bruno, carla, visitor] = people.map((p) => p.id) as [string, string, string, string];
-  await db.insert(schema.memberships).values([
-    { organizationId: org, personId: ana, type: "active", enrolledAt: "2020-01-01" },
-    { organizationId: org, personId: bruno, type: "cooperating", enrolledAt: "2020-01-01" },
-    { organizationId: org, personId: carla, type: "active", enrolledAt: "2026-11-01" },
-  ]);
+  await f.account(org, { name: "Nubank" });
+  await f.yearParams(org, 2026, { minimumWage: 162_100, openingBalance: 19_640 });
+  const ana = (await f.person(org, "Ana Sócia", { sex: "female", birthDate: "2001-10-17", membership: { type: "active", since: "2020-01-01" } })).id;
+  await f.person(org, "Bruno Cooperador", { sex: "male", membership: { type: "cooperating", since: "2020-01-01" } });
+  await f.person(org, "Carla Entrou em Novembro", { sex: "female", membership: { type: "active", since: "2026-11-01" } });
+  const visitor = (await f.person(org, "Visitante")).id;
   const [plenaria] = await db
     .insert(schema.activities)
     .values([
@@ -61,10 +49,10 @@ beforeAll(async () => {
     { organizationId: org, activityId: plenaria!.id, personId: ana, role: "speaker" },
     { organizationId: org, activityId: plenaria!.id, personId: visitor, role: "participant" },
   ]);
-  await db.insert(schema.entries).values([
-    { organizationId: org, accountId: account!.id, date: "2026-02-28", direction: "out", category: "event_expense", amount: 40_000, description: "Churrasco" },
-    { organizationId: org, accountId: account!.id, date: "2026-03-10", direction: "in", category: "council_grant", amount: 50_000, description: "Verba" },
-    { organizationId: org, accountId: account!.id, date: "2026-12-01", direction: "out", category: "purchase", amount: 9_999, description: "Depois do corte" },
+  await f.entries(org, [
+    { date: "2026-02-28", category: "event_expense", amount: 40_000, description: "Churrasco" },
+    { date: "2026-03-10", category: "council_grant", amount: 50_000, description: "Verba" },
+    { date: "2026-12-01", category: "purchase", amount: 9_999, description: "Depois do corte" },
   ]);
 });
 afterAll(() => f.cleanup());
@@ -107,10 +95,9 @@ test("another society cannot read the report", async () => {
 
 test("council grants show their execution up to the cut-off date", async () => {
   const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2026, purpose: "Eventos", approvedAmount: 300_000 }).returning();
-  const [account] = await db.select().from(schema.accounts).where(eq(schema.accounts.organizationId, org));
-  await db.insert(schema.entries).values([
-    { organizationId: org, accountId: account!.id, date: "2026-04-01", direction: "in", category: "council_grant", amount: 100_000, description: "Verba", grantId: grant!.id },
-    { organizationId: org, accountId: account!.id, date: "2026-11-20", direction: "out", category: "purchase", amount: 30_000, description: "Depois do corte", grantId: grant!.id },
+  await f.entries(org, [
+    { date: "2026-04-01", category: "council_grant", amount: 100_000, description: "Verba", grantId: grant!.id },
+    { date: "2026-11-20", category: "purchase", amount: 30_000, description: "Depois do corte", grantId: grant!.id },
   ]);
   const r = (await (await report()).json()) as Report & { grants: { purpose: string; execution: { received: number; spent: number; toReceive: number } }[] };
   expect(r.grants).toEqual([expect.objectContaining({ purpose: "Eventos", execution: expect.objectContaining({ received: 100_000, spent: 0, toReceive: 200_000 }) })]);
