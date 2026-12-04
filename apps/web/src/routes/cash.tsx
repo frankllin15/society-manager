@@ -5,7 +5,6 @@ import {
   NONE,
   type CashFilters,
   parseBRL,
-  runningBalances,
   summarize,
   today,
   categoryProblem,
@@ -186,7 +185,7 @@ export function CashPage() {
   const grantName = new Map(grantOptions.map((g) => [g.value, g.label]));
 
   const all = book.data.rows;
-  const balances = runningBalances(book.data.openingBalance ?? 0, all);
+  const balances = all.map((r) => r.balance);
   const inMonth = (date: string) => month === -1 || Number(date.slice(5, 7)) - 1 === month;
   const indexes = all.map((_, i) => i).filter((i) => inMonth(all[i]!.date));
   const filtering = Object.values(filters).some(Boolean);
