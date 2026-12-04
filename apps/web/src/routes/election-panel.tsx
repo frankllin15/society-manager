@@ -1,4 +1,4 @@
-import { absoluteMajority, boardDecides, electionRuleLabels, pct, plural } from "@sm/shared";
+import { electionRuleLabels, pct, plural } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
@@ -104,7 +104,7 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
     if (!s.offices.length) return info("Cadastre os cargos na aba Cadastro.");
     if (!focus) return info(s.offices.some((o) => o.mandateRole) ? "Todos os cargos estão preenchidos. Lance os eleitos na Diretoria, abaixo, e confira o Relatório." : "Todos os cargos estão preenchidos. Confira o Relatório.");
     const office = focus;
-    const next = nextAction(s, office);
+    const next = nextAction(office);
     // Confirmar o eleito não depende de presentes; abrir etapa sem ninguém, sim.
     if (s.quorum.present === 0 && next.kind !== "elect") return info("Ninguém credenciado ainda. Entregue os códigos: ao entrar com o código, a pessoa fica presente.");
     const picked = next.kind === "elect" ? next.candidates.find((c) => c.id === pick) : undefined;
@@ -207,32 +207,29 @@ type Next =
   | { kind: "round"; number: number; title: string; hint: string }
   | { kind: "elect"; candidates: { id: string; name: string }[]; title: string; hint: string };
 
-// Mesmas regras da API: indicações → aceites → até 3 escrutínios → eleito.
-function nextAction(s: ElectionState, o: ElectionOffice): Next {
-  const last = o.rounds.at(-1);
-  const r = last?.result;
-  if (o.maxNominations > 0 && !o.nominationStatus) return { kind: "nominations", title: "indicações", hint: "Os presentes indicam nomes pelo celular. Depois, a mesa registra quem aceitou." };
-  const decided = !!last && !!r && (!!r.elected || boardDecides(r, o.rule, last.number));
-  if (last && r && decided) {
-    const eligible = new Set(s.eligible.map((v) => v.id));
-    const declined = new Set(o.candidacies.filter((k) => k.status === "declined").map((k) => k.voterId));
-    const candidates = r.lines.filter((l) => (!r.elected || l.id === r.elected) && eligible.has(l.id) && !declined.has(l.id));
-    if (candidates.length)
-      return r.elected
-        ? { kind: "elect", candidates, title: "confirmar o eleito", hint: `${candidates[0]!.name} venceu o ${last.number}º escrutínio. Confirme que aceitou o cargo; se declinar, marque "Declinou" no cargo, abaixo.` }
-        : { kind: "elect", candidates, title: "a mesa decide", hint: "Sem vencedor pela regra: a mesa escolhe entre os candidatos." };
-    // Quem venceu já foi eleito(a) em outro cargo ou deixou de ser votável: a API não confirma, então segue para novo escrutínio.
+// O passo vem pronto da API (fluxo do Cargo); aqui só o texto para a Mesa.
+function nextAction(o: ElectionOffice): Next {
+  const next = o.workflow.next;
+  switch (next.kind) {
+    case "nominations":
+      return { kind: "nominations", title: "indicações", hint: "Os presentes indicam nomes pelo celular. Depois, a mesa registra quem aceitou." };
+    case "elect":
+      return next.byRule
+        ? { kind: "elect", candidates: next.candidates, title: "confirmar o eleito", hint: `${next.candidates[0]!.name} venceu o ${next.round}º escrutínio. Confirme que aceitou o cargo; se declinar, marque "Declinou" no cargo, abaixo.` }
+        : { kind: "elect", candidates: next.candidates, title: "a mesa decide", hint: "Sem vencedor pela regra: a mesa escolhe entre os candidatos." };
+    case "round": {
+      const { number, reason } = next;
+      const last = number - 1;
+      const hint = {
+        first: o.maxNominations > 0 ? "Antes, registre no cargo, abaixo, quem aceitou a indicação: só eles entram na cédula." : "Todos os elegíveis entram na cédula.",
+        winner_unavailable: `Quem venceu o ${last}º escrutínio não pode ser eleito(a) (declinou, já foi eleito(a) em outro cargo ou foi marcado(a) como não votável). Abra um novo escrutínio sem essa pessoa.`,
+        no_majority: `Ninguém alcançou a maioria no ${last}º escrutínio.${number <= 2 ? " Se preciso, inclua candidatos no cargo, abaixo." : " Concorrem só os finalistas."}`,
+      }[reason];
+      return { kind: "round", number, title: `${number}º escrutínio`, hint };
+    }
+    default:
+      return { kind: "stuck", title: "limite de escrutínios", hint: "Ninguém que possa assumir venceu em 3 escrutínios. Em Mais ações, no cargo abaixo, refaça o cargo do zero." };
   }
-  const number = o.rounds.length + 1;
-  if (number > 3) return { kind: "stuck", title: "limite de escrutínios", hint: "Ninguém que possa assumir venceu em 3 escrutínios. Em Mais ações, no cargo abaixo, refaça o cargo do zero." };
-  const hint = !last
-    ? o.maxNominations > 0
-      ? "Antes, registre no cargo, abaixo, quem aceitou a indicação: só eles entram na cédula."
-      : "Todos os elegíveis entram na cédula."
-    : decided
-      ? `Quem venceu o ${last.number}º escrutínio não pode ser eleito(a) (declinou, já foi eleito(a) em outro cargo ou foi marcado(a) como não votável). Abra um novo escrutínio sem essa pessoa.`
-      : `Ninguém alcançou a maioria no ${last.number}º escrutínio.${number <= 2 ? " Se preciso, inclua candidatos no cargo, abaixo." : " Concorrem só os finalistas."}`;
-  return { kind: "round", number, title: `${number}º escrutínio`, hint };
 }
 
 function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState; office: ElectionOffice; orgId: string; focus: boolean; onChoose: () => void }) {
@@ -241,11 +238,8 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
   const [include, setInclude] = useState("");
   const param = { orgId, id: s.election.id, officeId: o.id };
   const offices = api.orgs[":orgId"].elections[":id"].offices[":officeId"];
-  const last = o.rounds.at(-1);
-  const roundOpen = last?.open ?? false;
-  // Aceites e inclusões valem em qualquer cargo sem eleito, menos durante o escrutínio dele (como na API).
-  const editable = !o.elected && !roundOpen;
-  const notCandidates = s.eligible.filter((v) => !o.candidacies.some((k) => k.voterId === v.id && k.status === "accepted"));
+  const editable = o.workflow.setCandidacy.ok;
+  const notCandidates = o.workflow.include.ok ? o.workflow.include.voters : [];
   const steps = [...(o.maxNominations > 0 ? ["Indicação"] : []), "1º escrutínio", "2º escrutínio", "3º escrutínio", "Eleito"];
   const reached = (o.maxNominations > 0 && o.nominationStatus ? 1 : 0) + o.rounds.length + (o.elected ? 1 : 0);
 
@@ -290,7 +284,7 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
           {editable && o.nominationStatus === "closed" && !o.rounds.length && <p className="text-sm text-base-content/70">Só quem aceitou entra na cédula. Pergunte a cada indicado e registre a resposta.</p>}
         </div>
       )}
-      {o.rounds.filter((r) => r.result).map((r) => <RoundResult key={r.id} office={o} round={r} />)}
+      {o.rounds.filter((r) => r.result).map((r) => <RoundResult key={r.id} round={r} />)}
     </>
   );
 
@@ -328,7 +322,7 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
           </>
         )}
 
-        {editable && o.rounds.length < 2 && !last?.result?.elected && (o.maxNominations === 0 || o.nominationStatus === "closed") && notCandidates.length > 0 && (
+        {notCandidates.length > 0 && (
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
@@ -367,9 +361,9 @@ function OfficeCard({ s, office: o, orgId, focus, onChoose }: { s: ElectionState
   );
 }
 
-function RoundResult({ office: o, round: r }: { office: ElectionOffice; round: ElectionOffice["rounds"][number] }) {
+function RoundResult({ round: r }: { round: ElectionOffice["rounds"][number] }) {
   const result = r.result!;
-  const majority = o.rule === "absolute" && r.number < 3 ? absoluteMajority(result.total) : null;
+  const majority = result.threshold;
   return (
     <div className="overflow-x-auto">
       <table className="table table-sm">

@@ -1,4 +1,4 @@
-import { absoluteMajority, pct, plural, today } from "@sm/shared";
+import { pct, plural, today } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
@@ -131,7 +131,7 @@ export function ElectionReportPage() {
             )}
             {o.rounds.filter((r) => r.result).map((r) => {
               const res = r.result!;
-              const majority = o.rule === "absolute" && r.number < 3 ? absoluteMajority(res.total) : null;
+              const majority = res.threshold;
               return (
                 <table key={r.id} className="table table-sm">
                   <caption className="text-left">

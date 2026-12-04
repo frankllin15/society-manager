@@ -1,4 +1,4 @@
-import { absoluteMajority, pct, plural } from "@sm/shared";
+import { pct, plural } from "@sm/shared";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLiveInvalidate } from "../live";
@@ -111,7 +111,7 @@ function Stage({ s, now }: { s: ElectionState; now: number }) {
   if (office && round?.result) {
     const r = round.result;
     const winner = office.elected?.id ?? r.elected;
-    const threshold = office.rule === "absolute" && round.number < 3 ? absoluteMajority(r.total) : null;
+    const threshold = r.threshold;
     return (
       <div>
         <div className="t-estado">
