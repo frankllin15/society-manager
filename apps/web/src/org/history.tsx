@@ -1,22 +1,4 @@
-import {
-  formatDate,
-  auditActionLabels,
-  auditChanges,
-  auditEntityLabels,
-  auditSubject,
-  churchOfficerLabels,
-  donationKindLabels,
-  donorRegistryLabels,
-  educationLabels,
-  feeModelLabels,
-  formatBRL,
-  formatPercent,
-  maritalStatusLabels,
-  membershipTypeLabels,
-  roleLabels,
-  sexLabels,
-  entryCategories,
-} from "@sm/shared";
+import { auditActionLabels, auditChanges, auditEntityLabels, auditFieldLabels, auditSubject, describeAuditValue } from "@sm/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -25,113 +7,6 @@ import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-
-const fieldLabels: Record<string, string> = {
-  amount: "Valor",
-  date: "Data",
-  description: "Descrição",
-  category: "Categoria",
-  accountId: "Conta",
-  personId: "Pessoa",
-  activityId: "Atividade",
-  grantId: "Verba",
-  thirdParty: "Terceiros",
-  deletedAt: "Excluído em",
-  direction: "Entrada/saída",
-  fullName: "Nome",
-  email: "E-mail",
-  phone: "Telefone",
-  birthDate: "Nascimento",
-  sex: "Sexo",
-  maritalStatus: "Estado civil",
-  education: "Escolaridade",
-  hasChildren: "Tem filhos",
-  childrenCount: "Quantos filhos",
-  address: "Endereço",
-  profession: "Profissão",
-  church: "Igreja",
-  churchRole: "Cargo na igreja",
-  umpRole: "Cargo na UMP",
-  churchOfficer: "Oficial da igreja",
-  registeredDonor: "Doador cadastrado",
-  items: "Doações",
-  other: "Outras doações",
-  disability: "Deficiência",
-  type: "Tipo de sócio",
-  enrolledAt: "Início do vínculo",
-  leftAt: "Fim do vínculo",
-  monthlyFee: "Mensalidade",
-  minimumWage: "Salário mínimo",
-  duesRateBps: "% da ACI",
-  openingBalance: "Saldo inicial",
-  feeModel: "Contribuição",
-  title: "Nome",
-  startDate: "Data",
-  endDate: "Até",
-  location: "Local",
-  emphasis: "Ênfase",
-  partners: "Em conjunto com",
-  recurring: "Recorrente",
-  guestsCount: "Sem cadastro",
-  attendees: "Participantes",
-  purpose: "Finalidade",
-  approvedAmount: "Valor aprovado",
-  approvedOn: "Aprovada em",
-  notes: "Observações",
-  name: "Nome",
-  kind: "Tipo de conta",
-  role: "Cargo",
-  year: "Ano",
-  month: "Mês",
-  status: "Situação",
-  total: "Total",
-  memberCount: "Sócios",
-  perMember: "Valor por sócio",
-  basis: "Base",
-  goals: "Alvo estabelecido",
-  closing: "Considerações finais",
-  fileName: "Arquivo",
-  coverages: "Períodos pagos",
-  enabled: "Ativo",
-};
-
-const money = new Set(["amount", "monthlyFee", "minimumWage", "openingBalance", "approvedAmount", "total", "perMember"]);
-const enums: Record<string, Record<string, string>> = {
-  category: Object.fromEntries(Object.entries(entryCategories).map(([k, v]) => [k, v.label])),
-  sex: sexLabels,
-  maritalStatus: maritalStatusLabels,
-  education: educationLabels,
-  type: membershipTypeLabels,
-  feeModel: feeModelLabels,
-  role: roleLabels,
-  direction: { in: "Entrada", out: "Saída" },
-  kind: { bank: "Conta bancária", cash: "Dinheiro em espécie" },
-  churchOfficer: churchOfficerLabels,
-  registeredDonor: donorRegistryLabels,
-  items: donationKindLabels,
-};
-
-function show(field: string, value: unknown, names: Record<string, string>): string {
-  if (value === null || value === undefined || value === "") return "vazio";
-  if (typeof value === "boolean") return value ? "sim" : "não";
-  if (typeof value === "number") {
-    if (money.has(field)) return formatBRL(value);
-    if (field === "duesRateBps") return `${formatPercent(value)}%`;
-    return String(value);
-  }
-  if (Array.isArray(value)) {
-    if (enums[field]) return value.length ? value.map((v) => enums[field]![String(v)] ?? String(v)).join(", ") : "nenhuma";
-    return `${value.length} ${value.length === 1 ? "item" : "itens"}`;
-  }
-  if (typeof value === "object") return "detalhes";
-  const text = String(value);
-  if (enums[field]?.[text]) return enums[field][text];
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDate(text);
-  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return new Date(text).toLocaleString("pt-BR");
-  // Ligações a outros registros: o id não diz nada para quem lê, então mostra o nome (a API manda os nomes da página).
-  if (/^[0-9a-f-]{36}$/.test(text)) return names[text] ?? "registro excluído";
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
-}
 
 export function HistoryPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/historico" });
@@ -179,7 +54,7 @@ export function HistoryPage() {
             r.action === "update"
               ? auditChanges(r.before, r.after)
               : auditChanges(r.action === "delete" ? r.before : null, r.action === "delete" ? null : r.after)
-                  .filter((c) => fieldLabels[c.field] && c.field !== "deletedAt")
+                  .filter((c) => auditFieldLabels[c.field] && c.field !== "deletedAt")
                   .slice(0, 6);
           return (
             <li key={r.id} className="list-row block text-sm">
@@ -192,13 +67,13 @@ export function HistoryPage() {
                 <ul className="mt-1 grid gap-0.5 text-base-content/70">
                   {shown.map((c) => (
                     <li key={c.field}>
-                      {fieldLabels[c.field] ?? c.field}:{" "}
+                      {auditFieldLabels[c.field] ?? c.field}:{" "}
                       {r.action === "update" ? (
                         <>
-                          <span className="line-through decoration-base-content/50">{show(c.field, c.before, names)}</span> → <span>{show(c.field, c.after, names)}</span>
+                          <span className="line-through decoration-base-content/50">{describeAuditValue(c.field, c.before, names)}</span> → <span>{describeAuditValue(c.field, c.after, names)}</span>
                         </>
                       ) : (
-                        show(c.field, r.action === "delete" ? c.before : c.after, names)
+                        describeAuditValue(c.field, r.action === "delete" ? c.before : c.after, names)
                       )}
                     </li>
                   ))}
