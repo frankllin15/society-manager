@@ -1,23 +1,11 @@
-import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useParams, useRouterState, type RegisteredRouter } from "@tanstack/react-router";
 import { CalendarDays, FileText, House, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
 import { currentYear, useOrgYear } from "../org-year";
 import { pageClass } from "../components/PageHeader";
 
-export type OrgPath =
-  | "/sociedades/$orgId"
-  | "/sociedades/$orgId/caixa"
-  | "/sociedades/$orgId/contribuicoes"
-  | "/sociedades/$orgId/aci"
-  | "/sociedades/$orgId/verbas"
-  | "/sociedades/$orgId/pessoas"
-  | "/sociedades/$orgId/fichas"
-  | "/sociedades/$orgId/eleicoes"
-  | "/sociedades/$orgId/atividades"
-  | "/sociedades/$orgId/relatorio"
-  | "/sociedades/$orgId/parametros"
-  | "/sociedades/$orgId/contas"
-  | "/sociedades/$orgId/diretoria"
-  | "/sociedades/$orgId/historico";
+// Telas da Sociedade que só pedem orgId, tiradas do router: o menu só aceita tela que existe.
+type AppPath = keyof RegisteredRouter["routesByPath"] & string;
+export type OrgPath = Exclude<Extract<AppPath, `/sociedades/$orgId${string}`>, `/sociedades/$orgId/${string}$${string}` | `${string}/`>;
 
 // Menu por assunto. Tudo fica à vista: o assunto escolhido mostra suas telas logo abaixo, sem menu escondido.
 const groups: { label: string; short?: string; icon: LucideIcon; items: { to: OrgPath; label: string }[] }[] = [

@@ -185,7 +185,7 @@ export function OrgHomePage() {
   );
 }
 
-function QuickAction(props: { to: OrgPath | "/sociedades/$orgId/caixa/lancamento-rapido" | "/sociedades/$orgId/atividades/nova" | "/sociedades/$orgId/pessoas/nova"; orgId: string; icon: LucideIcon; title: string; text: string }) {
+function QuickAction(props: { to: OrgPath; orgId: string; icon: LucideIcon; title: string; text: string }) {
   return (
     <Link
       to={props.to}
