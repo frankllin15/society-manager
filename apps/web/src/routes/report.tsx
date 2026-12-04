@@ -24,12 +24,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../org-year";
+import { useOrgYear } from "../app/org-year";
 
 const unknownLabel = "Não informado";
 

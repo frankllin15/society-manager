@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { apiError, ok } from "../api";
-import { authClient } from "../auth-client";
+import { apiError, ok } from "../app/api";
+import { authClient } from "../app/auth-client";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
 import { useFeedback } from "../components/Feedback";

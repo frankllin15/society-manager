@@ -1,6 +1,6 @@
 import { Link, Outlet, useParams, useRouterState, type RegisteredRouter } from "@tanstack/react-router";
 import { CalendarDays, FileText, House, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
-import { currentYear, useOrgYear } from "../org-year";
+import { currentYear, useOrgYear } from "../app/org-year";
 import { pageClass } from "../components/PageHeader";
 
 // Telas da Sociedade que só pedem orgId, tiradas do router: o menu só aceita tela que existe.

@@ -1,4 +1,4 @@
-import type { HelpTopic } from "./types";
+import type { HelpTopic } from "../app/help";
 
 const glossary = {
   Indicação: "Etapa antes da votação: cada eleitor presente indica até N nomes para o cargo. Os indicados que aceitarem entram na cédula.",

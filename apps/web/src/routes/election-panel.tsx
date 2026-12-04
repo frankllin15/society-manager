@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { useFeedback } from "../components/Feedback";
 import { Loading } from "../components/Loading";
 import { electionKey, useElection, useElectionAction, type ElectionOffice, type ElectionState } from "./election-layout";

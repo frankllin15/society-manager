@@ -2,7 +2,7 @@ import { formatDate, membershipTypeLabels, type MembershipType } from "@sm/share
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Upload, Users } from "lucide-react";
-import { usePeople } from "../queries";
+import { usePeople } from "../app/queries";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";

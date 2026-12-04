@@ -2,7 +2,7 @@ import { dateRange, ANNUAL_PERIOD, feeModelLabels, formatBRL, periodLabel, regis
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { FormErrors } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";

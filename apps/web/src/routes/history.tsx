@@ -21,7 +21,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { History as HistoryIcon } from "lucide-react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";

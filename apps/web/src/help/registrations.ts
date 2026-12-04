@@ -1,4 +1,4 @@
-import type { HelpTopic } from "./types";
+import type { HelpTopic } from "../app/help";
 
 export const registrationsHelp: HelpTopic = {
   title: "Fichas cadastrais",

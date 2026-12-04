@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Download, Link2, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";

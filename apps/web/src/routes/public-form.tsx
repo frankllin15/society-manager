@@ -2,7 +2,7 @@ import { registrationSchema } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { api } from "../api";
+import { api } from "../app/api";
 import { FormErrors } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";

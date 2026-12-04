@@ -14,11 +14,11 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../org-year";
+import { useOrgYear } from "../app/org-year";
 
 const empty = { feeModel: "monthly" as FeeModel, monthlyFee: "", minimumWage: "", duesRate: "", openingBalance: "0,00" };
 

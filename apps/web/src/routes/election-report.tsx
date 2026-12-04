@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useState } from "react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { Loading } from "../components/Loading";
 import { electionKey, useElection } from "./election-layout";
 

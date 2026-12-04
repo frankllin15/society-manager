@@ -3,15 +3,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check, Landmark } from "lucide-react";
-import { useAccounts } from "../queries";
-import { api, apiError, ok } from "../api";
+import { useAccounts } from "../app/queries";
+import { api, apiError, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { Stat, StatGrid } from "../components/StatGrid";
-import { useOrgYear } from "../org-year";
+import { useOrgYear } from "../app/org-year";
 
 const aciErrors: Record<string, string> = {
   aci_already_confirmed: "A ACI deste ano já foi confirmada. Para mudar, desfaça a confirmação primeiro.",

@@ -3,13 +3,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
 import { Pencil, PiggyBank, Trash2 } from "lucide-react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../org-year";
+import { useOrgYear } from "../app/org-year";
 
 type Draft = { purpose: string; approvedAmount: string; approvedOn: string; notes: string };
 const blank: Draft = { purpose: "", approvedAmount: "", approvedOn: "", notes: "" };

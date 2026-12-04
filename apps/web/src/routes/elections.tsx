@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Plus, Vote } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, FormErrors } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";

@@ -3,15 +3,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Trash2, Users } from "lucide-react";
-import { usePeople } from "../queries";
-import { api, apiError, ok } from "../api";
+import { usePeople } from "../app/queries";
+import { api, apiError, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../org-year";
-import { authClient } from "../auth-client";
+import { useOrgYear } from "../app/org-year";
+import { authClient } from "../app/auth-client";
 
 const boardErrors: Record<string, string> = {
   already_in_board: "Esta pessoa já tem um cargo na diretoria deste ano.",

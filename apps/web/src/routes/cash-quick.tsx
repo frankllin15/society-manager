@@ -3,14 +3,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useAccounts, usePeople } from "../queries";
-import { api, ok } from "../api";
+import { useAccounts, usePeople } from "../app/queries";
+import { api, ok } from "../app/api";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { currentYear, useOrgYear } from "../org-year";
+import { currentYear, useOrgYear } from "../app/org-year";
 
 type Direction = "in" | "out";
 // Mensalidade vai pela tela Contribuições (precisa dos meses) e transferência tem rota própria, como na linha nova do Caixa.

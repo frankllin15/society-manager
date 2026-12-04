@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Copy, MonitorPlay } from "lucide-react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { useLiveInvalidate } from "../live";
 import { useFeedback } from "../components/Feedback";
 import { Loading } from "../components/Loading";

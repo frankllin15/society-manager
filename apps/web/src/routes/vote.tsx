@@ -2,7 +2,7 @@ import { formatVoterCode, normalizeVoterCode, plural, voterCodePattern } from "@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api } from "../api";
+import { api } from "../app/api";
 import { useLiveInvalidate } from "../live";
 import { useFeedback } from "../components/Feedback";
 import { HelpButton } from "../components/HelpButton";

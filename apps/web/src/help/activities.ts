@@ -1,4 +1,4 @@
-import type { HelpTopic } from "./types";
+import type { HelpTopic } from "../app/help";
 
 const glossary = {
   Recorrente: "Atividade que se repete (EBD semanal, pequenos grupos). No relatório aparece na seção de atividades recorrentes.",

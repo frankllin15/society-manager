@@ -23,14 +23,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Copy, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, apiError, ok } from "../api";
-import { authClient } from "../auth-client";
+import { api, apiError, ok } from "../app/api";
+import { authClient } from "../app/auth-client";
 import { FormDialog } from "../components/FormDialog";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../org-year";
+import { useOrgYear } from "../app/org-year";
 import { useFeeGrid } from "./monthly-fees";
 
 // Valores do formulário como texto; "" significa "não informado".

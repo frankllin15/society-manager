@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { authClient } from "../auth-client";
+import { authClient } from "../app/auth-client";
 import { Field } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
 import { PasswordInput } from "../components/PasswordInput";

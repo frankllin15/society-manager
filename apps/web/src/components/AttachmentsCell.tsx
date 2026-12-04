@@ -2,7 +2,7 @@ import { attachmentLinkSchema, attachmentMaxBytes, attachmentTypes } from "@sm/s
 import { useMutation } from "@tanstack/react-query";
 import { Link2, Paperclip, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
-import { api, apiError, ok } from "../api";
+import { api, apiError, ok } from "../app/api";
 import { useFeedback } from "./Feedback";
 import { Field } from "./Field";
 import { FormDialog } from "./FormDialog";

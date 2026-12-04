@@ -1,4 +1,4 @@
-import type { HelpTopic } from "./types";
+import type { HelpTopic } from "../app/help";
 
 const membershipGlossary = {
   "Sócio ativo": "Contribui (mensalidade ou anuidade) e entra na base da ACI paga à Federação.",

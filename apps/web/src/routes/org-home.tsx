@@ -3,12 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CalendarDays, Check, HandCoins, Plus, Users, Zap, type LucideIcon } from "lucide-react";
-import { api, ok } from "../api";
+import { api, ok } from "../app/api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { Stat, StatGrid } from "../components/StatGrid";
-import { currentYear, useOrgYear } from "../org-year";
+import { currentYear, useOrgYear } from "../app/org-year";
 import type { OrgPath } from "./org-layout";
 
 
