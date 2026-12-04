@@ -4,13 +4,13 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db } from "../platform/db";
 import { eligibleVoters, isUniqueViolation, lockElection, logEvent, notifyElection, openNomination, openRound, roundCandidates } from "./elections";
 import type { Tx } from "../platform/db";
 import { electionStream } from "./live";
 import { clientIp, rateLimiter } from "../platform/rate-limit";
+import { refuse } from "../platform/refusal";
 
 // Tela do eleitor, sem login: o código de 6 caracteres vai no header X-Voter-Code.
 // Só código inexistente conta para o limite: pelo túnel ou no Wi-Fi do local, todos os celulares chegam com o mesmo IP.
@@ -22,15 +22,15 @@ type VoterEnv = { Variables: { voter: Voter } };
 
 // Erros que a tela do eleitor traduz: etapa fechada, opção inválida, presença, envio repetido.
 type VoterError = "closed" | "candidate" | "limit" | "absent" | "duplicate";
-const voterError = (error: VoterError) => new HTTPException(409, { res: Response.json({ error }, { status: 409 }) });
+const voterError = (error: VoterError) => refuse(error, 409);
 
 async function voterByCode(raw: string | undefined, ip: string) {
-  if (wrongCodes.blocked(ip)) throw new HTTPException(429, { res: Response.json({ error: "too_many_requests" }, { status: 429 }) });
+  if (wrongCodes.blocked(ip)) throw refuse("too_many_requests", 429);
   const code = normalizeVoterCode(raw ?? "");
   const [voter] = voterCodePattern.test(code) ? await db.select().from(schema.electionVoters).where(eq(schema.electionVoters.code, code)) : [];
   if (!voter) {
     wrongCodes.hit(ip);
-    throw new HTTPException(401, { res: Response.json({ error: "voter_unknown" }, { status: 401 }) });
+    throw refuse("voter_unknown", 401);
   }
   return voter;
 }

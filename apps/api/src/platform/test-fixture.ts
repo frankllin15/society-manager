@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { createApp } from "../app";
 import { db } from "./db";
+import { Refusal } from "./refusal";
 
 export const currentYear = new Date().getFullYear();
 
@@ -138,3 +139,13 @@ export function createFixture() {
     },
   };
 }
+
+/** O code da recusa de uma promessa: null se deu certo; outro erro passa adiante. */
+export const refusalOf = (p: Promise<unknown>) =>
+  p.then(
+    () => null,
+    (e: unknown) => {
+      if (e instanceof Refusal) return e.code;
+      throw e;
+    },
+  );

@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 import { db } from "../platform/db";
+import { notice } from "../platform/refusal";
 import { roll } from "../people/roll";
 import {
   electionState,
@@ -29,7 +30,6 @@ import {
   newVoterCodes,
   notifyElection,
   type LiveKind,
-  notice,
   roundResult,
 } from "./elections";
 import type { Tx } from "../platform/db";

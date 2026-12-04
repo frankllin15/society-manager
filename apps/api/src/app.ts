@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { HTTPException } from "hono/http-exception";
 import { auth } from "./platform/auth";
 import { db } from "./platform/db";
+import { refuse } from "./platform/refusal";
 import { accountRoutes } from "./cash/accounts.routes";
 import { activityRoutes } from "./activities/activities.routes";
 import { aciRoutes } from "./aci/aci.routes";
@@ -31,7 +31,7 @@ import { requireMandate, type ResolveUserId, type TenantEnv } from "./platform/t
 const sessionUserId: ResolveUserId = async (req) => {
   const session = await auth.api.getSession({ headers: req.headers });
   if (session?.user.mustChangePassword) {
-    throw new HTTPException(403, { res: Response.json({ error: "password_change_required" }, { status: 403 }) });
+    throw refuse("password_change_required", 403);
   }
   return session?.user.id ?? null;
 };

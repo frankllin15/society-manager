@@ -3,16 +3,12 @@ import { schema } from "@sm/db";
 import type { Db } from "@sm/db";
 import { electionPhase, officeWorkflow, tally, voterCodeAlphabet } from "@sm/shared";
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { HTTPException } from "hono/http-exception";
 import { randomInt } from "node:crypto";
 import { db, type Tx } from "../platform/db";
+import { notice } from "../platform/refusal";
 
 type Q = Tx | Db;
 type EventKind = (typeof schema.electionEventKind.enumValues)[number];
-
-// Aviso previsto, com texto pronto para a tela (ex.: "Feche as indicações antes").
-export const notice = (message: string, status: 400 | 404 | 409 = 409) =>
-  new HTTPException(status, { res: Response.json({ error: "notice", message }, { status }) });
 
 // O SQLite do SisVoto serializava tudo; aqui cada escrita trava a eleição antes de ler o estado.
 // Mesa: FOR UPDATE. Eleitor: FOR SHARE (votos não se bloqueiam entre si, mas esperam a mesa fechar a etapa).

@@ -2,8 +2,8 @@ import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../platform/db";
-import { EntryError, lockOrganization, withEntries } from "./entries";
-import { createFixture, sourceFiles } from "../platform/test-fixture";
+import { lockOrganization, withEntries } from "./entries";
+import { createFixture, refusalOf, sourceFiles } from "../platform/test-fixture";
 
 const f = createFixture();
 let org = "";
@@ -11,7 +11,6 @@ let user = "";
 let bank = "";
 const actor = () => ({ orgId: org, mandate: { userId: user } });
 const purchase = (date: string) => ({ date, description: "Lanche", category: "purchase" as const, amount: 1_500, accountId: bank });
-const refusal = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => (e instanceof EntryError ? e.code : e));
 
 async function waitForLockWait() {
   for (let i = 0; i < 100; i++) {
@@ -41,7 +40,7 @@ test("an entry written while its month is being closed waits for the closing and
     await gate;
   });
   await hasLock;
-  const writing = refusal(withEntries(actor(), (entries) => entries.create(purchase("2024-03-15"))));
+  const writing = refusalOf(withEntries(actor(), (entries) => entries.create(purchase("2024-03-15"))));
   // Solta o fechamento só quando a gravação já está parada esperando trava; antes disso ela poderia ver o mês já fechado.
   await waitForLockWait();
   release();
@@ -68,8 +67,8 @@ test("a grant with an entry in a closed month is not deleted; in open months its
 test("an ACI entry is removed only by the ACI screen", async () => {
   const aci = await withEntries(actor(), (entries) => entries.create({ ...purchase("2024-05-10"), category: "federation_dues" }, "aci"));
   expect(aci.origin).toBe("aci");
-  expect(await refusal(withEntries(actor(), (entries) => entries.remove(aci.id)))).toBe("use_aci");
-  expect(await refusal(withEntries(actor(), (entries) => entries.update(aci.id, { amount: 1 })))).toBe("use_aci");
+  expect(await refusalOf(withEntries(actor(), (entries) => entries.remove(aci.id)))).toBe("use_aci");
+  expect(await refusalOf(withEntries(actor(), (entries) => entries.update(aci.id, { amount: 1 })))).toBe("use_aci");
   await withEntries(actor(), (entries) => entries.remove(aci.id, "aci"));
   const [row] = await db.select().from(schema.entries).where(eq(schema.entries.id, aci.id));
   expect(row!.deletedAt).not.toBeNull();
@@ -77,7 +76,7 @@ test("an ACI entry is removed only by the ACI screen", async () => {
 
 test("a refusal rolls back everything written before it in the same transaction", async () => {
   const before = await db.select().from(schema.entries).where(eq(schema.entries.organizationId, org));
-  const result = await refusal(
+  const result = await refusalOf(
     withEntries(actor(), async (entries) => {
       await entries.create(purchase("2024-06-01"));
       await entries.create({ ...purchase("2024-06-02"), category: "monthly_fee" });

@@ -10,8 +10,8 @@ import {
   type TransferInput,
 } from "@sm/shared";
 import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
-import { HTTPException } from "hono/http-exception";
 import { type Tx } from "../platform/db";
+import { refuse } from "../platform/refusal";
 import { orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 
 // Único lugar que grava lançamentos (o último teste de entries.test.ts garante). Toda gravação passa por withEntries:
@@ -30,18 +30,10 @@ const errorStatus = {
   split_total_mismatch: 400,
   transfer_same_account: 400,
 } as const;
-export type EntryErrorCode = keyof typeof errorStatus;
+type EntryErrorCode = keyof typeof errorStatus;
 
-/** Recusa de uma gravação de lançamento: desfaz a transação e já é a resposta HTTP (como notice em elections.ts). */
-export class EntryError extends HTTPException {
-  constructor(
-    readonly code: EntryErrorCode,
-    readonly month?: string,
-  ) {
-    const status = errorStatus[code];
-    super(status, { res: Response.json(month ? { error: code, month } : { error: code }, { status }) });
-  }
-}
+/** Recusa de uma gravação de lançamento (o mês fechado leva o mês junto). */
+const entryError = (code: EntryErrorCode, month?: string) => refuse(code, errorStatus[code], month ? { month } : undefined);
 
 /** Trava a sociedade até o fim da transação: gravar lançamento e fechar mês nunca correm ao mesmo tempo. */
 export async function lockOrganization(tx: Tx, orgId: string) {
@@ -67,12 +59,12 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
   // O fechamento só vale para lançamentos vivos: os excluídos já saíram do Caixa.
   async function assertOpen(dates: (string | undefined)[]) {
     const closed = await closedMonthAmong(tx, orgId, dates);
-    if (closed) throw new EntryError("month_closed", closed);
+    if (closed) throw entryError("month_closed", closed);
   }
 
   async function find(id: string) {
     const [row] = await tx.select().from(T).where(and(eq(T.organizationId, orgId), eq(T.id, id), isNull(T.deletedAt)));
-    if (!row) throw new EntryError("not_found");
+    if (!row) throw entryError("not_found");
     return row;
   }
 
@@ -87,7 +79,7 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
     for (const [table, id] of checks) {
       if (!id) continue;
       const [row] = await tx.select({ id: table.id }).from(table).where(and(eq(table.organizationId, orgId), eq(table.id, id)));
-      if (!row) throw new EntryError("invalid_reference");
+      if (!row) throw entryError("invalid_reference");
     }
   }
 
@@ -98,7 +90,7 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
      */
     async create(input: EntryInput, origin: Exclude<EntryOrigin, "transfer"> = "manual", attach?: (row: Entry) => Promise<object>) {
       const problem = categoryProblem(origin, input.category);
-      if (problem) throw new EntryError(problem);
+      if (problem) throw entryError(problem);
       await assertOpen([input.date]);
       await assertReferences(input);
       const [row] = await tx
@@ -116,7 +108,7 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
         .select({ id: schema.accounts.id, name: schema.accounts.name })
         .from(schema.accounts)
         .where(and(eq(schema.accounts.organizationId, orgId), inArray(schema.accounts.id, [fromAccountId, toAccountId])));
-      if (accounts.length !== 2) throw new EntryError("invalid_reference");
+      if (accounts.length !== 2) throw entryError("invalid_reference");
       const nameOf = new Map(accounts.map((a) => [a.id, a.name]));
       const transferId = crypto.randomUUID();
       const text = description || `Transferência de ${nameOf.get(fromAccountId)} para ${nameOf.get(toAccountId)}`;
@@ -135,9 +127,9 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
     /** Dividir: o lançamento original vira a 1ª parte e as demais são criadas com os mesmos dados e comprovantes. */
     async split(id: string, { parts }: SplitInput) {
       const before = await find(id);
-      if (!entryPolicy(before.origin).canSplit) throw new EntryError("split_not_allowed");
+      if (!entryPolicy(before.origin).canSplit) throw entryError("split_not_allowed");
       await assertOpen([before.date]);
-      if (parts.reduce((sum, p) => sum + p.amount, 0) !== before.amount) throw new EntryError("split_total_mismatch");
+      if (parts.reduce((sum, p) => sum + p.amount, 0) !== before.amount) throw entryError("split_total_mismatch");
       for (const p of parts) await assertReferences({ grantId: p.grantId ?? undefined });
 
       const label = (i: number) => `${before.description} (parte ${i + 1} de ${parts.length})`;
@@ -168,12 +160,12 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
       // Só o que muda de fato conta: reenviar o valor atual de um campo travado não é alteração.
       const changes = Object.fromEntries(Object.entries(input).filter(([k, v]) => v !== before[k as keyof Entry])) as Partial<EntryInput>;
       const problem = as === before.origin ? null : entryChangeProblem(before.origin, changes);
-      if (problem) throw new EntryError(problem);
+      if (problem) throw entryError(problem);
       await assertReferences(input);
       const [sibling] = before.transferId
         ? await tx.select().from(T).where(and(eq(T.transferId, before.transferId), ne(T.id, before.id), isNull(T.deletedAt)))
         : [];
-      if (sibling && input.accountId && input.accountId === sibling.accountId) throw new EntryError("transfer_same_account");
+      if (sibling && input.accountId && input.accountId === sibling.accountId) throw entryError("transfer_same_account");
 
       const direction = input.category ? { direction: entryCategories[input.category].direction } : {};
       const [row] = await tx
@@ -197,7 +189,7 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
       const before = await find(id);
       await assertOpen([before.date]);
       const { canDelete, managedBy } = entryPolicy(before.origin);
-      if (!canDelete && as !== before.origin) throw new EntryError(managedBy ?? "not_found");
+      if (!canDelete && as !== before.origin) throw entryError(managedBy ?? "not_found");
 
       // Apagar uma perna da transferência apaga a outra junto, para o saldo não ficar torto.
       if (before.transferId) {
