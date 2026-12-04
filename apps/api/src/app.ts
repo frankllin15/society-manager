@@ -18,6 +18,7 @@ import { meRoutes } from "./people/me.routes";
 import { historyRoutes } from "./org/history.routes";
 import { monthlyFeeRoutes } from "./fees/fees.routes";
 import { peopleRoutes } from "./people/people.routes";
+import { accessRoutes } from "./people/access.routes";
 import { orgSetupRoutes } from "./org/setup.routes";
 import { publicFormRoutes } from "./people/public-form.routes";
 import { registrationRoutes } from "./people/registrations.routes";
@@ -53,6 +54,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .route("/grants", grantRoutes)
     .route("/history", historyRoutes)
     .route("/people", peopleRoutes)
+    .route("/people", accessRoutes)
     .route("/registrations", registrationRoutes)
     .route("/reports", reportRoutes)
     .route("/entries", entryRoutes)

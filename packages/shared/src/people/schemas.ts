@@ -130,6 +130,7 @@ export type PersonDonationInput = z.infer<typeof personDonationSchema>;
 
 /** Arrolar ou mudar o tipo de sócio a partir de uma data. */
 export const membershipChangeSchema = z.object({ type: z.enum(membershipTypes), date: isoDate });
+export type MembershipChangeInput = z.infer<typeof membershipChangeSchema>;
 /** Desarrolar a partir de uma data. */
 export const membershipLeaveSchema = z.object({ date: isoDate });
 
