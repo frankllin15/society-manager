@@ -1,7 +1,7 @@
 import { schema } from "@sm/db";
 import { today, type RegistrationInput } from "@sm/shared";
 import { and, asc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
-import { feeOverview } from "../fees/contributions";
+import { feeOverview } from "../fees/fees";
 import { db } from "../platform/db";
 import { isNoEmail } from "../platform/passwords";
 import { refuse } from "../platform/refusal";

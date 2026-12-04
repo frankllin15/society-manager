@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
-import { feeOverview, feePayment, payFees } from "./contributions";
+import { feeOverview, feePayment, payFees } from "./fees";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 

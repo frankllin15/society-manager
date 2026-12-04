@@ -2,7 +2,7 @@ import { schema } from "@sm/db";
 import { finishedMonths, isTransfer, today } from "@sm/shared";
 import { and, asc, count, eq, gte, isNull, or } from "drizzle-orm";
 import { cashBook } from "../cash/cash-book";
-import { feeOverview } from "../fees/contributions";
+import { feeOverview } from "../fees/fees";
 import { db } from "../platform/db";
 
 /** Tela Início: o que precisa de atenção, números do ano e primeiros passos de uma sociedade nova. */

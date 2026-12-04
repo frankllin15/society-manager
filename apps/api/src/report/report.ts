@@ -3,7 +3,7 @@ import { cutoffDate, memberStatistics, today, type ReportTextsInput } from "@sm/
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { aciBase, aciSimulations } from "../aci/aci";
 import { cashBook } from "../cash/cash-book";
-import { feeOverview } from "../fees/contributions";
+import { feeOverview } from "../fees/fees";
 import { grantsOfYear } from "../grants/grants";
 import { roll } from "../people/roll";
 import { db } from "../platform/db";
