@@ -17,7 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Check, HandCoins, Plus, Users, X } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, apiError, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
@@ -163,9 +163,7 @@ export function useFeeGrid(orgId: string, year: number, enabled = true) {
     queryKey: ["orgs", orgId, "monthly-fees", year],
     enabled,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"]["monthly-fees"].$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"]["monthly-fees"].$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
 }
@@ -178,24 +176,19 @@ function PaymentDetail({ orgId, entryId, onDone }: { orgId: string; entryId: str
   const payment = useQuery({
     queryKey: ["orgs", orgId, "monthly-fees", "payment", entryId],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"]["monthly-fees"].payments[":id"].$get({ param: { orgId, id: entryId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"]["monthly-fees"].payments[":id"].$get({ param: { orgId, id: entryId } }));
     },
   });
   // Desfazer = excluir o lançamento no Caixa; os meses ficam livres para registrar de novo.
   const undo = useMutation({
     mutationFn: async () => {
-      const res = await api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id: entryId } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id: entryId } }));
     },
     onSuccess: () => {
       // Fecha antes de atualizar: o pagamento não existe mais e a consulta dele daria 404.
       onDone();
       toast("Pagamento desfeito. Os meses voltaram a ficar em aberto.");
       queryClient.removeQueries({ queryKey: ["orgs", orgId, "monthly-fees", "payment", entryId] });
-      void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "monthly-fees"] });
-      void queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] });
     },
   });
 
@@ -277,7 +270,6 @@ const feeErrors: Record<string, string> = {
 
 function PaymentForm(props: { orgId: string; year: number; personId: string; grid: GridData; onDone: () => void }) {
   const { orgId, year, personId, grid, onDone } = props;
-  const queryClient = useQueryClient();
   const { toast } = useFeedback();
   const person = grid.rows.find((r) => r.personId === personId)!;
   const open = (id: string) => openPeriods(grid, id);
@@ -298,9 +290,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   const accounts = useQuery({
     queryKey: ["orgs", orgId, "accounts"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
     },
   });
 
@@ -323,10 +313,6 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
       }
     },
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "monthly-fees"] }),
-        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] }),
-      ]);
       onDone();
       toast(`Pagamento de ${person.fullName} registrado. Ele já aparece no Caixa.`);
     },

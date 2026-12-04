@@ -1,9 +1,9 @@
 import { formatBRL, grantSchema, parseBRL, type GrantInput } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
 import { Pencil, PiggyBank, Trash2 } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
@@ -68,7 +68,6 @@ function GrantForm(props: { year: number; initial: Draft; submitLabel: string; p
 export function GrantsPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/verbas" });
-  const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,21 +76,15 @@ export function GrantsPage() {
   const grants = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
-  const refresh = () => {
-    setError(null);
-    return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "grants"] });
-  };
+  const refresh = () => setError(null);
   const onError = (e: Error) => setError(e.message);
 
   const create = useMutation({
     mutationFn: async (json: GrantInput) => {
-      const res = await api.orgs[":orgId"].grants.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].grants.$post({ param: { orgId }, json }));
     },
     onSuccess: () => {
       toast("Verba cadastrada.");
@@ -101,8 +94,7 @@ export function GrantsPage() {
   });
   const update = useMutation({
     mutationFn: async ({ id, json }: { id: string; json: GrantInput }) => {
-      const res = await api.orgs[":orgId"].grants[":id"].$patch({ param: { orgId, id }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].grants[":id"].$patch({ param: { orgId, id }, json }));
     },
     onSuccess: async () => {
       setEditing(null);
@@ -113,8 +105,7 @@ export function GrantsPage() {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const res = await api.orgs[":orgId"].grants[":id"].$delete({ param: { orgId, id } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].grants[":id"].$delete({ param: { orgId, id } }));
     },
     onSuccess: () => {
       toast("Verba excluída. Os lançamentos continuam no Caixa.");

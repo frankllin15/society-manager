@@ -1,9 +1,9 @@
 import { categoryProblem, formatBRL, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
@@ -25,13 +25,10 @@ export function QuickCashPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const { year } = useOrgYear();
-  const queryClient = useQueryClient();
   const fetchList = <T,>(key: string, get: () => Promise<Response>) => ({
     queryKey: key === "accounts" || key === "people" ? ["orgs", orgId, key] : ["orgs", orgId, key, year],
     queryFn: async () => {
-      const res = await get();
-      if (!res.ok) throw await apiError(res);
-      return (await res.json()) as T;
+      return (await ok(get())) as T;
     },
   });
   const accounts = useQuery(fetchList<{ id: string; name: string }[]>("accounts", () => api.orgs[":orgId"].accounts.$get({ param: { orgId } })));
@@ -43,9 +40,7 @@ export function QuickCashPage() {
   const book = useQuery({
     queryKey: ["orgs", orgId, "entries", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
 
@@ -67,16 +62,10 @@ export function QuickCashPage() {
 
   const create = useMutation({
     mutationFn: async (json: EntryInput) => {
-      const res = await api.orgs[":orgId"].entries.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].entries.$post({ param: { orgId }, json }));
     },
     onSuccess: async (row) => {
       if ("id" in row) setCreated({ id: row.id, description: form.description, amount: parseBRL(form.amount) ?? 0, direction, date: form.date });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] }),
-        queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "dashboard"] }),
-      ]);
     },
     onError: (e: Error) => setError(e.message),
   });
@@ -161,7 +150,6 @@ export function QuickCashPage() {
               entryId={created.id}
               description={created.description}
               attachments={row?.attachments ?? []}
-              onChange={() => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] })}
               onError={setError}
               prominent
             />

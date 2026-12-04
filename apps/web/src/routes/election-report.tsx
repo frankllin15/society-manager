@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useState } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { Loading } from "../components/Loading";
 import { brDate } from "./elections";
 import { electionKey, useElection } from "./election-layout";
@@ -16,9 +16,7 @@ function useEvents(orgId: string, electionId: string) {
   return useQuery({
     queryKey: [...electionKey(orgId, electionId), "events"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].elections[":id"].events.$get({ param: { orgId, id: electionId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections[":id"].events.$get({ param: { orgId, id: electionId } }));
     },
   });
 }
@@ -62,9 +60,7 @@ export function ElectionReportPage() {
   const voters = useQuery({
     queryKey: [...electionKey(orgId, electionId), "voters"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].elections[":id"].voters.$get({ param: { orgId, id: electionId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections[":id"].voters.$get({ param: { orgId, id: electionId } }));
     },
   });
   const [place, setPlace] = useState("");

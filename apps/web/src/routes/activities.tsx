@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -30,9 +30,7 @@ export function ActivitiesPage() {
   const list = useQuery({
     queryKey: ["orgs", orgId, "activities", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
 

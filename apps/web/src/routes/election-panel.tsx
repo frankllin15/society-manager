@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { useFeedback } from "../components/Feedback";
 import { Loading } from "../components/Loading";
 import { electionKey, useElection, useElectionAction, type ElectionOffice, type ElectionState } from "./election-layout";
@@ -51,9 +51,7 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
   const preview = useQuery({
     queryKey: [...electionKey(orgId, s.election.id), "board", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].elections[":id"].board.$get({ param, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections[":id"].board.$get({ param, query: { year: String(year) } }));
     },
   });
   const ready = preview.data?.filter((r) => r.status === "ok").length ?? 0;

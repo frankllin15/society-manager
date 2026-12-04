@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Download, Link2, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
@@ -30,9 +30,7 @@ export function ElectionSetupPage() {
     // Ao vivo: quem entra com o código aparece como presente sem recarregar.
     refetchInterval: live,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].elections[":id"].voters.$get({ param: { orgId, id: electionId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections[":id"].voters.$get({ param: { orgId, id: electionId } }));
     },
   });
 

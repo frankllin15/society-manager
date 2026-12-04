@@ -16,11 +16,11 @@ import {
   type MandateRole,
   type EntryCategory,
 } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -70,7 +70,6 @@ const boardSentence = (list: { role: MandateRole; name: string; email: string }[
 export function ReportPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/relatorio" });
-  const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
   // Trocar o ano no topo volta a data de corte para o padrão do ano.
@@ -81,18 +80,14 @@ export function ReportPage() {
   const report = useQuery({
     queryKey: ["orgs", orgId, "report", year, date],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].reports.annual.$get({ param: { orgId }, query: date ? { year: String(year), date } : { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].reports.annual.$get({ param: { orgId }, query: date ? { year: String(year), date } : { year: String(year) } }));
     },
   });
   const entries = useQuery({
     queryKey: ["orgs", orgId, "entries", year],
     enabled: showDetail,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
 
@@ -102,12 +97,10 @@ export function ReportPage() {
 
   const saveTexts = useMutation({
     mutationFn: async () => {
-      const res = await api.orgs[":orgId"].reports.annual[":year"].texts.$put({ param: { orgId, year: String(year) }, json: texts });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].reports.annual[":year"].texts.$put({ param: { orgId, year: String(year) }, json: texts }));
     },
     onSuccess: () => {
       toast("Textos salvos.");
-      return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "report", year] });
     },
   });
 

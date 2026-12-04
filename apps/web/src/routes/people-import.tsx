@@ -1,9 +1,9 @@
 import { importColumns, importTemplate, membershipTypeLabels, nameKey, parseCsv, readPeopleTable, type ImportRow } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Upload } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { PageHeader } from "../components/PageHeader";
 import { formatDate } from "./people";
 
@@ -25,26 +25,20 @@ type Parsed = { fileName: string; rows: ImportRow[]; missingColumns: string[]; i
 
 export function PeopleImportPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/importar" });
-  const queryClient = useQueryClient();
   const [parsed, setParsed] = useState<Parsed | null>(null);
 
   const people = useQuery({
     queryKey: ["orgs", orgId, "people"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
     },
   });
   const existing = new Set((people.data ?? []).map((p) => nameKey(p.fullName)));
 
   const run = useMutation({
     mutationFn: async (rows: ImportRow[]) => {
-      const res = await api.orgs[":orgId"].people.import.$post({ param: { orgId }, json: { people: rows.map((r) => r.person) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.import.$post({ param: { orgId }, json: { people: rows.map((r) => r.person) } }));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] }),
   });
 
   const status = (r: ImportRow) => (r.errors.length ? "error" : existing.has(nameKey(r.person.fullName)) ? "exists" : "ok");

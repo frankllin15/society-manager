@@ -1,9 +1,9 @@
 import { duesBases, duesBasisLabels, formatBRL, formatPercent, parseBRL, type DuesBasis } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check, Landmark } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, apiError, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
@@ -28,7 +28,6 @@ async function aciError(res: Response) {
 export function AciPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/aci" });
-  const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
   // Trocar o ano no topo volta a data de referência para o padrão do ano.
@@ -42,27 +41,17 @@ export function AciPage() {
   const aci = useQuery({
     queryKey: ["orgs", orgId, "aci", year, date],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].aci.$get({ param: { orgId }, query: date ? { year: String(year), date } : { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].aci.$get({ param: { orgId }, query: date ? { year: String(year), date } : { year: String(year) } }));
     },
   });
   const accounts = useQuery({
     queryKey: ["orgs", orgId, "accounts"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
     },
   });
 
-  const refresh = () => {
-    setError(null);
-    return Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "aci"] }),
-      queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "entries"] }),
-    ]);
-  };
+  const refresh = () => setError(null);
   const confirm = useMutation({
     mutationFn: async () => {
       const res = await api.orgs[":orgId"].aci.confirm.$post({

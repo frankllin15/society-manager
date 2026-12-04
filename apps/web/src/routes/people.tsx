@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Upload, Users } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -40,9 +40,7 @@ export function PeoplePage() {
   const people = useQuery({
     queryKey: ["orgs", orgId, "people"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
     },
   });
 

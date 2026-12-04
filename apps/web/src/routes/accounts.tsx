@@ -1,9 +1,9 @@
 import { accountKindLabels, accountKinds, accountSchema, type AccountInput } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
@@ -13,7 +13,6 @@ import { useFeedback } from "../components/Feedback";
 export function AccountsPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/contas" });
-  const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "accounts"];
   const [draft, setDraft] = useState<AccountInput>({ name: "", kind: "bank" });
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -22,33 +21,27 @@ export function AccountsPage() {
   const accounts = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
     },
   });
 
   const create = useMutation({
     mutationFn: async (json: AccountInput) => {
-      const res = await api.orgs[":orgId"].accounts.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].accounts.$post({ param: { orgId }, json }));
     },
     onSuccess: () => {
       setDraft({ name: "", kind: "bank" });
       toast("Conta cadastrada.");
-      return queryClient.invalidateQueries({ queryKey });
     },
   });
 
   const rename = useMutation({
     mutationFn: async ({ id, name }: { id: string; name: string }) => {
-      const res = await api.orgs[":orgId"].accounts[":id"].$patch({ param: { orgId, id }, json: { name } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].accounts[":id"].$patch({ param: { orgId, id }, json: { name } }));
     },
     onSuccess: () => {
       setEditing(null);
       toast("Conta renomeada.");
-      return queryClient.invalidateQueries({ queryKey });
     },
   });
 
@@ -156,7 +149,6 @@ const driveResults: Record<string, { ok: boolean; message: string }> = {
 // Onde ficam os arquivos dos comprovantes: o disco da instância ou o Google Drive da sociedade.
 function ReceiptStorage({ orgId }: { orgId: string }) {
   const { toast } = useFeedback();
-  const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "drive"];
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -173,20 +165,16 @@ function ReceiptStorage({ orgId }: { orgId: string }) {
   const drive = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].drive.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].drive.$get({ param: { orgId } }));
     },
   });
 
   const choose = useMutation({
     mutationFn: async (uploadToDrive: boolean) => {
-      const res = await api.orgs[":orgId"].drive.$patch({ param: { orgId }, json: { uploadToDrive } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].drive.$patch({ param: { orgId }, json: { uploadToDrive } }));
     },
     onSuccess: (_, uploadToDrive) => {
       toast(uploadToDrive ? "Os próximos comprovantes vão para o Google Drive." : "Os próximos comprovantes ficam neste computador.");
-      return queryClient.invalidateQueries({ queryKey });
     },
   });
 

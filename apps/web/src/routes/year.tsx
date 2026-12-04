@@ -10,10 +10,10 @@ import {
   type FeeModel,
   type SocialYearInput,
 } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
@@ -33,7 +33,6 @@ const fieldLabels: Record<string, string> = {
 export function YearPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/parametros" });
-  const queryClient = useQueryClient();
   const { year } = useOrgYear();
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<string[]>([]);
@@ -41,9 +40,7 @@ export function YearPage() {
   const years = useQuery({
     queryKey: ["orgs", orgId, "social-years"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"]["social-years"].$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"]["social-years"].$get({ param: { orgId } }));
     },
   });
 
@@ -65,13 +62,10 @@ export function YearPage() {
 
   const save = useMutation({
     mutationFn: async (json: SocialYearInput) => {
-      const res = await api.orgs[":orgId"]["social-years"][":year"].$put({ param: { orgId, year: String(year) }, json });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"]["social-years"][":year"].$put({ param: { orgId, year: String(year) }, json }));
     },
     onSuccess: () => {
       toast(`Parâmetros de ${year} salvos.`);
-      return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "social-years"] });
     },
   });
 

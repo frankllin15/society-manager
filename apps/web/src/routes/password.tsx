@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { apiError } from "../api";
+import { apiError, ok } from "../api";
 import { authClient } from "../auth-client";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
@@ -26,9 +26,7 @@ export function PasswordPage() {
   const status = useQuery({
     queryKey: ["me", "password"],
     queryFn: async () => {
-      const res = await fetch("/api/me/password");
-      if (!res.ok) throw await apiError(res);
-      return (await res.json()) as { hasPassword: boolean; needsCurrent: boolean };
+      return (await ok(fetch("/api/me/password"))) as { hasPassword: boolean; needsCurrent: boolean };
     },
   });
   const askCurrent = !firstAccess && !!status.data?.needsCurrent;

@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Plus, Vote } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, FormErrors } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
@@ -24,17 +24,13 @@ export function ElectionsPage() {
   const list = useQuery({
     queryKey: electionKey(orgId),
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].elections.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections.$get({ param: { orgId } }));
     },
   });
 
   const create = useMutation({
     mutationFn: async (json: { name: string; referenceDate: string; copyFrom: string | null }) => {
-      const res = await api.orgs[":orgId"].elections.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections.$post({ param: { orgId }, json }));
     },
     onSuccess: ({ id }) => navigate({ to: "/sociedades/$orgId/eleicoes/$electionId/cadastro", params: { orgId, electionId: id } }),
     onError: (e: Error) => setErrors([e.message]),

@@ -2,7 +2,7 @@ import { attachmentLinkSchema, attachmentMaxBytes, attachmentTypes } from "@sm/s
 import { useMutation } from "@tanstack/react-query";
 import { Link2, Paperclip, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
-import { api, apiError } from "../api";
+import { api, apiError, ok } from "../api";
 import { useFeedback } from "./Feedback";
 import { Field } from "./Field";
 import { FormDialog } from "./FormDialog";
@@ -20,7 +20,8 @@ export function AttachmentsCell(props: {
   entryId: string;
   description: string;
   attachments: Attachment[];
-  onChange: () => Promise<unknown>;
+  /** Depois de anexar ou remover (os dados já recarregam sozinhos). */
+  onChange?: () => void;
   onError: (message: string) => void;
   /** Botão grande em vez de link (lançamento rápido, no celular). */
   prominent?: boolean;
@@ -44,19 +45,18 @@ export function AttachmentsCell(props: {
     },
     onSuccess: () => {
       toast("Comprovante anexado.");
-      return onChange();
+      onChange?.();
     },
     onError: (e: Error) => onError(e.message),
   });
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const res = await api.orgs[":orgId"].attachments[":id"].$delete({ param: { orgId, id } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].attachments[":id"].$delete({ param: { orgId, id } }));
     },
     onSuccess: () => {
       toast("Comprovante removido.");
-      return onChange();
+      onChange?.();
     },
     onError: (e: Error) => onError(e.message),
   });
@@ -118,10 +118,10 @@ export function AttachmentsCell(props: {
         <LinkForm
           orgId={orgId}
           entryId={entryId}
-          onDone={async () => {
+          onDone={() => {
             setLinking(false);
             toast("Comprovante anexado.");
-            await onChange();
+            onChange?.();
           }}
         />
       </FormDialog>
@@ -130,7 +130,7 @@ export function AttachmentsCell(props: {
 }
 
 // Comprovante que já está em outro lugar (ex.: pasta do Drive dos anos anteriores).
-function LinkForm(props: { orgId: string; entryId: string; onDone: () => Promise<unknown> }) {
+function LinkForm(props: { orgId: string; entryId: string; onDone: () => void }) {
   const { orgId, entryId, onDone } = props;
   const [draft, setDraft] = useState({ url: "", fileName: "" });
   // O erro aparece dentro da janela: o aviso da página fica escondido atrás dela.
@@ -138,8 +138,7 @@ function LinkForm(props: { orgId: string; entryId: string; onDone: () => Promise
 
   const save = useMutation({
     mutationFn: async (json: ReturnType<typeof attachmentLinkSchema.parse>) => {
-      const res = await api.orgs[":orgId"].attachments.link.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].attachments.link.$post({ param: { orgId }, json }));
     },
     onSuccess: onDone,
     onError: (e: Error) => setError(e.message),

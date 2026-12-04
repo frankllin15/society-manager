@@ -2,7 +2,7 @@ import { ANNUAL_PERIOD, feeModelLabels, formatBRL, periodLabel, registrationSche
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { FormErrors } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -16,9 +16,7 @@ export function MemberPage() {
   const overview = useQuery({
     queryKey: ["member", orgId],
     queryFn: async () => {
-      const res = await api.me.member[":orgId"].$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.me.member[":orgId"].$get({ param: { orgId } }));
     },
   });
 
@@ -112,8 +110,7 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: Profile }) {
 
   const send = useMutation({
     mutationFn: async (json: object) => {
-      const res = await fetch(`/api/me/member/${orgId}/profile`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(json) });
-      if (!res.ok) throw await apiError(res);
+      await ok(fetch(`/api/me/member/${orgId}/profile`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(json) }));
     },
   });
 

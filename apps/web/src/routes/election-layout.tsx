@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Copy, MonitorPlay } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { useLiveInvalidate } from "../live";
 import { useFeedback } from "../components/Feedback";
 import { Loading } from "../components/Loading";
@@ -17,9 +17,7 @@ export function useElection(orgId: string, electionId: string, opts: { live?: bo
     queryKey: electionKey(orgId, electionId),
     refetchInterval: opts.live ? live : false,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].elections[":id"].$get({ param: { orgId, id: electionId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].elections[":id"].$get({ param: { orgId, id: electionId } }));
     },
   });
 }
@@ -28,16 +26,13 @@ export type ElectionOffice = ElectionState["offices"][number];
 
 /** Toda ação da mesa: chama a API, mostra o aviso e recarrega a eleição. */
 export function useElectionAction(orgId: string) {
-  const queryClient = useQueryClient();
   const { toast } = useFeedback();
   return useMutation({
     mutationFn: async ({ call }: { call: () => Promise<Response>; ok: string }) => {
-      const res = await call();
-      if (!res.ok) throw await apiError(res);
+      await ok(call());
     },
     onSuccess: (_, { ok }) => {
       toast(ok);
-      return queryClient.invalidateQueries({ queryKey: electionKey(orgId) });
     },
     onError: (e: Error) => toast(e.message, "error"),
   });

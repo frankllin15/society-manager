@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useMatch, useMatches } from "@tanstack/react-router";
 import { Building2, ChevronDown, CircleUser, KeyRound, LogOut } from "lucide-react";
 import type { CSSProperties } from "react";
-import { api, apiError } from "./api";
+import { api, ok } from "./api";
 import { authClient, shownLogin } from "./auth-client";
 import { currentYear, OrgYearProvider, useOrgYear, yearOptions } from "./org-year";
 import { FeedbackProvider } from "./components/Feedback";
@@ -78,9 +78,7 @@ function AppBar({ orgId }: { orgId?: string }) {
     queryKey: ["me", "mandates"],
     enabled: !!orgId,
     queryFn: async () => {
-      const res = await api.me.mandates.$get();
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.me.mandates.$get());
     },
   });
   const orgName = mandates.data?.find((m) => m.organizationId === orgId)?.organizationName;

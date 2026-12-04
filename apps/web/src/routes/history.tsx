@@ -20,7 +20,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { History as HistoryIcon } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -143,9 +143,7 @@ export function HistoryPage() {
     getNextPageParam: (last: { nextBefore: string | null }) => last.nextBefore ?? undefined,
     queryFn: async ({ pageParam }) => {
       const query = { limit: "50", ...(entity ? { entity } : {}), ...(pageParam ? { before: pageParam } : {}) };
-      const res = await api.orgs[":orgId"].history.$get({ param: { orgId }, query });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].history.$get({ param: { orgId }, query }));
     },
   });
 

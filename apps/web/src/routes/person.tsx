@@ -22,7 +22,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Copy, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, apiError } from "../api";
+import { api, apiError, ok } from "../api";
 import { authClient } from "../auth-client";
 import { FormDialog } from "../components/FormDialog";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
@@ -222,19 +222,15 @@ export function NewPersonPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/nova" });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
   const [membership, setMembership] = useState<{ type: MembershipType | ""; date: string }>({ type: "active", date: today() });
   const { errors, validate } = useValidated(form);
 
   const create = useMutation({
     mutationFn: async (json: PersonInput & { membership?: { type: MembershipType; date: string } }) => {
-      const res = await api.orgs[":orgId"].people.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$post({ param: { orgId }, json }));
     },
     onSuccess: async (person) => {
-      await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
       toast(`${person.fullName} cadastrado(a).`);
       navigate({ to: "/sociedades/$orgId/pessoas/$personId", params: { orgId, personId: person.id } });
     },
@@ -302,9 +298,7 @@ export function PersonPage() {
   const person = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people[":id"].$get({ param: { orgId, id: personId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people[":id"].$get({ param: { orgId, id: personId } }));
     },
   });
 
@@ -314,31 +308,24 @@ export function PersonPage() {
     setForm(formFromPerson(p));
   }, [person.data]);
 
-  const refresh = () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"], exact: true })]);
-
   // Remover o cadastro (ex.: pessoa cadastrada duas vezes). A API recusa quem tem lançamento ou contribuição no Caixa.
   const remove = useMutation({
     mutationFn: async () => {
-      const res = await api.orgs[":orgId"].people[":id"].$delete({ param: { orgId, id: personId } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].people[":id"].$delete({ param: { orgId, id: personId } }));
     },
     onSuccess: async () => {
       toast(`${person.data?.fullName ?? "Pessoa"} removido(a) do cadastro.`);
       queryClient.removeQueries({ queryKey });
-      await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
       await navigate({ to: "/sociedades/$orgId/pessoas", params: { orgId } });
     },
   });
 
   const save = useMutation({
     mutationFn: async (json: PersonInput) => {
-      const res = await api.orgs[":orgId"].people[":id"].$patch({ param: { orgId, id: personId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].people[":id"].$patch({ param: { orgId, id: personId }, json }));
     },
     onSuccess: () => {
       toast("Dados salvos.");
-      return refresh();
     },
   });
 
@@ -383,8 +370,8 @@ export function PersonPage() {
           </div>
         </form>
         <div className="grid content-start gap-6">
-          <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} onChange={refresh} />
-          <AccessCard orgId={orgId} personId={personId} fullName={person.data.fullName} userId={person.data.userId} access={person.data.access} onChange={refresh} />
+          <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} />
+          <AccessCard orgId={orgId} personId={personId} fullName={person.data.fullName} userId={person.data.userId} access={person.data.access} />
           <YearSummary orgId={orgId} personId={personId} />
           <Donations orgId={orgId} personId={personId} />
         </div>
@@ -397,7 +384,7 @@ type Access = { username: string | null; email: string | null; mustChangePasswor
 type Generated = { username: string; password: string; expiresAt: string; reset: boolean };
 
 /** Login e senha da pessoa: gerar o acesso, redefinir a senha e a mensagem pronta para mandar pelo WhatsApp. */
-function AccessCard(props: { orgId: string; personId: string; fullName: string; userId: string | null; access: Access; onChange: () => Promise<unknown> }) {
+function AccessCard(props: { orgId: string; personId: string; fullName: string; userId: string | null; access: Access }) {
   const { orgId, personId, fullName, access } = props;
   const { confirm: ask, toast } = useFeedback();
   const session = authClient.useSession();
@@ -406,13 +393,10 @@ function AccessCard(props: { orgId: string; personId: string; fullName: string; 
 
   const generate = useMutation({
     mutationFn: async () => {
-      const res = await api.orgs[":orgId"].people[":id"].access.$post({ param: { orgId, id: personId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people[":id"].access.$post({ param: { orgId, id: personId } }));
     },
     onSuccess: (data) => {
       setGenerated(data);
-      return props.onChange();
     },
   });
 
@@ -517,7 +501,6 @@ function AccessCard(props: { orgId: string; personId: string; fullName: string; 
 function Donations({ orgId, personId }: { orgId: string; personId: string }) {
   const { year } = useOrgYear();
   const { toast } = useFeedback();
-  const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "people", personId, "donations", year];
   const [items, setItems] = useState<DonationKind[]>([]);
   const [other, setOther] = useState("");
@@ -525,9 +508,7 @@ function Donations({ orgId, personId }: { orgId: string; personId: string }) {
   const saved = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people[":id"].donations[":year"].$get({ param: { orgId, id: personId, year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people[":id"].donations[":year"].$get({ param: { orgId, id: personId, year: String(year) } }));
     },
   });
   useEffect(() => {
@@ -539,12 +520,10 @@ function Donations({ orgId, personId }: { orgId: string; personId: string }) {
   const save = useMutation({
     mutationFn: async () => {
       const json = personDonationSchema.parse({ items, other });
-      const res = await api.orgs[":orgId"].people[":id"].donations[":year"].$put({ param: { orgId, id: personId, year: String(year) }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].people[":id"].donations[":year"].$put({ param: { orgId, id: personId, year: String(year) }, json }));
     },
     onSuccess: () => {
       toast(`Doações de ${year} salvas.`);
-      return queryClient.invalidateQueries({ queryKey });
     },
   });
 
@@ -597,9 +576,7 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
   const activities = useQuery({
     queryKey: ["orgs", orgId, "activities", year, "person", personId],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year), personId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year), personId } }));
     },
   });
   const row = fees.data?.rows.find((r) => r.personId === personId);
@@ -664,8 +641,8 @@ const membershipErrors: Record<string, string> = {
   membership_date_conflict: "A data precisa ser depois do início do vínculo atual e de qualquer vínculo anterior.",
 };
 
-function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[]; onChange: () => Promise<unknown> }) {
-  const { orgId, personId, memberships, onChange } = props;
+function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[] }) {
+  const { orgId, personId, memberships } = props;
   const { toast } = useFeedback();
   const open = openMembership(memberships);
   const [type, setType] = useState<MembershipType>("active");
@@ -687,7 +664,6 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
     },
     onSuccess: (_, action) => {
       toast(action === "change" ? `Agora é ${membershipTypeLabels[type].toLowerCase()} desde ${formatDate(date)}.` : `Desarrolado(a) em ${formatDate(date)}.`);
-      return onChange();
     },
   });
 

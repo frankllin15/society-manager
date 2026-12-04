@@ -1,9 +1,9 @@
 import { churchOfficerLabels, donorRegistryLabels, educationLabels, maritalStatusLabels, sexLabels } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Check, Inbox, Trash2 } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok, type Reply } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -49,7 +49,6 @@ function Fields({ payload }: { payload: Payload }) {
 export function RegistrationsPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/fichas" });
-  const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "registrations"];
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -57,25 +56,20 @@ export function RegistrationsPage() {
   const data = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].registrations.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].registrations.$get({ param: { orgId } }));
     },
   });
 
-  const done = () => {
-    setError(null);
-    return Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] })]);
-  };
+  const done = () => setError(null);
   const onError = (e: Error) => setError(e.message);
 
   const link = useMutation({
     mutationFn: async (action: "create" | "disable") => {
-      const res =
+      await ok<Reply>(
         action === "create"
-          ? await api.orgs[":orgId"].registrations.link.$post({ param: { orgId } })
-          : await api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
+          ? api.orgs[":orgId"].registrations.link.$post({ param: { orgId } })
+          : api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } }),
+      );
     },
     onSuccess: (_, action) => {
       toast(action === "create" ? "Novo link criado. O link antigo deixou de funcionar." : "Link desativado. Ninguém consegue mais enviar ficha por ele.");
@@ -86,11 +80,11 @@ export function RegistrationsPage() {
   const decide = useMutation({
     mutationFn: async ({ id, action, personId }: { id: string; action: "approve" | "reject"; personId?: string }) => {
       const param = { orgId, id };
-      const res =
+      await ok<Reply>(
         action === "approve"
-          ? await api.orgs[":orgId"].registrations[":id"].approve.$post({ param, json: personId ? { personId } : {} })
-          : await api.orgs[":orgId"].registrations[":id"].reject.$post({ param });
-      if (!res.ok) throw await apiError(res);
+          ? api.orgs[":orgId"].registrations[":id"].approve.$post({ param, json: personId ? { personId } : {} })
+          : api.orgs[":orgId"].registrations[":id"].reject.$post({ param }),
+      );
     },
     onSuccess: (_, { action, personId }) => {
       toast(action === "reject" ? "Ficha descartada." : personId ? "Cadastro atualizado com os dados da ficha." : "Pessoa cadastrada a partir da ficha.");

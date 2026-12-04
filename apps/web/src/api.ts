@@ -3,6 +3,16 @@ import { hc } from "hono/client";
 
 export const api = hc<AppType>("/").api;
 
+/** Qualquer resposta da API; dá nome ao tipo quando a chamada escolhe entre duas rotas. */
+export type Reply = { ok: boolean; json(): Promise<unknown> };
+
+/** Resposta da API já conferida: recusa vira Error com a mensagem da tela (apiError); sucesso devolve o JSON tipado. */
+export async function ok<R extends Reply>(reply: Promise<R>): Promise<Awaited<ReturnType<Exclude<R, { ok: false }>["json"]>>> {
+  const res = await reply;
+  if (!res.ok) throw await apiError(res as unknown as Response);
+  return res.json() as never;
+}
+
 // Mensagens das respostas de erro da API para a interface.
 export async function apiError(res: Response): Promise<Error> {
   const body = (await res.json().catch(() => ({}))) as { error?: string; month?: string; count?: number };

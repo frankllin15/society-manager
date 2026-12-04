@@ -1,9 +1,9 @@
 import { boardMemberSchema, mandateRoles, roleLabels, type BoardMemberInput, type MandateRole } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Trash2, Users } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, apiError, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
@@ -26,7 +26,6 @@ async function boardError(res: Response) {
 export function BoardPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/diretoria" });
-  const queryClient = useQueryClient();
   const session = authClient.useSession();
   const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
@@ -39,9 +38,7 @@ export function BoardPage() {
   const board = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].board.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].board.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
 
@@ -49,9 +46,7 @@ export function BoardPage() {
   const people = useQuery({
     queryKey: ["orgs", orgId, "people"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
     },
   });
   const withAccess = (people.data ?? []).filter((p) => p.userId);
@@ -67,7 +62,6 @@ export function BoardPage() {
       const name = withAccess.find((p) => p.id === draft.personId)?.fullName ?? "Pessoa";
       toast(`${name} incluído(a) na diretoria ${year}. Ela entra com o login e a senha dela.`);
       setDraft({ personId: "", role: draft.role });
-      await queryClient.invalidateQueries({ queryKey });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
@@ -81,7 +75,6 @@ export function BoardPage() {
     onSuccess: (_, { role, name }) => {
       setMessage(null);
       toast(`${name}: cargo alterado para ${roleLabels[role]}.`);
-      return queryClient.invalidateQueries({ queryKey });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
@@ -94,7 +87,6 @@ export function BoardPage() {
     onSuccess: () => {
       setMessage(null);
       toast("Removido(a) da diretoria.");
-      return queryClient.invalidateQueries({ queryKey });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });

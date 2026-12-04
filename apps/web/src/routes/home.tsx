@@ -2,7 +2,7 @@ import { membershipTypeLabels, roleLabels } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Users } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -13,17 +13,13 @@ export function HomePage() {
   const mandates = useQuery({
     queryKey: ["me", "mandates"],
     queryFn: async () => {
-      const res = await api.me.mandates.$get();
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.me.mandates.$get());
     },
   });
   const memberships = useQuery({
     queryKey: ["me", "member"],
     queryFn: async () => {
-      const res = await api.me.member.$get();
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.me.member.$get());
     },
   });
 

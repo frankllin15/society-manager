@@ -17,11 +17,11 @@ import {
   type EntryCategory,
   type EntryInput,
 } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Filter, Handshake, Lock, LockOpen, Plus, Split, Trash2, Wallet, X, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { api, apiError } from "../api";
+import { api, ok, type Reply } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
 import { Field, selectedValue } from "../components/Field";
@@ -56,7 +56,6 @@ type Draft = { date: string; description: string; category: EntryCategory; amoun
 export function CashPage() {
   const { confirm: ask } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa" });
-  const queryClient = useQueryClient();
   const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa" });
@@ -66,41 +65,31 @@ export function CashPage() {
   const book = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
   const accounts = useQuery({
     queryKey: ["orgs", orgId, "accounts"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].accounts.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } }));
     },
   });
   const grants = useQuery({
     queryKey: ["orgs", orgId, "grants", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].grants.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
   const activities = useQuery({
     queryKey: ["orgs", orgId, "activities", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
   const people = useQuery({
     queryKey: ["orgs", orgId, "people"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
     },
   });
 
@@ -115,9 +104,7 @@ export function CashPage() {
   const closings = useQuery({
     queryKey: ["orgs", orgId, "closings", year],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].closings.$get({ param: { orgId }, query: { year: String(year) } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].closings.$get({ param: { orgId }, query: { year: String(year) } }));
     },
   });
   const closedMonths = new Map((closings.data ?? []).map((c) => [c.month, c]));
@@ -125,35 +112,30 @@ export function CashPage() {
   const setClosed = useMutation({
     mutationFn: async (close: boolean) => {
       const m = month + 1;
-      const res = close
-        ? await api.orgs[":orgId"].closings.$post({ param: { orgId }, json: { year, month: m } })
-        : await api.orgs[":orgId"].closings[":year"][":month"].$delete({ param: { orgId, year: String(year), month: String(m) } });
-      if (!res.ok) throw await apiError(res);
+      await ok<Reply>(
+        close
+          ? api.orgs[":orgId"].closings.$post({ param: { orgId }, json: { year, month: m } })
+          : api.orgs[":orgId"].closings[":year"][":month"].$delete({ param: { orgId, year: String(year), month: String(m) } }),
+      );
     },
     onSuccess: (_, close) => {
       toast(close ? `${monthLabel} fechado. Os lançamentos dele não podem mais ser mudados.` : `${monthLabel} reaberto.`);
-      return queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "closings", year] });
     },
     onError: (e: Error) => setError(e.message),
   });
 
-  const refresh = () => {
-    setError(null);
-    return queryClient.invalidateQueries({ queryKey });
-  };
+  const refresh = () => setError(null);
 
   const update = useMutation({
     mutationFn: async ({ id, json }: { id: string; json: Partial<EntryInput> }) => {
-      const res = await api.orgs[":orgId"].entries[":id"].$patch({ param: { orgId, id }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].entries[":id"].$patch({ param: { orgId, id }, json }));
     },
     onSuccess: refresh,
     onError,
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const res = await api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].entries[":id"].$delete({ param: { orgId, id } }));
     },
     onSuccess: () => {
       toast("Lançamento excluído. Ele continua no Histórico.");
@@ -666,7 +648,7 @@ function NewRow(props: {
   activityOptions: { value: string; label: string }[];
   grantOptions: { value: string; label: string }[];
   defaultDate: string;
-  onCreated: () => Promise<unknown>;
+  onCreated: () => void;
   onError: (message: string) => void;
 }) {
   const { orgId, accountOptions, personOptions, activityOptions, grantOptions, defaultDate, onCreated, onError } = props;
@@ -686,13 +668,12 @@ function NewRow(props: {
 
   const create = useMutation({
     mutationFn: async (json: EntryInput) => {
-      const res = await api.orgs[":orgId"].entries.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].entries.$post({ param: { orgId }, json }));
     },
     onSuccess: async () => {
       // Mantém data, conta e categoria para lançar vários seguidos (ex.: mensalidades do mês).
       setDraft(blank(draft));
-      await onCreated();
+      onCreated();
       firstField.current?.focus();
     },
     onError: (e: Error) => onError(e.message),
@@ -779,8 +760,7 @@ function TransferForm(props: { orgId: string; accountOptions: { value: string; l
 
   const transfer = useMutation({
     mutationFn: async (json: ReturnType<typeof transferSchema.parse>) => {
-      const res = await api.orgs[":orgId"].entries.transfer.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].entries.transfer.$post({ param: { orgId }, json }));
     },
     onSuccess: onDone,
     onError: (e: Error) => setError(e.message),
@@ -851,8 +831,7 @@ function SplitForm(props: {
         ],
       });
       if (!parsed.success) throw new Error(`Informe um valor entre R$ 0,01 e ${formatBRL(t.amount - 1)} para a primeira parte.`);
-      const res = await api.orgs[":orgId"].entries[":id"].split.$post({ param: { orgId, id: t.id }, json: parsed.data });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].entries[":id"].split.$post({ param: { orgId, id: t.id }, json: parsed.data }));
     },
     onSuccess: onDone,
     onError: (e: Error) => setError(e.message),

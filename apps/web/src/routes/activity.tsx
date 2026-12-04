@@ -10,11 +10,11 @@ import {
   type ActivityInput,
   type AttendanceRole,
 } from "@sm/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { api, apiError } from "../api";
+import { api, ok } from "../api";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -90,18 +90,14 @@ export function NewActivityPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/nova" });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
   const { errors, validate } = useValidated(form);
 
   const create = useMutation({
     mutationFn: async (json: ActivityInput) => {
-      const res = await api.orgs[":orgId"].activities.$post({ param: { orgId }, json });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].activities.$post({ param: { orgId }, json }));
     },
     onSuccess: async (row) => {
-      await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] });
       toast("Atividade cadastrada. Agora dá para marcar a presença e ver os gastos dela.");
       navigate({ to: "/sociedades/$orgId/atividades/$activityId", params: { orgId, activityId: row.id } });
     },
@@ -138,7 +134,6 @@ export function ActivityPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId, activityId } = useParams({ from: "/authed/sociedades/$orgId/atividades/$activityId" });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const queryKey = ["orgs", orgId, "activity", activityId];
   const [form, setForm] = useState(emptyForm);
   const { errors, validate } = useValidated(form);
@@ -146,9 +141,7 @@ export function ActivityPage() {
   const activity = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].activities[":id"].$get({ param: { orgId, id: activityId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].activities[":id"].$get({ param: { orgId, id: activityId } }));
     },
   });
 
@@ -167,26 +160,19 @@ export function ActivityPage() {
     });
   }, [activity.data]);
 
-  const refresh = () =>
-    Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] })]);
-
   const save = useMutation({
     mutationFn: async (json: ActivityInput) => {
-      const res = await api.orgs[":orgId"].activities[":id"].$patch({ param: { orgId, id: activityId }, json });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].activities[":id"].$patch({ param: { orgId, id: activityId }, json }));
     },
     onSuccess: () => {
       toast("Atividade salva.");
-      return refresh();
     },
   });
   const remove = useMutation({
     mutationFn: async () => {
-      const res = await api.orgs[":orgId"].activities[":id"].$delete({ param: { orgId, id: activityId } });
-      if (!res.ok) throw await apiError(res);
+      await ok(api.orgs[":orgId"].activities[":id"].$delete({ param: { orgId, id: activityId } }));
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "activities"] });
       toast("Atividade excluída.");
       navigate({ to: "/sociedades/$orgId/atividades", params: { orgId } });
     },
@@ -232,7 +218,7 @@ export function ActivityPage() {
         </form>
 
         <div className="grid content-start gap-6">
-          <Attendance orgId={orgId} activityId={activityId} attendees={a.attendees} memberTypes={a.memberTypes} guestsCount={a.guestsCount} onSaved={refresh} />
+          <Attendance orgId={orgId} activityId={activityId} attendees={a.attendees} memberTypes={a.memberTypes} guestsCount={a.guestsCount} />
 
       <section aria-labelledby="money-title" className="card card-border bg-base-100">
         <div className="card-body gap-2">
@@ -321,10 +307,9 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 type Attendee = { personId: string; role: AttendanceRole; fullName: string; membershipType: "active" | "cooperating" | null };
 
 // memberTypes: Rol de sócios no dia da atividade, o mesmo que o relatório usa.
-function Attendance(props: { orgId: string; activityId: string; attendees: Attendee[]; memberTypes: Partial<Record<string, MembershipType>>; guestsCount: number; onSaved: () => Promise<unknown> }) {
-  const { orgId, activityId, onSaved } = props;
+function Attendance(props: { orgId: string; activityId: string; attendees: Attendee[]; memberTypes: Partial<Record<string, MembershipType>>; guestsCount: number }) {
+  const { orgId, activityId } = props;
   const { toast } = useFeedback();
-  const queryClient = useQueryClient();
   const [selected, setSelected] = useState(() => new Map(props.attendees.map((a) => [a.personId, a.role])));
   const [guests, setGuests] = useState(String(props.guestsCount));
   const [filter, setFilter] = useState("");
@@ -334,9 +319,7 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
   const people = useQuery({
     queryKey: ["orgs", orgId, "people"],
     queryFn: async () => {
-      const res = await api.orgs[":orgId"].people.$get({ param: { orgId } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$get({ param: { orgId } }));
     },
   });
 
@@ -344,16 +327,16 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
     mutationFn: async () => {
       const guestsCount = Number(guests || "0");
       if (!Number.isInteger(guestsCount) || guestsCount < 0) throw new Error("Informe um número inteiro de outros participantes.");
-      const res = await api.orgs[":orgId"].activities[":id"].attendance.$put({
-        param: { orgId, id: activityId },
-        json: { attendees: [...selected].map(([personId, role]) => ({ personId, role })), guestsCount },
-      });
-      if (!res.ok) throw await apiError(res);
+      await ok(
+        api.orgs[":orgId"].activities[":id"].attendance.$put({
+          param: { orgId, id: activityId },
+          json: { attendees: [...selected].map(([personId, role]) => ({ personId, role })), guestsCount },
+        }),
+      );
     },
     onSuccess: async () => {
       setMessage(null);
       toast("Presença salva.");
-      await onSaved();
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
@@ -361,15 +344,12 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
   // Visitante sem cadastro: cria como não sócio e já marca presença (a presença ainda precisa ser salva).
   const addPerson = useMutation({
     mutationFn: async (fullName: string) => {
-      const res = await api.orgs[":orgId"].people.$post({ param: { orgId }, json: { fullName } });
-      if (!res.ok) throw await apiError(res);
-      return res.json();
+      return ok(api.orgs[":orgId"].people.$post({ param: { orgId }, json: { fullName } }));
     },
     onSuccess: async (person) => {
       setSelected(new Map(selected).set(person.id, "participant"));
       setNewName("");
       toast(`${person.fullName} cadastrado(a) como não sócio e marcado(a). Salve a presença para confirmar.`, "info");
-      await queryClient.invalidateQueries({ queryKey: ["orgs", orgId, "people"] });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
