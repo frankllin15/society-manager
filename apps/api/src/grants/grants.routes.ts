@@ -1,43 +1,18 @@
 import { schema } from "@sm/db";
-import { grantExecution, grantSchema } from "@sm/shared";
+import { grantSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { orgWrite } from "../platform/org-write";
-import { db } from "../platform/db";
 import { withEntries } from "../cash/entries";
 import type { TenantEnv } from "../platform/tenancy";
+import { grantsOfYear } from "./grants";
 
 const idParam = z.object({ id: z.uuid() });
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
 const grantWhere = (orgId: string, id: string) => and(eq(schema.councilGrants.organizationId, orgId), eq(schema.councilGrants.id, id));
-
-/** Verbas do ano com a execução calculada pelos lançamentos ligados (não excluídos), opcionalmente até uma data. */
-export async function grantsOfYear(orgId: string, year: number, until?: string) {
-  const grants = await db
-    .select()
-    .from(schema.councilGrants)
-    .where(and(eq(schema.councilGrants.organizationId, orgId), eq(schema.councilGrants.year, year)))
-    .orderBy(asc(schema.councilGrants.createdAt));
-  const entries = grants.length
-    ? await db
-        .select()
-        .from(schema.entries)
-        .where(
-          and(
-            eq(schema.entries.organizationId, orgId),
-            isNull(schema.entries.deletedAt),
-            inArray(schema.entries.grantId, grants.map((g) => g.id)),
-            until ? lte(schema.entries.date, until) : undefined,
-          ),
-        )
-        .orderBy(asc(schema.entries.date))
-    : [];
-  const byGrant = Map.groupBy(entries, (e) => e.grantId!);
-  return grants.map((g) => ({ ...g, entries: byGrant.get(g.id) ?? [], execution: grantExecution(g.approvedAmount, byGrant.get(g.id) ?? []) }));
-}
 
 export const grantRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", yearQuery), async (c) => c.json(await grantsOfYear(c.var.orgId, c.req.valid("query").year)))

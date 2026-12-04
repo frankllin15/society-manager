@@ -34,7 +34,7 @@ import {
 import type { Tx } from "../platform/db";
 import type { TenantEnv } from "../platform/tenancy";
 import { electionStream } from "./live";
-import { addMandate, allowedYear } from "../board/board.routes";
+import { addMandate, allowedYear } from "../board/mandates";
 
 // Situação de cada eleito para entrar na Diretoria do ano: só os "ok" são lançados.
 type BoardStatus = "ok" | "no_person" | "no_access" | "already_in_board" | "role_taken";

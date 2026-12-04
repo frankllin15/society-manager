@@ -4,11 +4,11 @@ import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { cashBook, defaultDate } from "../cash/cash-book";
+import { defaultDate } from "../cash/cash-book";
 import { db } from "../platform/db";
-import { roll } from "../people/roll";
 import { withEntries } from "../cash/entries";
 import type { TenantEnv } from "../platform/tenancy";
+import { aciBase } from "./aci";
 
 const isoDate = z.iso.date();
 const simulateQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100), date: isoDate.optional() });
@@ -21,30 +21,6 @@ const confirmSchema = z.object({
   informedTotal: z.number().int().positive().optional(),
 });
 const idParam = z.object({ id: z.uuid() });
-
-/** Sócios ativos na data e, entre eles, os que contribuíram com algum período no ano. */
-export async function aciBase(orgId: string, year: number, date: string) {
-  const [socialYear] = await db
-    .select()
-    .from(schema.socialYears)
-    .where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year)));
-  const [members, coverages, book] = await Promise.all([
-    roll(orgId),
-    db
-      .selectDistinct({ personId: schema.feeCoverages.personId })
-      .from(schema.feeCoverages)
-      .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
-    cashBook(orgId, { year, until: date }),
-  ]);
-  const paid = new Set(coverages.map((c) => c.personId));
-  const active = [...members.activeOn(date)];
-  return {
-    socialYear: socialYear ?? null,
-    activeMembers: active.length,
-    contributingMembers: active.filter((id) => paid.has(id)).length,
-    balance: book.balance,
-  };
-}
 
 export const aciRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", simulateQuery), async (c) => {

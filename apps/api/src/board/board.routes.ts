@@ -1,38 +1,18 @@
 import { schema } from "@sm/db";
-import { boardMemberSchema, mandateRoles, roleLabels, type MandateRole } from "@sm/shared";
+import { boardMemberSchema, mandateRoles, roleLabels } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { orgWrite, type OrgWrite } from "../platform/org-write";
+import { orgWrite } from "../platform/org-write";
 import { db } from "../platform/db";
 import { isNoEmail } from "../platform/passwords";
 import { boardInviteMail, sendMail } from "../platform/mailer";
 import type { TenantEnv } from "../platform/tenancy";
+import { addMandate, allowedYear } from "./mandates";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 const idParam = z.object({ id: z.uuid() });
-
-// Diretoria do ano atual ou a eleita para o próximo (a eleição acontece em outubro).
-export const allowedYear = (year: number) => {
-  const now = new Date().getFullYear();
-  return year === now || year === now + 1;
-};
-
-// Inclui o mandato com registro no histórico. Usado aqui e ao lançar os eleitos de uma eleição.
-export async function addMandate(
-  { tx, orgId, audit }: OrgWrite,
-  { user, role, year }: { user: { id: string; email: string }; role: MandateRole; year: number },
-) {
-  const [existing] = await tx
-    .select()
-    .from(schema.mandates)
-    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, user.id), eq(schema.mandates.year, year)));
-  if (existing) return { error: "already_in_board" as const };
-  const [created] = await tx.insert(schema.mandates).values({ organizationId: orgId, userId: user.id, role, year }).returning();
-  await audit({ entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
-  return created!;
-}
 
 export const boardRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", yearQuery), async (c) => {

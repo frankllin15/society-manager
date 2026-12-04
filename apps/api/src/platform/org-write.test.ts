@@ -47,6 +47,6 @@ test("only org-write.ts opens transactions and writes the Histórico", () => {
     sourceFiles()
       .filter((f) => ![...allowed, "platform/org-write.ts"].includes(f.path) && f.text.includes(text))
       .map((f) => f.path);
-  expect(using("db.transaction(", ["elections/voting.routes.ts", "org/public.routes.ts"])).toEqual([]);
+  expect(using("db.transaction(", ["elections/voting.routes.ts", "org/setup.routes.ts"])).toEqual([]);
   expect(using("insert(schema.auditLogs", [])).toEqual([]);
 });

@@ -21,7 +21,7 @@ const personWhere = (orgId: string, id: string) =>
   and(eq(schema.people.organizationId, orgId), eq(schema.people.id, id));
 
 /** Dias que a senha provisória vale; depois disso a diretoria gera outra. */
-export const tempPasswordDays = 7;
+const tempPasswordDays = 7;
 
 
 /** Login livre a partir do sugerido: ana.souza, ana.souza2, ana.souza3... */

@@ -9,8 +9,8 @@ import { db } from "../platform/db";
 import type { TenantEnv } from "../platform/tenancy";
 import { cashBook, defaultDate } from "../cash/cash-book";
 import { roll } from "../people/roll";
-import { aciBase } from "../aci/aci.routes";
-import { grantsOfYear } from "../grants/grants.routes";
+import { aciBase } from "../aci/aci";
+import { grantsOfYear } from "../grants/grants";
 import { feeOverview } from "../fees/contributions";
 
 const reportQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100), date: z.iso.date().optional() });

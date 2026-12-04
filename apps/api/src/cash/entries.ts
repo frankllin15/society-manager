@@ -9,9 +9,8 @@ import {
   type SplitInput,
   type TransferInput,
 } from "@sm/shared";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { closedMonthAmong } from "./closings";
 import { type Tx } from "../platform/db";
 import { orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 
@@ -228,4 +227,21 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
       }
     },
   };
+}
+
+/** Primeiro mês fechado entre as datas (AAAA-MM-DD), como "03/2025"; null se todas estão em meses abertos. */
+async function closedMonthAmong(tx: Tx, orgId: string, dates: (string | undefined)[]) {
+  const months = [...new Set(dates.filter((d): d is string => !!d).map((d) => d.slice(0, 7)))];
+  if (months.length === 0) return null;
+  const [closed] = await tx
+    .select({ year: schema.monthClosings.year, month: schema.monthClosings.month })
+    .from(schema.monthClosings)
+    .where(
+      and(
+        eq(schema.monthClosings.organizationId, orgId),
+        or(...months.map((m) => and(eq(schema.monthClosings.year, Number(m.slice(0, 4))), eq(schema.monthClosings.month, Number(m.slice(5, 7)))))),
+      ),
+    )
+    .limit(1);
+  return closed ? `${String(closed.month).padStart(2, "0")}/${closed.year}` : null;
 }
