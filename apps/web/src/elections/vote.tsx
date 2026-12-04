@@ -2,25 +2,13 @@ import { formatVoterCode, normalizeVoterCode, plural, voterCodePattern } from "@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api } from "../app/api";
+import { api, apiError } from "../app/api";
 import { useLiveInvalidate } from "./live";
 import { useFeedback } from "../components/Feedback";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
 
-const errors: Record<string, string> = {
-  voter_unknown: "Não encontramos esse código. Confira as letras e números e tente de novo.",
-  too_many_requests: "Muitas tentativas com código errado. Espere alguns minutos e tente de novo.",
-  closed: "Esta etapa foi encerrada pela mesa antes do seu envio chegar, por isso ele não foi contado. Aguarde a próxima etapa.",
-  candidate: "Essa opção não está mais disponível. Escolha de novo.",
-  limit: "Você marcou mais nomes do que o permitido. Escolha de novo.",
-  absent: "A mesa registrou você como ausente, por isso o envio não foi contado. Procure a mesa para confirmar sua presença.",
-  duplicate: "Seu envio nesta etapa já tinha sido registrado. Não é preciso enviar de novo.",
-};
-const errorOf = async (res: Response) => {
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  return Object.assign(new Error(errors[body.error ?? ""] ?? "Não foi possível registrar. Tente de novo ou procure a mesa."), { code: body.error });
-};
+const errorOf = (res: Response) => apiError(res, "Não foi possível registrar. Tente de novo ou procure a mesa.");
 
 // O código fica só nesta aba (sessionStorage): num celular emprestado, fechar a aba já sai.
 const storage = {
@@ -138,7 +126,7 @@ function Ballot({ code, onExit }: { code: string; onExit: () => void }) {
       const res = await api.public.voting.$get(undefined, { headers });
       if (!res.ok) {
         const err = await errorOf(res);
-        if ((err as { code?: string }).code === "voter_unknown") onExit();
+        if (err.code === "voter_unknown") onExit();
         throw err;
       }
       return res.json();

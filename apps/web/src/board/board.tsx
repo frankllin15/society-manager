@@ -13,17 +13,6 @@ import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../app/org-year";
 import { authClient } from "../app/auth-client";
 
-const boardErrors: Record<string, string> = {
-  already_in_board: "Esta pessoa já tem um cargo na diretoria deste ano.",
-  cannot_remove_self: "Você não pode remover o próprio mandato.",
-  invalid_year: "Só é possível montar a diretoria do ano atual ou do próximo.",
-};
-
-async function boardError(res: Response) {
-  const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
-  return body.error && boardErrors[body.error] ? new Error(boardErrors[body.error]) : apiError(res);
-}
-
 export function BoardPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/diretoria" });
@@ -50,7 +39,7 @@ export function BoardPage() {
   const add = useMutation({
     mutationFn: async (json: BoardMemberInput) => {
       const res = await api.orgs[":orgId"].board.$post({ param: { orgId }, json });
-      if (!res.ok) throw await boardError(res);
+      if (!res.ok) throw await apiError(res);
       return res.json();
     },
     onSuccess: async () => {
@@ -66,7 +55,7 @@ export function BoardPage() {
   const changeRole = useMutation({
     mutationFn: async ({ id, role }: { id: string; role: MandateRole; name: string }) => {
       const res = await api.orgs[":orgId"].board[":id"].$patch({ param: { orgId, id }, json: { role } });
-      if (!res.ok) throw await boardError(res);
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: (_, { role, name }) => {
       setMessage(null);
@@ -78,7 +67,7 @@ export function BoardPage() {
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const res = await api.orgs[":orgId"].board[":id"].$delete({ param: { orgId, id } });
-      if (!res.ok) throw await boardError(res);
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
       setMessage(null);

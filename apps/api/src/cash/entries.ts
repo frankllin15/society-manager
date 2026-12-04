@@ -21,7 +21,6 @@ export type Entry = typeof schema.entries.$inferSelect;
 
 const errorStatus = {
   not_found: 404,
-  month_closed: 409,
   invalid_reference: 400,
   use_monthly_fees: 400,
   use_transfer: 400,
@@ -32,8 +31,8 @@ const errorStatus = {
 } as const;
 type EntryErrorCode = keyof typeof errorStatus;
 
-/** Recusa de uma gravação de lançamento (o mês fechado leva o mês junto). */
-const entryError = (code: EntryErrorCode, month?: string) => refuse(code, errorStatus[code], month ? { month } : undefined);
+/** Recusa de uma gravação de lançamento. */
+const entryError = (code: EntryErrorCode) => refuse(code, errorStatus[code]);
 
 /** Abre a escrita com a sociedade travada; recebe c.var das rotas. */
 export function withEntries<T>(actor: Actor, fn: (entries: Entries, w: OrgWrite) => Promise<T>): Promise<T> {
@@ -54,7 +53,7 @@ function entriesOf({ tx, orgId, audit }: OrgWrite) {
   // O fechamento só vale para lançamentos vivos: os excluídos já saíram do Caixa.
   async function assertOpen(dates: (string | undefined)[]) {
     const closed = await closedMonthAmong(tx, orgId, dates);
-    if (closed) throw entryError("month_closed", closed);
+    if (closed) throw refuse("month_closed", 409, { month: closed });
   }
 
   async function find(id: string) {

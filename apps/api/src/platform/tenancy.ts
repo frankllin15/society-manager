@@ -2,6 +2,7 @@ import { schema } from "@sm/db";
 import { and, eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { db } from "./db";
+import { refuse } from "./refusal";
 
 export type Mandate = typeof schema.mandates.$inferSelect;
 export type ResolveUserId = (req: Request) => Promise<string | null>;
@@ -26,13 +27,13 @@ export async function currentMandate(orgId: string, userId: string): Promise<Man
 export function requireMandate(resolveUserId: ResolveUserId) {
   return createMiddleware<TenantEnv>(async (c, next) => {
     const userId = await resolveUserId(c.req.raw);
-    if (!userId) return c.json({ error: "unauthenticated" }, 401);
+    if (!userId) throw refuse("unauthenticated", 401);
 
     const orgId = c.req.param("orgId");
-    if (!orgId || !uuidPattern.test(orgId)) return c.json({ error: "forbidden" }, 403);
+    if (!orgId || !uuidPattern.test(orgId)) throw refuse("forbidden", 403);
 
     const mandate = await currentMandate(orgId, userId);
-    if (!mandate) return c.json({ error: "forbidden" }, 403);
+    if (!mandate) throw refuse("forbidden", 403);
 
     c.set("orgId", orgId);
     c.set("mandate", mandate);

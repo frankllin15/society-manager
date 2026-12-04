@@ -13,12 +13,12 @@ const wrongCodes = rateLimiter(30, 10 * 60 * 1000);
 
 export type Voter = typeof schema.electionVoters.$inferSelect;
 // Erros que a tela do eleitor traduz: etapa fechada, opção inválida, presença, envio repetido.
-type VoterError = "closed" | "candidate" | "limit" | "absent" | "duplicate";
+type VoterError = "vote_closed" | "vote_candidate" | "vote_limit" | "vote_absent" | "vote_duplicate";
 const voterError = (error: VoterError) => refuse(error, 409);
 
 /** O eleitor do código; código errado conta para o limite do IP. */
 export async function voterByCode(raw: string | undefined, ip: string) {
-  if (wrongCodes.blocked(ip)) throw refuse("too_many_requests", 429);
+  if (wrongCodes.blocked(ip)) throw refuse("too_many_codes", 429);
   const code = normalizeVoterCode(raw ?? "");
   const [voter] = voterCodePattern.test(code) ? await db.select().from(schema.electionVoters).where(eq(schema.electionVoters.code, code)) : [];
   if (!voter) {
@@ -32,7 +32,7 @@ export async function voterByCode(raw: string | undefined, ip: string) {
 async function lockVoter(tx: Tx, voter: Voter) {
   await lockElection(tx, voter.electionId, "share");
   const [v] = await tx.select().from(schema.electionVoters).where(eq(schema.electionVoters.id, voter.id)).for("update");
-  if (!v?.present) throw voterError("absent");
+  if (!v?.present) throw voterError("vote_absent");
   return v;
 }
 
@@ -109,16 +109,16 @@ export async function nominate(voter: Voter, officeId: string, nominees: string[
   await db.transaction(async (tx) => {
     const v = await lockVoter(tx, voter);
     const office = await openNomination(tx, v.electionId);
-    if (!office || office.id !== officeId) throw voterError("closed");
-    if (nominees.length > office.maxNominations) throw voterError("limit");
+    if (!office || office.id !== officeId) throw voterError("vote_closed");
+    if (nominees.length > office.maxNominations) throw voterError("vote_limit");
     const ok = new Set((await eligibleVoters(tx, v.electionId)).map((e) => e.id));
-    if (!nominees.every((n) => ok.has(n))) throw voterError("candidate");
+    if (!nominees.every((n) => ok.has(n))) throw voterError("vote_candidate");
     const [already] = await tx
       .select()
       .from(schema.electionNominations)
       .where(and(eq(schema.electionNominations.officeId, office.id), eq(schema.electionNominations.nominatorId, v.id)))
       .limit(1);
-    if (already) throw voterError("duplicate");
+    if (already) throw voterError("vote_duplicate");
     await tx.insert(schema.electionNominations).values(nominees.map((nomineeId) => ({ officeId: office.id, nominatorId: v.id, nomineeId })));
     await notifyElection(tx, v.electionId, "progress");
   });
@@ -130,16 +130,16 @@ export async function vote(voter: Voter, roundId: string, option: string) {
     await db.transaction(async (tx) => {
       const v = await lockVoter(tx, voter);
       const round = await openRound(tx, v.electionId);
-      if (!round || round.round.id !== roundId) throw voterError("closed");
+      if (!round || round.round.id !== roundId) throw voterError("vote_closed");
       const candidate = option === "blank" ? null : option;
-      if (candidate && !(await roundCandidates(tx, roundId)).some((r) => r.id === candidate)) throw voterError("candidate");
+      if (candidate && !(await roundCandidates(tx, roundId)).some((r) => r.id === candidate)) throw voterError("vote_candidate");
       // A chave de comparecimento impede voto duplo; o voto vai para outra tabela, sem eleitor e sem data.
       await tx.insert(schema.electionAttendance).values({ roundId, voterId: v.id });
       await tx.insert(schema.electionVotes).values({ roundId, candidateVoterId: candidate });
       await notifyElection(tx, v.electionId, "progress");
     });
   } catch (e) {
-    if (isUniqueViolation(e)) throw voterError("duplicate");
+    if (isUniqueViolation(e)) throw voterError("vote_duplicate");
     throw e;
   }
   return voterState(voter);

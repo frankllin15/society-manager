@@ -253,12 +253,6 @@ const cellOf: Record<FeePeriodState, { mark: string; text: string; cls: string }
 const periodName = (period: number, year: number) => periodLabel(period, period === ANNUAL_PERIOD ? year : undefined);
 const openPeriods = (g: GridData, id: string) => g.rows.find((r) => r.personId === id)?.open ?? [];
 
-const feeErrors: Record<string, string> = {
-  fee_already_paid: "Já está pago",
-  fee_not_active: "A pessoa não era sócia ativa neste período (de cooperador, lance como doação no Caixa)",
-  fees_disabled: "A sociedade não cobra contribuição dos sócios no ano",
-};
-
 function PaymentForm(props: { orgId: string; year: number; personId: string; grid: GridData; onDone: () => void }) {
   const { orgId, year, personId, grid, onDone } = props;
   const { toast } = useFeedback();
@@ -292,11 +286,7 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
   const pay = useMutation({
     mutationFn: async (json: FeePaymentInput) => {
       const res = await api.orgs[":orgId"]["monthly-fees"].$post({ param: { orgId }, json });
-      if (!res.ok) {
-        const body = (await res.clone().json().catch(() => ({}))) as { error?: string; details?: string[] };
-        if (body.error && feeErrors[body.error]) throw new Error(`${feeErrors[body.error]}: ${body.details?.join(", ")}.`);
-        throw await apiError(res);
-      }
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: async () => {
       onDone();

@@ -1,4 +1,4 @@
-import { attachmentLinkSchema, attachmentMaxBytes, attachmentTypes } from "@sm/shared";
+import { attachmentLinkSchema, attachmentMaxBytes, attachmentTypes, refusalMessage } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Link2, Paperclip, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
@@ -8,11 +8,6 @@ import { Field } from "../components/Field";
 import { FormDialog } from "../components/FormDialog";
 
 type Attachment = { id: string; fileName: string; provider: string };
-
-const uploadErrors: Record<string, string> = {
-  attachment_type: "Envie uma foto (JPG, PNG, WEBP, HEIC) ou um PDF.",
-  attachment_too_large: "O arquivo passa de 10 MB.",
-};
 
 // Comprovantes de um lançamento: abrir, anexar (no celular abre a câmera) e remover.
 export function AttachmentsCell(props: {
@@ -33,15 +28,12 @@ export function AttachmentsCell(props: {
 
   const upload = useMutation({
     mutationFn: async (file: File) => {
-      if (file.size > attachmentMaxBytes) throw new Error(uploadErrors.attachment_too_large);
+      if (file.size > attachmentMaxBytes) throw new Error(refusalMessage({ error: "attachment_too_large" }));
       const form = new FormData();
       form.set("entryId", entryId);
       form.set("file", file);
       const res = await fetch(`/api/orgs/${orgId}/attachments`, { method: "POST", body: form });
-      if (!res.ok) {
-        const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
-        throw body.error && uploadErrors[body.error] ? new Error(uploadErrors[body.error]) : await apiError(res);
-      }
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
       toast("Comprovante anexado.");

@@ -114,7 +114,7 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
       .select({ id: schema.people.id, fullName: schema.people.fullName })
       .from(schema.people)
       .where(and(eq(schema.people.organizationId, orgId), inArray(schema.people.id, personIds)));
-    if (people.length !== new Set(personIds).size) throw refuse("invalid_reference", 400, { details: [] });
+    if (people.length !== new Set(personIds).size) throw refuse("invalid_reference", 400);
 
     const members = await roll(orgId, tx);
     const nameOf = new Map(people.map((p) => [p.id, p.fullName]));

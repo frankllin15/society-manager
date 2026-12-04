@@ -89,8 +89,8 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
     expect(res.status).toBe(200);
   }
   // Mais nomes que o limite (3) e indicação repetida são recusados.
-  expect(((await (await voter(code.get("Davi")!, "/indicar", { officeId: office.id, nominees: v.slice(0, 4).map((x) => x.id) })).json()) as { error: string }).error).toBe("limit");
-  expect(((await (await voter(code.get("Ana")!, "/indicar", { officeId: office.id, nominees: [idOf.get("Eva")!] })).json()) as { error: string }).error).toBe("duplicate");
+  expect(((await (await voter(code.get("Davi")!, "/indicar", { officeId: office.id, nominees: v.slice(0, 4).map((x) => x.id) })).json()) as { error: string }).error).toBe("vote_limit");
+  expect(((await (await voter(code.get("Ana")!, "/indicar", { officeId: office.id, nominees: [idOf.get("Eva")!] })).json()) as { error: string }).error).toBe("vote_duplicate");
 
   expect((await post(`${base()}/${id}/offices/${office.id}/nominations/close`)).status).toBe(200);
   for (const n of ["Bia", "Caio", "Davi"]) {

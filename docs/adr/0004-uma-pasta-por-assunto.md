@@ -4,7 +4,7 @@ Os três pacotes de código se organizam pelos assuntos do GLOSSARY, não por ti
 
 O que fica fora das pastas de assunto:
 - a infraestrutura, em `platform/` no API e em `app/` no web, que também guarda a moldura e o cliente da API;
-- o que não é de assunto nenhum: `components/` no web, e `money`, `format` e `csv` no shared.
+- o que não é de assunto nenhum: `components/` no web, e `money`, `format`, `csv` e `refusals` no shared.
 
 Convenções dentro das pastas:
 - **API:** o adapter HTTP é `<nome>.routes.ts`, ao lado do module do assunto, e só exporta as suas rotas (um teste confere). `<nome>.routes.ts` chama `<nome>.ts`, onde ficam a consulta, a regra e a gravação (ADR 0005).

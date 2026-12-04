@@ -1,6 +1,5 @@
 import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
-import { HTTPException } from "hono/http-exception";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "../platform/db";
 import { orgWrite, type Actor } from "../platform/org-write";
@@ -75,13 +74,7 @@ export function driveAuthUrl(state: string) {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-const unavailable = () =>
-  new HTTPException(502, {
-    res: Response.json(
-      { error: "drive_unavailable", message: "Não foi possível falar com o Google Drive. Tente de novo; se continuar, conecte o Drive de novo na tela Contas." },
-      { status: 502 },
-    ),
-  });
+const unavailable = () => refuse("drive_unavailable", 502);
 
 async function google(url: string, init: RequestInit) {
   const res = await fetch(url, init);

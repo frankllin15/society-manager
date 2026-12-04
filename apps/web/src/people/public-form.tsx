@@ -2,16 +2,11 @@ import { registrationSchema } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { api } from "../app/api";
+import { api, apiError } from "../app/api";
 import { FormErrors } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
 import { emptyForm, PersonFields, toInput } from "./person-fields";
-
-const publicErrors: Record<string, string> = {
-  form_closed: "Este link de ficha não está mais ativo. Peça um link novo à diretoria.",
-  too_many_requests: "Muitos envios em pouco tempo. Tente de novo em alguns minutos.",
-};
 
 // Página pública, sem login: a própria pessoa preenche a ficha e a diretoria aprova depois.
 export function PublicFormPage() {
@@ -26,7 +21,7 @@ export function PublicFormPage() {
     retry: false,
     queryFn: async () => {
       const res = await api.public.forms[":token"].$get({ param: { token } });
-      if (!res.ok) throw new Error(publicErrors.form_closed);
+      if (!res.ok) throw await apiError(res);
       return res.json();
     },
   });
@@ -38,10 +33,7 @@ export function PublicFormPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(json),
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(publicErrors[body.error ?? ""] ?? "Não foi possível enviar. Confira os dados e tente de novo.");
-      }
+      if (!res.ok) throw await apiError(res, "Não foi possível enviar. Confira os dados e tente de novo.");
     },
   });
 

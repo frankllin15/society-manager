@@ -13,18 +13,6 @@ import { useFeedback } from "../components/Feedback";
 import { Stat, StatGrid } from "../components/StatGrid";
 import { useOrgYear } from "../app/org-year";
 
-const aciErrors: Record<string, string> = {
-  aci_already_confirmed: "A ACI deste ano já foi confirmada. Para mudar, desfaça a confirmação primeiro.",
-  aci_no_params: "Cadastre o salário mínimo e o % da ACI em Parâmetros do ano.",
-  aci_no_members: "Não há sócios nesta base na data escolhida.",
-  aci_date_outside_year: "A data do pagamento precisa estar dentro do ano da ACI.",
-};
-
-async function aciError(res: Response) {
-  const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
-  return body.error && aciErrors[body.error] ? new Error(aciErrors[body.error]) : apiError(res);
-}
-
 export function AciPage() {
   const { confirm: ask, toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/aci" });
@@ -53,7 +41,7 @@ export function AciPage() {
         param: { orgId },
         json: { year, date: aci.data!.date, basis, accountId: accountId || accounts.data![0]!.id, ...(informed ? { informedTotal: informed } : {}) },
       });
-      if (!res.ok) throw await aciError(res);
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
       toast("Pagamento da ACI confirmado e lançado no Caixa.");
@@ -64,7 +52,7 @@ export function AciPage() {
   const undo = useMutation({
     mutationFn: async (id: string) => {
       const res = await api.orgs[":orgId"].aci[":id"].undo.$post({ param: { orgId, id } });
-      if (!res.ok) throw await aciError(res);
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
       toast("Confirmação desfeita. O lançamento saiu do Caixa.");

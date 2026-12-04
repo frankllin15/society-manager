@@ -455,11 +455,6 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
 
 type Membership = { id: string; type: MembershipType; enrolledAt: string; leftAt: string | null };
 
-const membershipErrors: Record<string, string> = {
-  membership_unchanged: "A pessoa já tem esse tipo de vínculo.",
-  membership_date_conflict: "A data precisa ser depois do início do vínculo atual e de qualquer vínculo anterior.",
-};
-
 function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[] }) {
   const { orgId, personId, memberships } = props;
   const { toast } = useFeedback();
@@ -476,10 +471,7 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
         action === "change"
           ? await api.orgs[":orgId"].people[":id"].memberships.$post({ param, json: { type, date } })
           : await api.orgs[":orgId"].people[":id"].memberships.leave.$post({ param, json: { date } });
-      if (!res.ok) {
-        const body = (await res.clone().json().catch(() => ({}))) as { error?: string };
-        throw body.error && membershipErrors[body.error] ? new Error(membershipErrors[body.error]) : await apiError(res);
-      }
+      if (!res.ok) throw await apiError(res);
     },
     onSuccess: (_, action) => {
       toast(action === "change" ? `Agora é ${membershipTypeLabels[type].toLowerCase()} desde ${formatDate(date)}.` : `Desarrolado(a) em ${formatDate(date)}.`);
