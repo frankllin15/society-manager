@@ -1,11 +1,9 @@
 import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { db } from "./db";
 import { EntryError, lockOrganization, withEntries } from "./entries";
-import { createFixture } from "./test-fixture";
+import { createFixture, sourceFiles } from "./test-fixture";
 
 const f = createFixture();
 let org = "";
@@ -91,10 +89,7 @@ test("a refusal rolls back everything written before it in the same transaction"
 
 // Só o módulo entries grava lançamentos: assim a trava, o mês fechado e o histórico valem para todo mundo.
 test("no code outside the entries module writes entries", () => {
-  const files = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : [join(dir, d.name)]));
-  const writers = files(import.meta.dir)
-    .filter((p) => p.endsWith(".ts") && !p.endsWith(".test.ts") && !p.endsWith("test-fixture.ts") && !p.endsWith(join("src", "entries.ts")))
-    .filter((p) => /\.(insert|update|delete)\(\s*schema\.entries\s*\)/.test(readFileSync(p, "utf8")));
-  expect(writers).toEqual([]);
+  const allowed = ["entries.ts", "test-fixture.ts"];
+  const writers = sourceFiles().filter((f) => !allowed.includes(f.path) && /\.(insert|update|delete)\(\s*schema\.entries\s*\)/.test(f.text));
+  expect(writers.map((f) => f.path)).toEqual([]);
 });

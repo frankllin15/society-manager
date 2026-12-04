@@ -1,11 +1,9 @@
 import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { db } from "./db";
 import { orgWrite } from "./org-write";
-import { createFixture } from "./test-fixture";
+import { createFixture, sourceFiles } from "./test-fixture";
 
 const f = createFixture();
 let org = "";
@@ -45,11 +43,10 @@ test("an error inside the write undoes the change and its Histórico entry", asy
 // Escrita da Diretoria só por orgWrite: transação, Sociedade e Histórico juntos.
 // Ficam de fora o voto (quem escreve é o eleitor e o voto não vai para o Histórico) e o org-setup (a Sociedade nasce na transação).
 test("only org-write.ts opens transactions and writes the Histórico", () => {
-  const files = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : [join(dir, d.name)]));
-  const source = files(import.meta.dir).filter((p) => p.endsWith(".ts") && !p.endsWith(".test.ts") && !p.endsWith("org-write.ts"));
   const using = (text: string, allowed: string[]) =>
-    source.filter((p) => !allowed.some((a) => p.endsWith(a)) && readFileSync(p, "utf8").includes(text));
-  expect(using("db.transaction(", [join("routes", "voting.ts"), join("routes", "public.ts")])).toEqual([]);
+    sourceFiles()
+      .filter((f) => ![...allowed, "org-write.ts"].includes(f.path) && f.text.includes(text))
+      .map((f) => f.path);
+  expect(using("db.transaction(", ["routes/voting.ts", "routes/public.ts"])).toEqual([]);
   expect(using("insert(schema.auditLogs", [])).toEqual([]);
 });

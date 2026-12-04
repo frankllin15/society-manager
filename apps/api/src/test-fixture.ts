@@ -3,10 +3,26 @@ import { schema } from "@sm/db";
 import { entryCategories, type MandateRole } from "@sm/shared";
 import { getTableColumns, inArray } from "drizzle-orm";
 import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { createApp } from "./app";
 import { db } from "./db";
 
 export const currentYear = new Date().getFullYear();
+
+const srcDir = import.meta.dir;
+
+/** Todo o código do API fora dos testes, com o caminho relativo a src ("cash/entries.ts"): o que os testes-guarda varrem. */
+export function sourceFiles(): { path: string; text: string }[] {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(join(dir, d.name)) : [join(dir, d.name)]));
+  const files = walk(srcDir)
+    .filter((p) => p.endsWith(".ts") && !p.endsWith(".test.ts"))
+    .map((p) => ({ path: relative(srcDir, p).split(sep).join("/"), text: readFileSync(p, "utf8") }));
+  // Varredura vazia ou na pasta errada deixaria os guardas passando sem conferir nada.
+  if (!files.some((f) => f.path === "app.ts")) throw new Error(`sourceFiles não achou app.ts em ${srcDir}`);
+  return files;
+}
 
 type OrgTable = PgTable & { organizationId: PgColumn };
 
