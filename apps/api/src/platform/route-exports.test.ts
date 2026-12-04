@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { sourceFiles } from "./test-fixture";
 
-// Arquivo de rota é só o adapter HTTP. Regra usada por outro assunto mora no módulo do assunto (ex.: board/mandates.ts).
+// Arquivo de rota é só o adapter HTTP: valida, chama o module do assunto e responde (ADR 0005).
 test("route files export only their Hono routes", () => {
   const routeFiles = sourceFiles().filter((f) => f.path.endsWith(".routes.ts"));
   expect(routeFiles.length).toBeGreaterThan(20);
@@ -13,4 +13,11 @@ test("route files export only their Hono routes", () => {
     ...[...f.text.matchAll(/^export\s*(?:\{|\*|default)/gm)].map(() => `${f.path}: export sem nome`),
   ]);
   expect(strays).toEqual([]);
+});
+
+// Consulta, regra e gravação moram no module do assunto (x.routes.ts chama x.ts), nunca na rota.
+test("route files do not touch the database", () => {
+  const routeFiles = sourceFiles().filter((f) => f.path.endsWith(".routes.ts"));
+  const touching = routeFiles.filter((f) => /from "(@sm\/db|drizzle-orm[^"]*|[./]*platform\/db)"/.test(f.text)).map((f) => f.path);
+  expect(touching).toEqual([]);
 });
