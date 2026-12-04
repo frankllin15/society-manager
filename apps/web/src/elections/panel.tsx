@@ -1,5 +1,5 @@
 import { useAction } from "../app/use-action";
-import { electionRuleLabels, pct, plural } from "@sm/shared";
+import { boardYears, electionRuleLabels, pct, plural, today } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
@@ -45,10 +45,11 @@ const boardStatus = {
 
 // Depois de eleger, lança os eleitos como mandatos da Diretoria (só quem tem acesso e cujo cargo está livre).
 function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
-  const [year, setYear] = useState(Number(s.election.referenceDate.slice(0, 4)) + 1);
+  const years = boardYears(today());
+  // A eleita costuma ser a do ano seguinte; eleição antiga cai num dos anos que a Diretoria aceita.
+  const [year, setYear] = useState(() => Math.min(Math.max(Number(s.election.referenceDate.slice(0, 4)) + 1, years[0]!), years[1]!));
   const act = useAction();
   const param = { orgId, id: s.election.id };
-  const now = new Date().getFullYear();
   const preview = useQuery({
     queryKey: [...electionKey(orgId, s.election.id), "board", year],
     queryFn: async () => {
@@ -63,7 +64,7 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
         <label className="flex items-center gap-2">
           Diretoria de
           <select className="w-auto" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {[now, now + 1].map((y) => <option key={y} value={y}>{y}</option>)}
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </label>
         {preview.data && (

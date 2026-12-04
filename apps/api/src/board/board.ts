@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import type { BoardMemberInput, MandateRole } from "@sm/shared";
+import { isBoardYear, today, type BoardMemberInput, type MandateRole } from "@sm/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "../platform/db";
 import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
@@ -8,11 +8,8 @@ import { refuse } from "../platform/refusal";
 
 // A Diretoria de cada ano: quem tem mandato, com que cargo. Toda mudança passa por aqui, inclusive o lançamento dos eleitos.
 
-// Diretoria do ano atual ou a eleita para o próximo (a eleição acontece em outubro).
-export const allowedYear = (year: number) => {
-  const now = new Date().getFullYear();
-  return year === now || year === now + 1;
-};
+/** Diretoria do ano atual ou a eleita para o próximo (isBoardYear no shared). */
+export const allowedYear = (year: number) => isBoardYear(year, today());
 
 export async function boardOfYear(orgId: string, year: number) {
   const rows = await db

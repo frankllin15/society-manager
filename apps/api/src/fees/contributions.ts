@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import { feeYear, payablePeriods, perMemberDues, periodLabel, type FeeEngagement, type FeeModel, type FeePaymentInput } from "@sm/shared";
+import { feeYear, lastDueMonth, today, payablePeriods, perMemberDues, periodLabel, type FeeEngagement, type FeeModel, type FeePaymentInput } from "@sm/shared";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../platform/db";
 import { withEntries } from "../cash/entries";
@@ -8,13 +8,6 @@ import type { Actor } from "../platform/org-write";
 import { refuse } from "../platform/refusal";
 
 // Contribuições (ver o GLOSSARY.md): a grade do ano e o registro de pagamento. Desfazer é excluir o lançamento (entries.remove).
-
-// Até que mês as mensalidades já venceram: ano passado inteiro, ano atual até o mês corrente.
-function cutoffMonth(year: number, now = new Date()) {
-  if (year < now.getFullYear()) return 12;
-  if (year > now.getFullYear()) return 0;
-  return now.getMonth() + 1;
-}
 
 // Sem parâmetros cadastrados para o ano, vale o modelo de mensalidade (o padrão).
 async function yearParams(orgId: string, year: number) {
@@ -40,7 +33,7 @@ async function loadYear(orgId: string, year: number) {
 }
 
 /** Grade de contribuições do ano e resumo de adimplência; usada pela tela e pelo relatório anual. */
-export async function feeOverview(orgId: string, year: number, cutoff = cutoffMonth(year)) {
+export async function feeOverview(orgId: string, year: number, cutoff = lastDueMonth(year, today())) {
   const [{ people, members, coverages }, params, shares] = await Promise.all([
     loadYear(orgId, year),
     yearParams(orgId, year),

@@ -1,7 +1,7 @@
 import { schema } from "@sm/db";
-import { calculateFederationDues, duesBases, formatBRL, formatPercent, type DuesBasis } from "@sm/shared";
+import { calculateFederationDues, cutoffDate, today, duesBases, formatBRL, formatPercent, type DuesBasis } from "@sm/shared";
 import { and, desc, eq } from "drizzle-orm";
-import { cashBook, defaultDate } from "../cash/cash-book";
+import { cashBook } from "../cash/cash-book";
 import { withEntries } from "../cash/entries";
 import { roll } from "../people/roll";
 import { db } from "../platform/db";
@@ -44,7 +44,7 @@ export function aciSimulations(base: AciBase) {
 }
 
 /** A tela ACI: a simulação na data e as confirmações do ano. */
-export async function aciOverview(orgId: string, year: number, date = defaultDate(year)) {
+export async function aciOverview(orgId: string, year: number, date = cutoffDate(year, today())) {
   const [base, payments] = await Promise.all([
     aciBase(orgId, year, date),
     db

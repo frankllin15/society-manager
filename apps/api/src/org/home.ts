@@ -1,15 +1,9 @@
 import { schema } from "@sm/db";
-import { isTransfer, today } from "@sm/shared";
+import { finishedMonths, isTransfer, today } from "@sm/shared";
 import { and, asc, count, eq, gte, isNull, or } from "drizzle-orm";
 import { cashBook } from "../cash/cash-book";
 import { feeOverview } from "../fees/contributions";
 import { db } from "../platform/db";
-
-/** Meses do ano que já terminaram: no ano atual, até o mês passado; em anos anteriores, todos. */
-function finishedMonths(year: number, now = new Date()) {
-  const last = year < now.getFullYear() ? 12 : year > now.getFullYear() ? 0 : now.getMonth();
-  return Array.from({ length: last }, (_, i) => i + 1);
-}
 
 /** Tela Início: o que precisa de atenção, números do ano e primeiros passos de uma sociedade nova. */
 export async function dashboard(orgId: string, year: number) {
@@ -54,9 +48,8 @@ export async function dashboard(orgId: string, year: number) {
   // Até a Data de corte: no ano atual, lançamentos com data futura ainda não contam.
   const entries = book.rows;
   const { income, expense } = book.summary;
-  const thisYear = new Date().getFullYear();
   // Primeiro passo de sociedade nova: além de quem criou, mais alguém na diretoria do ano.
-  const [board] = await db.select({ n: count() }).from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, thisYear)));
+  const [board] = await db.select({ n: count() }).from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, Number(now.slice(0, 4)))));
 
   return {
     year,
@@ -73,11 +66,12 @@ export async function dashboard(orgId: string, year: number) {
       pendingRegistrations: registrations!.n,
       overdueMembers: fees.rows.filter((r) => r.due > r.paidDue).length,
       // Só meses com lançamento: uma sociedade que começou a usar em outubro não é cobrada pelos meses anteriores.
-      openMonths: finishedMonths(year).filter((m) => !closed.has(m) && entries.some((t) => Number(t.date.slice(5, 7)) === m)),
+      openMonths: finishedMonths(year, now).filter((m) => !closed.has(m) && entries.some((t) => Number(t.date.slice(5, 7)) === m)),
       expensesWithoutReceipt: entries.filter((t) => t.direction === "out" && !isTransfer(t.category) && !hasReceipt.has(t.id)).length,
       aciConfirmed: !!aci,
       // Lembrete do próximo ano só no último trimestre do ano atual.
-      nextYearParamsMissing: year === thisYear && new Date().getMonth() >= 9 && !yearRows.some((r) => r.year === year + 1),
+      // A partir de outubro (eleição), lembra de cadastrar o ano seguinte.
+      nextYearParamsMissing: year === Number(now.slice(0, 4)) && Number(now.slice(5, 7)) >= 10 && !yearRows.some((r) => r.year === year + 1),
     },
     upcomingActivities: activities,
   };

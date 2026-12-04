@@ -1,15 +1,12 @@
 import { schema } from "@sm/db";
-import { financialSummary, runningBalances, today } from "@sm/shared";
+import { cutoffDate, financialSummary, runningBalances, today } from "@sm/shared";
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "../platform/db";
 
 // Saldo e resumo do Caixa num lugar só: Caixa, Início, ACI e Relatório leem daqui (ver Saldo e Data de corte no GLOSSARY.md).
 
-/** Data de corte padrão: hoje no ano atual; 31/12 nos outros anos. */
-export const defaultDate = (year: number) => (year === new Date().getFullYear() ? today() : `${year}-12-31`);
-
 /** Lançamentos vivos do ano até a Data de corte, com o Saldo depois de cada um, o Saldo final e o resumo do período. */
-export async function cashBook(orgId: string, { year, until = defaultDate(year) }: { year: number; until?: string }, q = db) {
+export async function cashBook(orgId: string, { year, until = cutoffDate(year, today()) }: { year: number; until?: string }, q = db) {
   const E = schema.entries;
   const [rows, [socialYear]] = await Promise.all([
     q

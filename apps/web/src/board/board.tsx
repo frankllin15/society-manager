@@ -1,5 +1,5 @@
 import { useAction } from "../app/use-action";
-import { boardMemberSchema, mandateRoles, roleLabels, type BoardMemberInput, type MandateRole } from "@sm/shared";
+import { boardMemberSchema, isBoardYear, mandateRoles, roleLabels, today, type BoardMemberInput, type MandateRole } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -11,17 +11,16 @@ import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../app/org-year";
+import { currentYear, useOrgYear } from "../app/org-year";
 import { authClient } from "../app/auth-client";
 
 export function BoardPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/diretoria" });
   const session = authClient.useSession();
-  const currentYear = new Date().getFullYear();
   const { year } = useOrgYear();
   // Só a diretoria atual e a eleita podem ser alteradas; as anteriores ficam para consulta.
-  const editable = year === currentYear || year === currentYear + 1;
+  const editable = isBoardYear(year, today());
   const [draft, setDraft] = useState<{ personId: string; role: MandateRole }>({ personId: "", role: "vice_president" });
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const act = useAction((text) => setMessage(text ? { kind: "error", text } : null));

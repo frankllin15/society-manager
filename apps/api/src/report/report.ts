@@ -1,8 +1,8 @@
 import { schema } from "@sm/db";
-import { memberStatistics, type ReportTextsInput } from "@sm/shared";
+import { cutoffDate, memberStatistics, today, type ReportTextsInput } from "@sm/shared";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { aciBase, aciSimulations } from "../aci/aci";
-import { cashBook, defaultDate } from "../cash/cash-book";
+import { cashBook } from "../cash/cash-book";
 import { feeOverview } from "../fees/contributions";
 import { grantsOfYear } from "../grants/grants";
 import { roll } from "../people/roll";
@@ -19,7 +19,7 @@ async function board(orgId: string, year: number) {
     .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)));
 }
 
-export async function annualReport(orgId: string, year: number, date = defaultDate(year)) {
+export async function annualReport(orgId: string, year: number, date = cutoffDate(year, today())) {
   const [[org], currentBoard, electedBoard, people, rol, activities, book, fees, aci, aciPayments, [texts], grants] = await Promise.all([
     db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId)),
     board(orgId, year),
