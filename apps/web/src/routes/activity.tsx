@@ -5,6 +5,7 @@ import {
   fold,
   formatBRL,
   membershipTypeLabels,
+  type MembershipType,
   today,
   type ActivityInput,
   type AttendanceRole,
@@ -231,7 +232,7 @@ export function ActivityPage() {
         </form>
 
         <div className="grid content-start gap-6">
-          <Attendance orgId={orgId} activityId={activityId} attendees={a.attendees} guestsCount={a.guestsCount} onSaved={refresh} />
+          <Attendance orgId={orgId} activityId={activityId} attendees={a.attendees} memberTypes={a.memberTypes} guestsCount={a.guestsCount} onSaved={refresh} />
 
       <section aria-labelledby="money-title" className="card card-border bg-base-100">
         <div className="card-body gap-2">
@@ -319,7 +320,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 type Attendee = { personId: string; role: AttendanceRole; fullName: string; membershipType: "active" | "cooperating" | null };
 
-function Attendance(props: { orgId: string; activityId: string; attendees: Attendee[]; guestsCount: number; onSaved: () => Promise<unknown> }) {
+// memberTypes: Rol de sócios no dia da atividade, o mesmo que o relatório usa.
+function Attendance(props: { orgId: string; activityId: string; attendees: Attendee[]; memberTypes: Partial<Record<string, MembershipType>>; guestsCount: number; onSaved: () => Promise<unknown> }) {
   const { orgId, activityId, onSaved } = props;
   const { toast } = useFeedback();
   const queryClient = useQueryClient();
@@ -380,7 +382,7 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
   };
 
   const visible = (people.data ?? []).filter((p) => !filter || fold(p.fullName).includes(fold(filter)) || selected.has(p.id));
-  const memberCount = (people.data ?? []).filter((p) => selected.has(p.id) && p.currentMembership).length;
+  const memberCount = (people.data ?? []).filter((p) => selected.has(p.id) && props.memberTypes[p.id]).length;
   const total = selected.size + Number(guests || "0");
 
   return (
@@ -404,7 +406,7 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
               <label className="mt-0 flex flex-1 items-center gap-2 font-normal">
                 <input type="checkbox" checked={checked} onChange={(e) => toggle(p.id, e.target.checked)} />
                 {p.fullName}
-                <span className="text-xs text-base-content/70">{p.currentMembership ? membershipTypeLabels[p.currentMembership.type] : "não sócio"}</span>
+                <span className="text-xs text-base-content/70">{props.memberTypes[p.id] ? membershipTypeLabels[props.memberTypes[p.id]!] : "não sócio"}</span>
               </label>
               {checked && (
                 <select
