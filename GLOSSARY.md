@@ -2,6 +2,12 @@
 
 Gestão de uma sociedade (associação): sócios, diretoria, caixa, contribuições, verbas, atividades e eleições.
 
+## Sociedade
+
+**Histórico**:
+Registro de quem criou, alterou ou excluiu o quê na **Sociedade**, e quando. Toda alteração feita pela Diretoria entra nele; voto não entra.
+_Avoid_: log, auditoria
+
 ## Caixa
 
 **Lançamento** (entry):

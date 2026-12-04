@@ -1,6 +1,6 @@
 // Leitura do histórico de alterações: o que mudou entre o antes e o depois de um registro.
 
-export const auditEntityLabels: Record<string, string> = {
+export const auditEntityLabels = {
   entry: "Lançamento",
   attachment: "Comprovante",
   account: "Conta",
@@ -18,7 +18,11 @@ export const auditEntityLabels: Record<string, string> = {
   person_access: "Acesso ao sistema",
   person_donation: "Doações do ano",
   drive_connection: "Google Drive dos comprovantes",
-};
+  election: "Eleição",
+} as const satisfies Record<string, string>;
+
+/** O que pode aparecer no Histórico: só o que tem rótulo. */
+export type AuditEntity = keyof typeof auditEntityLabels;
 
 export const auditActionLabels: Record<string, string> = { create: "criou", update: "alterou", delete: "excluiu" };
 
