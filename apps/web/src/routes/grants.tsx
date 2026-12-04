@@ -1,4 +1,4 @@
-import { formatBRL, grantSchema, parseBRL, type GrantInput } from "@sm/shared";
+import { formatAmount, formatDate, formatBRL, grantSchema, parseBRL, type GrantInput } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
@@ -10,12 +10,9 @@ import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
-import { formatDate } from "./people";
 
 type Draft = { purpose: string; approvedAmount: string; approvedOn: string; notes: string };
 const blank: Draft = { purpose: "", approvedAmount: "", approvedOn: "", notes: "" };
-const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
-
 function GrantForm(props: { year: number; initial: Draft; submitLabel: string; pending: boolean; onSubmit: (input: GrantInput) => void; onCancel?: () => void }) {
   const [draft, setDraft] = useState(props.initial);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +135,7 @@ export function GrantsPage() {
                       <h2 className="card-title mt-0">Editar verba</h2>
                       <GrantForm
                         year={year}
-                        initial={{ purpose: g.purpose, approvedAmount: toText(g.approvedAmount), approvedOn: g.approvedOn ?? "", notes: g.notes ?? "" }}
+                        initial={{ purpose: g.purpose, approvedAmount: formatAmount(g.approvedAmount), approvedOn: g.approvedOn ?? "", notes: g.notes ?? "" }}
                         submitLabel="Salvar verba"
                         pending={update.isPending}
                         onSubmit={(json) => update.mutate({ id: g.id, json })}

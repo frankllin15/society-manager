@@ -14,6 +14,11 @@ export function parseBRL(input: string): Cents | null {
   return sign * (Math.abs(Number(int)) * 100 + Number(dec.padEnd(2, "0")));
 }
 
+/** Valor para preencher um campo: 162100 → "1.621,00" (o inverso de parseBRL). */
+export function formatAmount(cents: Cents): string {
+  return formatBRL(cents).replace(/R\$\s?/, "");
+}
+
 /** Pontos-base para texto de percentual: 250 → "2,5". */
 export function formatPercent(bps: number): string {
   return (bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });

@@ -1,11 +1,10 @@
-import { pct, plural, today } from "@sm/shared";
+import { formatDate, pct, plural, today } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { useState } from "react";
 import { api, ok } from "../api";
 import { Loading } from "../components/Loading";
-import { brDate } from "./elections";
 import { electionKey, useElection } from "./election-layout";
 
 const kindLabels = { voting: "Votação", registry: "Cadastro", check_in: "Credenciamento" } as const;
@@ -84,7 +83,7 @@ export function ElectionReportPage() {
 
       <header>
         <h1 className="mb-1">{s.election.name}</h1>
-        <p>{[place, date && brDate(date)].filter(Boolean).join(" · ")}</p>
+        <p>{[place, date && formatDate(date)].filter(Boolean).join(" · ")}</p>
         <p className="text-sm text-base-content/70">Documento de apoio gerado pelo sistema. Não substitui a ata oficial.</p>
       </header>
 

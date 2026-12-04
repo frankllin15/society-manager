@@ -1,4 +1,7 @@
 import {
+  formatAmount,
+  monthNames,
+  formatDate,
   formatBRL,
   matchesFilters,
   noFilters,
@@ -34,16 +37,12 @@ import { useMediaQuery } from "../components/useMediaQuery";
 import { useOrgYear } from "../org-year";
 import { AttachmentsCell } from "../components/AttachmentsCell";
 import { EditableCell, optionList } from "../components/EditableCell";
-import { formatDate } from "./people";
 
-const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 // Só as categorias do lançamento manual: mensalidade (precisa dos meses) e transferência (duas pernas) têm tela própria.
 // Agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
 const categoryOptions = Object.entries(entryCategories)
   .filter(([value]) => !categoryProblem("manual", value as EntryCategory))
   .map(([value, c]) => ({ value, label: c.label, group: c.direction === "in" ? "Entradas" : "Saídas" }));
-const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
-
 // A classe table do daisyUI já põe as bordas; as células ficam sem espaçamento porque o editor ocupa a célula inteira.
 const cellClass = "p-0 align-middle";
 const headClass = "px-2";
@@ -259,8 +258,8 @@ export function CashPage() {
         <EditableCell
           readOnly={fixed("amount")}
           label={`Valor de ${t.description}`}
-          display={<span className="tabular-nums">{toText(t.amount)}</span>}
-          initial={toText(t.amount)}
+          display={<span className="tabular-nums">{formatAmount(t.amount)}</span>}
+          initial={formatAmount(t.amount)}
           align="right"
           onSave={(v) => {
             const amount = parseBRL(v);
@@ -365,7 +364,7 @@ export function CashPage() {
     );
   }
 
-  const monthLabel = `${months[month]}/${year}`;
+  const monthLabel = `${monthNames[month]}/${year}`;
   const monthClosing = month === -1 ? undefined : closedMonths.get(month + 1);
 
   return (
@@ -393,7 +392,7 @@ export function CashPage() {
                 }).then((ok) => ok && setClosed.mutate(true))
               }
             >
-              <Lock aria-hidden className="size-4" /> Fechar {months[month]}
+              <Lock aria-hidden className="size-4" /> Fechar {monthNames[month]}
             </button>
           )}
         </>,
@@ -407,7 +406,7 @@ export function CashPage() {
           </button>
           <select id="cash-month" className="join-item w-auto" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
             <option value={-1}>Ano todo</option>
-            {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
+            {monthNames.map((m, i) => <option key={m} value={i}>{m}</option>)}
           </select>
           <button type="button" className="join-item bg-base-100" aria-label="Próximo mês" disabled={month === -1 || month === 11} onClick={() => setMonth(month + 1)}>
             <ChevronRight aria-hidden className="size-4" />
@@ -565,7 +564,7 @@ export function CashPage() {
                 <td className={cellClass}>{r.person}</td>
                 <td className={cellClass}>{r.activity}</td>
                 <td className={cellClass}>{r.grant}</td>
-                <td className={`${cellClass} px-2 text-right tabular-nums`}>{toText(balances[r.i]!)}</td>
+                <td className={`${cellClass} px-2 text-right tabular-nums`}>{formatAmount(balances[r.i]!)}</td>
                 <td className={cellClass}>{r.attachments}</td>
                 <td className={`${cellClass} px-2`}>{r.actions}</td>
               </tr>

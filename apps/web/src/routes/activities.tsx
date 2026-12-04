@@ -1,4 +1,4 @@
-import { today } from "@sm/shared";
+import { dateRange, monthNames, today } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -8,13 +8,8 @@ import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useOrgYear, yearOptions } from "../org-year";
-import { formatDate } from "./people";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-
-export const dateRange = (start: string, end: string | null) => (end && end !== start ? `${formatDate(start)} a ${formatDate(end)}` : formatDate(start));
-
 export function ActivitiesPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/" });
   const { year, setYear } = useOrgYear();
@@ -79,7 +74,7 @@ export function ActivitiesPage() {
             <button type="button" className="btn-ghost btn-square" onClick={() => goMonth(-1)} disabled={year === yearOptions.at(-1) && month === 0} aria-label="Mês anterior">
               <ChevronLeft aria-hidden className="size-5" />
             </button>
-            <h2 id="month-title" className="my-0 min-w-44 text-center">{months[month]} de {year}</h2>
+            <h2 id="month-title" className="my-0 min-w-44 text-center">{monthNames[month]} de {year}</h2>
             <button type="button" className="btn-ghost btn-square" onClick={() => goMonth(1)} disabled={year === yearOptions[0] && month === 11} aria-label="Próximo mês">
               <ChevronRight aria-hidden className="size-5" />
             </button>
@@ -110,7 +105,7 @@ export function ActivitiesPage() {
           <h2 id="done-title" className="mt-0">Realizadas</h2>
           {[...byMonth].map(([month, items]) => (
             <div key={month} className="grid gap-1">
-              <h3 className="text-sm font-semibold text-base-content/70">{months[month]}</h3>
+              <h3 className="text-sm font-semibold text-base-content/70">{monthNames[month]}</h3>
               <ul className="rounded-box border border-base-300 bg-base-100">{items.map(item)}</ul>
             </div>
           ))}

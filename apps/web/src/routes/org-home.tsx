@@ -1,4 +1,4 @@
-import { formatBRL } from "@sm/shared";
+import { monthNames, plural, dateRange, formatBRL } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -9,11 +9,8 @@ import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { Stat, StatGrid } from "../components/StatGrid";
 import { currentYear, useOrgYear } from "../org-year";
-import { dateRange } from "./activities";
 import type { OrgPath } from "./org-layout";
 
-const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 type Attention = { key: string; tone: "warning" | "info"; text: ReactNode; to: OrgPath; action: string; onClick?: () => void };
 
@@ -54,7 +51,7 @@ export function OrgHomePage() {
     attention.push({ key: "atrasos", tone: "warning", text: <>{plural(a.overdueMembers, "sócio está", "sócios estão")} com a contribuição em atraso.</>, to: "/sociedades/$orgId/contribuicoes", action: "Ver contribuições" });
   }
   if (a.openMonths.length > 0) {
-    const last = monthNames[a.openMonths.at(-1)! - 1];
+    const last = monthNames[a.openMonths.at(-1)! - 1]!.toLowerCase();
     attention.push({
       key: "meses",
       tone: "warning",

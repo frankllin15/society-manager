@@ -1,4 +1,5 @@
 import {
+  formatDate,
   ANNUAL_PERIOD,
   feeEngagementLabels,
   feePaymentSchema,
@@ -27,7 +28,6 @@ import { PageHeader } from "../components/PageHeader";
 import { Stat, StatGrid } from "../components/StatGrid";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
-import { formatDate } from "./people";
 
 const engagementOrder: FeeEngagement[] = ["full", "regular", "partial", "none"];
 const titles: Record<FeeModel, string> = { monthly: "Mensalidades", annual: "Anuidades", none: "Contribuições" };

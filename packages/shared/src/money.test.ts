@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatPercent, parseBRL, parsePercent } from "./money";
+import { formatAmount, formatPercent, parseBRL, parsePercent } from "./money";
 
 test("parseBRL accepts the formats people type", () => {
   expect(parseBRL("R$ 1.621,00")).toBe(162_100);
@@ -22,4 +22,9 @@ test("percent round-trips through basis points", () => {
   expect(parsePercent("2,5%")).toBe(250);
   expect(parsePercent("2.5")).toBeNull();
   expect(formatPercent(250)).toBe("2,5");
+});
+
+test("formatAmount fills a field that parseBRL reads back", () => {
+  expect(formatAmount(162_100)).toBe("1.621,00");
+  for (const cents of [0, 7, 1_250, 162_100, -500]) expect(parseBRL(formatAmount(cents))).toBe(cents);
 });

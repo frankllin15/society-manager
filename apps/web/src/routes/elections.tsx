@@ -1,4 +1,4 @@
-import { electionCreateSchema, plural, today } from "@sm/shared";
+import { formatDate, electionCreateSchema, plural, today } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Plus, Vote } from "lucide-react";
@@ -12,8 +12,6 @@ import { PageHeader } from "../components/PageHeader";
 import { electionKey } from "./election-layout";
 
 const toneClass = { success: "badge-success", neutral: "badge-ghost", warning: "badge-warning" } as const;
-export const brDate = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
-
 export function ElectionsPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/eleicoes/" });
   const navigate = useNavigate();
@@ -68,7 +66,7 @@ export function ElectionsPage() {
                   <span className={`badge ${toneClass[e.phase.tone]}`}>{e.phase.label}</span>
                 </div>
                 <p className="text-sm text-base-content/70">
-                  {e.filled} de {e.offices} {e.offices === 1 ? "cargo preenchido" : "cargos preenchidos"} · {plural(e.voters, "eleitor", "eleitores")} · sócios ativos em {brDate(e.referenceDate)}
+                  {e.filled} de {e.offices} {e.offices === 1 ? "cargo preenchido" : "cargos preenchidos"} · {plural(e.voters, "eleitor", "eleitores")} · sócios ativos em {formatDate(e.referenceDate)}
                 </p>
                 <div className="card-actions">
                   <Link className="btn btn-sm min-h-10 btn-primary" to="/sociedades/$orgId/eleicoes/$electionId" params={{ orgId, electionId: e.id }}>Painel</Link>

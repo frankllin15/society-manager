@@ -1,4 +1,5 @@
 import {
+  formatDate,
   churchOfficerLabels,
   donationKindLabels,
   donationKinds,
@@ -31,7 +32,6 @@ import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
 import { useFeeGrid } from "./monthly-fees";
-import { formatDate } from "./people";
 
 // Valores do formulário como texto; "" significa "não informado".
 type TextKey =

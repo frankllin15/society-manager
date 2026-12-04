@@ -1,4 +1,4 @@
-import { ANNUAL_PERIOD, feeModelLabels, formatBRL, periodLabel, registrationSchema, type FeePeriodState } from "@sm/shared";
+import { dateRange, ANNUAL_PERIOD, feeModelLabels, formatBRL, periodLabel, registrationSchema, type FeePeriodState } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -6,7 +6,6 @@ import { api, ok } from "../api";
 import { FormErrors } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { dateRange } from "./activities";
 import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person";
 
 const stateText: Record<FeePeriodState, string> = { paid: "pago", not_member: "não se aplica", overdue: "em aberto", upcoming: "a vencer" };

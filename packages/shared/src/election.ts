@@ -55,7 +55,6 @@ export function finalists(lines: TallyLine[]) {
   return lines.filter((l, i) => i < 2 || l.votes === cut).map((l) => l.id);
 }
 
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // Código do eleitor: 6 caracteres sem 0/O e 1/I, para ditar e digitar sem confusão.
 export const voterCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -75,16 +74,6 @@ export function voterCodesMessage(input: { election: string; link: string; voter
     "_Cada código é pessoal: não compartilhe com outras pessoas._",
   ].join("\n");
 }
-
-// Linha CSV com ";" (Excel em pt-BR). Campos que começam com = + - @ ganham ' na frente para o Excel não executar fórmula.
-export const csvLine = (fields: unknown[]) =>
-  fields
-    .map((f) => {
-      let s = String(f ?? "");
-      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-      return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    })
-    .join(";");
 
 // Fase da eleição a partir do estado de cada cargo.
 export type OfficeState = "done" | "running" | "waiting" | "not_started";

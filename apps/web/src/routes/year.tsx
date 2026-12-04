@@ -1,4 +1,5 @@
 import {
+  formatAmount,
   calculateFederationDues,
   feeModelLabels,
   feeModels,
@@ -19,9 +20,7 @@ import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
 
-const currentYear = new Date().getFullYear();
 const empty = { feeModel: "monthly" as FeeModel, monthlyFee: "", minimumWage: "", duesRate: "", openingBalance: "0,00" };
-const toText = (cents: number) => formatBRL(cents).replace(/R\$\s?/, "");
 
 const fieldLabels: Record<string, string> = {
   monthlyFee: "Valor da mensalidade",
@@ -50,10 +49,10 @@ export function YearPage() {
       saved
         ? {
             feeModel: saved.feeModel,
-            monthlyFee: toText(saved.monthlyFee),
-            minimumWage: toText(saved.minimumWage),
+            monthlyFee: formatAmount(saved.monthlyFee),
+            minimumWage: formatAmount(saved.minimumWage),
             duesRate: formatPercent(saved.duesRateBps),
-            openingBalance: toText(saved.openingBalance),
+            openingBalance: formatAmount(saved.openingBalance),
           }
         : empty,
     );

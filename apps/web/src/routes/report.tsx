@@ -1,4 +1,8 @@
 import {
+  monthNames,
+  plural,
+  formatDate,
+  dateRange,
   ageBands,
   attendanceRoleLabels,
   duesBasisLabels,
@@ -26,12 +30,8 @@ import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { useOrgYear } from "../org-year";
-import { dateRange } from "./activities";
-import { formatDate } from "./people";
 
-const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const unknownLabel = "Não informado";
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -170,7 +170,7 @@ export function ReportPage() {
             )}
             {[...Map.groupBy(r.activities.filter((a) => !a.recurring), (a) => Number(a.startDate.slice(5, 7)) - 1)].map(([month, list]) => (
               <div key={month} className="break-inside-avoid">
-                <h3 className="mt-3 font-semibold">{months[month]}</h3>
+                <h3 className="mt-3 font-semibold">{monthNames[month]}</h3>
                 {list.map((a) => (
                   <div key={a.id} className="mt-2">
                     <p className="font-semibold">{a.title}</p>
@@ -198,8 +198,7 @@ export function ReportPage() {
 
           <Section title="Estatística">
             <p>
-              Temos {r.statistics.total} {plural(r.statistics.total, "sócio", "sócios")}, sendo {r.statistics.byType.active ?? 0}{" "}
-              {plural(r.statistics.byType.active ?? 0, "sócio ativo", "sócios ativos")} e {r.statistics.byType.cooperating ?? 0}{" "}
+              Temos {plural(r.statistics.total, "sócio", "sócios")}, sendo {plural(r.statistics.byType.active ?? 0, "sócio ativo", "sócios ativos")} e{" "}
               {plural(r.statistics.byType.cooperating ?? 0, "sócio cooperador", "sócios cooperadores")}.
             </p>
             <div className="grid gap-4 sm:grid-cols-2 print:grid-cols-2">
@@ -249,7 +248,7 @@ export function ReportPage() {
               <tbody>
                 {r.finance.byMonth.filter((m) => m.income || m.expense).map((m) => (
                   <tr key={m.month}>
-                    <td>{months[m.month - 1]}</td>
+                    <td>{monthNames[m.month - 1]}</td>
                     <td className="text-right tabular-nums">{formatBRL(m.income)}</td>
                     <td className="text-right tabular-nums">{formatBRL(m.expense)}</td>
                     <td className="text-right tabular-nums">{formatBRL(m.result)}</td>
@@ -311,7 +310,7 @@ export function ReportPage() {
                 {entries.data &&
                   [...Map.groupBy(entries.data.rows.filter((t) => t.date <= r.date), (t) => Number(t.date.slice(5, 7)) - 1)].map(([month, rows]) => (
                     <table key={month} className="mt-2 w-full border-collapse text-xs [&_td]:border-b [&_td]:border-base-300 [&_td]:py-0.5">
-                      <caption className="text-left font-semibold">{months[month]}</caption>
+                      <caption className="text-left font-semibold">{monthNames[month]}</caption>
                       <tbody>
                         {rows.map((t) => (
                           <tr key={t.id}>

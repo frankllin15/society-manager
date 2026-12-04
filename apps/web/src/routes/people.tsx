@@ -1,4 +1,4 @@
-import { membershipTypeLabels, type MembershipType } from "@sm/shared";
+import { formatDate, membershipTypeLabels, type MembershipType } from "@sm/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Upload, Users } from "lucide-react";
@@ -29,8 +29,6 @@ const statusBadge: Record<Exclude<Filter, "all">, string> = {
   former: "badge-neutral",
   non_member: "",
 };
-
-export const formatDate = (iso: string) => iso.split("-").reverse().join("/");
 
 export function PeoplePage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/" });

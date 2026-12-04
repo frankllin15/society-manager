@@ -1,5 +1,6 @@
 import type { MembershipPeriod } from "./membership";
 import type { FeeModel } from "./schemas";
+import { monthNames } from "./format";
 
 /** Na anuidade, o pagamento do ano fica registrado como período 0 (em vez de um mês de 1 a 12). */
 export const ANNUAL_PERIOD = 0;
@@ -56,10 +57,11 @@ export function duePeriods(model: FeeModel, active: number[], cutoffMonth: numbe
   return [];
 }
 
-const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const short = (month: number) => monthNames[month - 1]!.slice(0, 3).toLowerCase();
+
 /** "jan" e "anuidade"; com o ano, "jan/2026" e "anuidade 2026". */
 export const periodLabel = (period: number, year?: number) =>
-  period === ANNUAL_PERIOD ? (year ? `anuidade ${year}` : "anuidade") : year ? `${monthNames[period - 1]}/${year}` : monthNames[period - 1]!;
+  period === ANNUAL_PERIOD ? (year ? `anuidade ${year}` : "anuidade") : year ? `${short(period)}/${year}` : short(period);
 
 /** Os Períodos do modelo: os 12 meses, a anuidade ou nenhum. */
 export const feePeriods = (model: FeeModel): number[] =>

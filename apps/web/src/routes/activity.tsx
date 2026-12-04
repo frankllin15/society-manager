@@ -1,4 +1,6 @@
 import {
+  plural,
+  formatDate,
   activitySchema,
   attendanceRoleLabels,
   attendanceRoles,
@@ -20,7 +22,6 @@ import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
-import { formatDate } from "./people";
 
 type FormState = { title: string; startDate: string; endDate: string; location: string; emphasis: string; partners: string; description: string; recurring: boolean };
 const emptyForm: FormState = { title: "", startDate: today(), endDate: "", location: "", emphasis: "", partners: "", description: "", recurring: false };
@@ -303,8 +304,6 @@ export function ActivityPage() {
   );
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
 type Attendee = { personId: string; role: AttendanceRole; fullName: string; membershipType: "active" | "cooperating" | null };
 
 // memberTypes: Rol de sócios no dia da atividade, o mesmo que o relatório usa.
@@ -366,8 +365,8 @@ function Attendance(props: { orgId: string; activityId: string; attendees: Atten
       <div className="card-body gap-3">
       <h2 id="attendance-title" className="card-title mt-0">Quem participou</h2>
       <p className="text-sm">
-        <strong>{total}</strong> {plural(total, "pessoa", "pessoas")}: {memberCount} {plural(memberCount, "sócio", "sócios")},{" "}
-        {selected.size - memberCount} {plural(selected.size - memberCount, "não sócio cadastrado", "não sócios cadastrados")} e {Number(guests || "0")} sem cadastro.
+        <strong>{total}</strong> {total === 1 ? "pessoa" : "pessoas"}: {plural(memberCount, "sócio", "sócios")},{" "}
+        {plural(selected.size - memberCount, "não sócio cadastrado", "não sócios cadastrados")} e {Number(guests || "0")} sem cadastro.
       </p>
 
       <Field id="attendance-filter" label="Procurar pessoa" hint="Digite parte do nome.">

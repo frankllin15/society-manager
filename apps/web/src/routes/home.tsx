@@ -1,3 +1,4 @@
+import { currentYear } from "../org-year";
 import { membershipTypeLabels, roleLabels } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -6,8 +7,6 @@ import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-
-const currentYear = new Date().getFullYear();
 
 export function HomePage() {
   const mandates = useQuery({

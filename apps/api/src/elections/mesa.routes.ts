@@ -1,5 +1,6 @@
 import { schema } from "@sm/db";
 import {
+  formatDate,
   electProblem,
   electionCreateSchema,
   electionOfficeSchema,
@@ -214,7 +215,7 @@ export const electionRoutes = new Hono<TenantEnv>()
       if (input.referenceDate && input.referenceDate !== e.referenceDate) {
         if (await anyOfficeStarted(tx, e)) throw notice("A votação já começou: a data de referência não muda mais.");
         const [updated] = await tx.update(schema.elections).set({ referenceDate: input.referenceDate }).where(eq(schema.elections.id, e.id)).returning();
-        await logEvent(tx, e, "registry", `Mudou a data de referência para ${input.referenceDate.split("-").reverse().join("/")}`, mandate.userId);
+        await logEvent(tx, e, "registry", `Mudou a data de referência para ${formatDate(input.referenceDate)}`, mandate.userId);
         return syncVoters(tx, updated!, mandate.userId);
       }
       return { added: 0, notActive: [] as string[] };

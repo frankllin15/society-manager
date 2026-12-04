@@ -1,4 +1,4 @@
-import { duesBases, duesBasisLabels, formatBRL, formatPercent, parseBRL, type DuesBasis } from "@sm/shared";
+import { formatDate, duesBases, duesBasisLabels, formatBRL, formatPercent, parseBRL, type DuesBasis } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import { PageHeader } from "../components/PageHeader";
 import { useFeedback } from "../components/Feedback";
 import { Stat, StatGrid } from "../components/StatGrid";
 import { useOrgYear } from "../org-year";
-import { formatDate } from "./people";
 
 const aciErrors: Record<string, string> = {
   aci_already_confirmed: "A ACI deste ano já foi confirmada. Para mudar, desfaça a confirmação primeiro.",

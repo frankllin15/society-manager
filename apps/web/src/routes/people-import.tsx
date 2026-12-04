@@ -1,4 +1,4 @@
-import { importColumns, importTemplate, membershipTypeLabels, nameKey, parseCsv, readPeopleTable, type ImportRow } from "@sm/shared";
+import { formatDate, importColumns, importTemplate, membershipTypeLabels, nameKey, parseCsv, readPeopleTable, type ImportRow } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -6,7 +6,6 @@ import { Upload } from "lucide-react";
 import { usePeople } from "../queries";
 import { api, ok } from "../api";
 import { PageHeader } from "../components/PageHeader";
-import { formatDate } from "./people";
 
 // Excel costuma salvar CSV em Windows-1252; se o UTF-8 vier com caracteres quebrados, tenta de novo.
 async function readText(file: File) {

@@ -1,4 +1,4 @@
-import { categoryProblem, formatBRL, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
+import { formatDate, categoryProblem, formatBRL, parseBRL, today, entryCategories, entrySchema, type EntryCategory, type EntryInput } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
@@ -11,7 +11,6 @@ import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { currentYear, useOrgYear } from "../org-year";
-import { formatDate } from "./people";
 
 type Direction = "in" | "out";
 // Mensalidade vai pela tela Contribuições (precisa dos meses) e transferência tem rota própria, como na linha nova do Caixa.

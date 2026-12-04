@@ -1,4 +1,5 @@
 import {
+  formatDate,
   auditActionLabels,
   auditChanges,
   auditEntityLabels,
@@ -24,7 +25,6 @@ import { api, ok } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { formatDate } from "./people";
 
 const fieldLabels: Record<string, string> = {
   amount: "Valor",

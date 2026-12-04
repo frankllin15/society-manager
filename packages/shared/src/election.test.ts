@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { absoluteMajority, boardDecides, csvLine, electionPhase, finalists, normalizeVoterCode, tally, voterCodePattern, voterCodesMessage } from "./election";
+import { csvLine } from "./csv";
+import { absoluteMajority, boardDecides, electionPhase, finalists, normalizeVoterCode, tally, voterCodePattern, voterCodesMessage } from "./election";
 
 const c = [
   { id: "1", name: "Ana" },

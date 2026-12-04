@@ -38,3 +38,13 @@ export function parseCsv(text: string): string[][] {
   }
   return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
 }
+
+// Linha CSV com ";" (Excel em pt-BR). Campos que começam com = + - @ ganham ' na frente para o Excel não executar fórmula.
+export const csvLine = (fields: unknown[]) =>
+  fields
+    .map((f) => {
+      let s = String(f ?? "");
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    })
+    .join(";");
