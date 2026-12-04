@@ -9,6 +9,7 @@ export * from "./cash/cash-book";
 export * from "./cash/cash-filters";
 export * from "./cash/entry-policy";
 export * from "./cash/schemas";
+export * from "./elections/board-launch";
 export * from "./elections/election";
 export * from "./elections/office-workflow";
 export * from "./elections/schemas";

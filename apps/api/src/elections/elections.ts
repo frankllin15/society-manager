@@ -175,6 +175,7 @@ export async function electionState(electionId: string, orgId: string, q: Q = db
       elected: o.electedVoterId ? { id: o.electedVoterId, name: nameOf.get(o.electedVoterId) ?? "" } : null,
       electedAt: o.electedAt,
       nominators: new Set(officeNominations.map((n) => n.nominatorId)).size,
+      nominees: [...new Set(officeNominations.map((n) => n.nomineeId))],
       candidacies: candidacies
         .filter((k) => k.officeId === o.id)
         .map((k) => ({ voterId: k.voterId, name: nameOf.get(k.voterId) ?? "", status: k.status, nominations: officeNominations.filter((n) => n.nomineeId === k.voterId).length }))

@@ -10,6 +10,8 @@ export interface OfficeSnapshot {
   nominationStatus: "open" | "closed" | null;
   elected: { id: string } | null;
   candidacies: { voterId: string; status: "pending" | "accepted" | "declined" }[];
+  /** Quem foi indicado nas Indicações do Cargo, sem repetição. */
+  nominees: string[];
   /** Em ordem de número; o resultado só existe depois de apurado. */
   rounds: { id: string; number: number; open: boolean; result: TallyResult | null }[];
 }
@@ -32,7 +34,7 @@ export type NextStep =
   | { kind: "elect"; round: number; byRule: boolean; candidates: Person[] }
   | { kind: "stuck" };
 
-export const officeState = (o: { id: string; done: boolean; started: boolean }, stageOfficeId?: string | null): OfficeState =>
+const officeState = (o: { id: string; done: boolean; started: boolean }, stageOfficeId?: string | null): OfficeState =>
   o.done ? "done" : o.id === stageOfficeId ? "running" : o.started ? "waiting" : "not_started";
 
 const started = (o: OfficeSnapshot) => !!o.nominationStatus || o.rounds.length > 0;
@@ -50,7 +52,8 @@ function openNominations(o: OfficeSnapshot, e: ElectionSnapshot): Command {
   return busy ? no(busy) : yes({});
 }
 
-function openRound(o: OfficeSnapshot, e: ElectionSnapshot): Command<{ number: number; candidates: string[] }> {
+/** Abrir o Escrutínio: o número, a cédula e quem passa a contar como aceito (sem Indicação, os Elegíveis sem resposta). */
+function openRound(o: OfficeSnapshot, e: ElectionSnapshot): Command<{ number: number; candidates: string[]; accept: string[] }> {
   if (o.elected) return no("Cargo já preenchido");
   const busy = stageProblem(e);
   if (busy) return no(busy);
@@ -68,7 +71,8 @@ function openRound(o: OfficeSnapshot, e: ElectionSnapshot): Command<{ number: nu
     candidates = candidates.filter((id) => cut.has(id));
   }
   if (!candidates.length) return no("Nenhum candidato disponível");
-  return yes({ number, candidates });
+  const accept = everyone ? e.eligible.map((v) => v.id).filter((id) => !status.has(id)) : [];
+  return yes({ number, candidates, accept });
 }
 
 /** Por que esta pessoa não pode ser confirmada no Cargo agora; null quando pode. */
@@ -133,7 +137,8 @@ export function officeWorkflow(o: OfficeSnapshot, e: ElectionSnapshot) {
     started: isStarted,
     next: nextStep(o, electable),
     openNominations: openNominations(o, e),
-    closeNominations: o.nominationStatus === "open" ? yes({}) : no("Indicações não estão abertas"),
+    // Todo indicado Elegível fica sem resposta; só entra na cédula depois que a Mesa registra o Aceite.
+    closeNominations: o.nominationStatus === "open" ? yes({ pending: o.nominees.filter((id) => e.eligible.some((v) => v.id === id)) }) : no("Indicações não estão abertas"),
     openRound: openRound(o, e),
     closeRound: last?.open ? yes({ roundId: last.id }) : no("Escrutínio não está aberto"),
     setCandidacy: candidacy ? no(candidacy) : yes({}),
