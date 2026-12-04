@@ -16,6 +16,24 @@ _Avoid_: tipo, categoria gerenciada
 Dois **Lançamentos** ligados, uma saída de uma **Conta** e uma entrada em outra, que se criam, alteram e excluem juntos.
 _Avoid_: movimentação entre contas
 
+**Saldo inicial**:
+Quanto a **Sociedade** tinha nas Contas no começo do ano, como decidido em plenária. Quando não foi cadastrado, conta como zero e as telas avisam.
+_Avoid_: saldo de abertura
+
+**Saldo**:
+O **Saldo inicial** mais as entradas e menos as saídas de todos os **Lançamentos** do ano até uma **Data de corte**, com **Transferências** e **Dinheiro de terceiros**.
+_Avoid_: caixa, disponível
+
+**Resultado**:
+Entradas menos saídas de um período, sem **Transferências** e sem **Dinheiro de terceiros**.
+_Avoid_: lucro, superávit
+
+**Dinheiro de terceiros**:
+Dinheiro que só passa pelas Contas em nome de outra pessoa ou instituição. Conta no **Saldo**, não no **Resultado**.
+
+**Data de corte**:
+A data até a qual os **Lançamentos** contam num número do Caixa. Se ninguém escolhe outra, é hoje no ano atual e 31 de dezembro nos outros anos.
+
 **Fechamento de mês**:
 O congelamento de um mês do Caixa: nenhum **Lançamento** daquele mês pode ser criado, alterado, excluído ou ter suas ligações (**Verba**, **Atividade**) mudadas até o mês ser reaberto.
 _Avoid_: mês travado, conciliação

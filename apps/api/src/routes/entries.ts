@@ -1,10 +1,11 @@
 import { schema } from "@sm/db";
 import { entrySchema, splitSchema, transferSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { db } from "../db";
+import { cashBook } from "../cash-book";
 import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
@@ -15,24 +16,9 @@ export const entryRoutes = new Hono<TenantEnv>()
   .get("/", zValidator("query", yearQuery), async (c) => {
     const { orgId } = c.var;
     const { year } = c.req.valid("query");
-    const [rows, [socialYear]] = await Promise.all([
-      db
-        .select()
-        .from(schema.entries)
-        .where(
-          and(
-            eq(schema.entries.organizationId, orgId),
-            isNull(schema.entries.deletedAt),
-            gte(schema.entries.date, `${year}-01-01`),
-            lt(schema.entries.date, `${year + 1}-01-01`),
-          ),
-        )
-        .orderBy(asc(schema.entries.date), asc(schema.entries.createdAt)),
-      db
-        .select({ openingBalance: schema.socialYears.openingBalance })
-        .from(schema.socialYears)
-        .where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year))),
-    ]);
+    // O Caixa lista o ano inteiro, com os lançamentos de data futura.
+    const book = await cashBook(orgId, { year, until: `${year}-12-31` });
+    const rows = book.rows;
     const attachments = rows.length
       ? await db
           .select({
@@ -47,7 +33,7 @@ export const entryRoutes = new Hono<TenantEnv>()
     const byTransaction = Map.groupBy(attachments, (a) => a.entryId);
     return c.json({
       year,
-      openingBalance: socialYear?.openingBalance ?? null,
+      openingBalance: book.openingSet ? book.opening : null,
       rows: rows.map((r) => ({ ...r, attachments: byTransaction.get(r.id) ?? [] })),
     });
   })

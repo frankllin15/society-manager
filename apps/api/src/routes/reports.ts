@@ -1,13 +1,14 @@
 import { schema } from "@sm/db";
-import { calculateFederationDues, duesBases, financialSummary, memberStatistics, membershipOn, reportTextsSchema } from "@sm/shared";
+import { calculateFederationDues, duesBases, memberStatistics, membershipOn, reportTextsSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
-import { aciBase, defaultDate } from "./aci";
+import { cashBook, defaultDate } from "../cash-book";
+import { aciBase } from "./aci";
 import { grantsOfYear } from "./grants";
 import { feeOverview } from "./monthly-fees";
 
@@ -29,7 +30,7 @@ export const reportRoutes = new Hono<TenantEnv>()
     const { year } = c.req.valid("query");
     const date = c.req.valid("query").date ?? defaultDate(year);
 
-    const [[org], currentBoard, electedBoard, people, memberships, activities, entries, fees, aci, aciPayments, [texts], grants] = await Promise.all([
+    const [[org], currentBoard, electedBoard, people, memberships, activities, book, fees, aci, aciPayments, [texts], grants] = await Promise.all([
       db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId)),
       board(orgId, year),
       board(orgId, year + 1),
@@ -40,17 +41,7 @@ export const reportRoutes = new Hono<TenantEnv>()
         .from(schema.activities)
         .where(and(eq(schema.activities.organizationId, orgId), gte(schema.activities.startDate, `${year}-01-01`), lte(schema.activities.startDate, date)))
         .orderBy(asc(schema.activities.startDate)),
-      db
-        .select()
-        .from(schema.entries)
-        .where(
-          and(
-            eq(schema.entries.organizationId, orgId),
-            isNull(schema.entries.deletedAt),
-            gte(schema.entries.date, `${year}-01-01`),
-            lte(schema.entries.date, date),
-          ),
-        ),
+      cashBook(orgId, { year, until: date }),
       feeOverview(orgId, year, Number(date.slice(5, 7))),
       aciBase(orgId, year, date),
       db
@@ -94,8 +85,8 @@ export const reportRoutes = new Hono<TenantEnv>()
         };
       }),
       statistics: memberStatistics(members, date),
-      finance: financialSummary(aci.socialYear?.openingBalance ?? 0, entries),
-      openingBalanceSet: aci.socialYear !== null,
+      finance: book.summary,
+      openingBalanceSet: book.openingSet,
       contributions: { feeModel: fees.feeModel, summary: fees.summary, collected: fees.collected, members: fees.rows.length },
       aci: {
         confirmed: aciPayments[0] ?? null,

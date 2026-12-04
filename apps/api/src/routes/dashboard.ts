@@ -1,9 +1,10 @@
 import { schema } from "@sm/db";
-import { isTransfer, summarize, today } from "@sm/shared";
+import { isTransfer, today } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, count, eq, gte, isNull, lt, or } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { cashBook } from "../cash-book";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 import { feeOverview } from "./monthly-fees";
@@ -22,31 +23,14 @@ export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query"
   const { year } = c.req.valid("query");
   const now = today();
 
-  const [yearRows, [accounts], [people], entries, withReceipt, closings, [registrations], [aci], activities, fees] = await Promise.all([
+  const [yearRows, [accounts], [people], book, withReceipt, closings, [registrations], [aci], activities, fees] = await Promise.all([
     db
       .select({ year: schema.socialYears.year, openingBalance: schema.socialYears.openingBalance })
       .from(schema.socialYears)
       .where(and(eq(schema.socialYears.organizationId, orgId), or(eq(schema.socialYears.year, year), eq(schema.socialYears.year, year + 1)))),
     db.select({ n: count() }).from(schema.accounts).where(eq(schema.accounts.organizationId, orgId)),
     db.select({ n: count() }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
-    db
-      .select({
-        id: schema.entries.id,
-        date: schema.entries.date,
-        direction: schema.entries.direction,
-        amount: schema.entries.amount,
-        thirdParty: schema.entries.thirdParty,
-        category: schema.entries.category,
-      })
-      .from(schema.entries)
-      .where(
-        and(
-          eq(schema.entries.organizationId, orgId),
-          isNull(schema.entries.deletedAt),
-          gte(schema.entries.date, `${year}-01-01`),
-          lt(schema.entries.date, `${year + 1}-01-01`),
-        ),
-      ),
+    cashBook(orgId, { year }),
     db.selectDistinct({ id: schema.attachments.entryId }).from(schema.attachments).where(eq(schema.attachments.organizationId, orgId)),
     db.select({ month: schema.monthClosings.month }).from(schema.monthClosings).where(and(eq(schema.monthClosings.organizationId, orgId), eq(schema.monthClosings.year, year))),
     db
@@ -75,10 +59,9 @@ export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query"
   const params = yearRows.find((r) => r.year === year);
   const closed = new Set(closings.map((cl) => cl.month));
   const hasReceipt = new Set(withReceipt.map((a) => a.id));
-  // Saldo de hoje: no ano atual, só o que já aconteceu; lançamentos com data futura ainda não contam.
-  const untilToday = entries.filter((t) => t.date <= now);
-  const balance = untilToday.reduce((acc, t) => acc + (t.direction === "in" ? t.amount : -t.amount), params?.openingBalance ?? 0);
-  const { income, expense } = summarize(entries);
+  // Até a Data de corte: no ano atual, lançamentos com data futura ainda não contam.
+  const entries = book.rows;
+  const { income, expense } = book.summary;
   const thisYear = new Date().getFullYear();
   // Primeiro passo de sociedade nova: além de quem criou, mais alguém na diretoria do ano.
   const [board] = await db.select({ n: count() }).from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, thisYear)));
@@ -92,7 +75,7 @@ export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query"
       hasBoard: board!.n > 1,
       hasEntries: entries.length > 0,
     },
-    numbers: { balance, income, expense, collected: fees.collected },
+    numbers: { balance: book.balance, income, expense, collected: fees.collected },
     feeModel: fees.feeModel,
     attention: {
       pendingRegistrations: registrations!.n,

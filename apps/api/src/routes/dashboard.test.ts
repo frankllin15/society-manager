@@ -70,3 +70,19 @@ test("a new society sees every first step still open", async () => {
   const d = await get(empty, president);
   expect(d.setup).toEqual({ hasParams: false, hasAccounts: false, hasPeople: false, hasBoard: false, hasEntries: false });
 });
+
+test("in the current year, an entry dated in the future counts neither in the Saldo nor in income and expense", async () => {
+  const thisYear = new Date().getFullYear();
+  const now = await f.org("Painel hoje");
+  const treasurer = await f.user(now, "treasurer");
+  await db.insert(schema.socialYears).values({ organizationId: now, year: thisYear, feeModel: "monthly", monthlyFee: 1_000, minimumWage: 151_800, duesRateBps: 300, openingBalance: 10_000 });
+  const [account] = await db.insert(schema.accounts).values({ organizationId: now, name: "Banco", kind: "bank" }).returning();
+  const later = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const base = { organizationId: now, accountId: account!.id, description: "x", category: "purchase" as const, direction: "out" as const };
+  await db.insert(schema.entries).values([
+    { ...base, date: `${thisYear}-01-01`, amount: 1_000 },
+    { ...base, date: later, amount: 3_000 },
+  ]);
+  const d = (await (await f.request(`/api/orgs/${now}/dashboard?year=${thisYear}`, treasurer)).json()) as Dashboard;
+  expect(d.numbers).toMatchObject({ balance: 9_000, expense: 1_000 });
+});

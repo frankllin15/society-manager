@@ -1,10 +1,11 @@
 import { schema } from "@sm/db";
-import { calculateFederationDues, duesBases, formatBRL, formatPercent, membershipOn, today } from "@sm/shared";
+import { calculateFederationDues, duesBases, formatBRL, formatPercent, membershipOn } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit } from "../audit";
+import { cashBook, defaultDate } from "../cash-book";
 import { db } from "../db";
 import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
@@ -21,32 +22,19 @@ const confirmSchema = z.object({
 });
 const idParam = z.object({ id: z.uuid() });
 
-// Data de referência padrão: hoje no ano atual; 31/12 nos anos anteriores.
-export const defaultDate = (year: number) => (year === new Date().getFullYear() ? today() : `${year}-12-31`);
-
 /** Sócios ativos na data e, entre eles, os que contribuíram com algum período no ano. */
 export async function aciBase(orgId: string, year: number, date: string) {
   const [socialYear] = await db
     .select()
     .from(schema.socialYears)
     .where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year)));
-  const [memberships, coverages, [balance]] = await Promise.all([
+  const [memberships, coverages, book] = await Promise.all([
     db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, orgId)),
     db
       .selectDistinct({ personId: schema.feeCoverages.personId })
       .from(schema.feeCoverages)
       .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.year, year))),
-    db
-      .select({ movement: sql<string>`coalesce(sum(case when ${schema.entries.direction} = 'in' then ${schema.entries.amount} else -${schema.entries.amount} end), 0)` })
-      .from(schema.entries)
-      .where(
-        and(
-          eq(schema.entries.organizationId, orgId),
-          isNull(schema.entries.deletedAt),
-          gte(schema.entries.date, `${year}-01-01`),
-          lte(schema.entries.date, date),
-        ),
-      ),
+    cashBook(orgId, { year, until: date }),
   ]);
   const paid = new Set(coverages.map((c) => c.personId));
   const active = [...Map.groupBy(memberships, (m) => m.personId)].filter(([, history]) => membershipOn(history, date)?.type === "active").map(([id]) => id);
@@ -54,7 +42,7 @@ export async function aciBase(orgId: string, year: number, date: string) {
     socialYear: socialYear ?? null,
     activeMembers: active.length,
     contributingMembers: active.filter((id) => paid.has(id)).length,
-    balance: (socialYear?.openingBalance ?? 0) + Number(balance?.movement ?? 0),
+    balance: book.balance,
   };
 }
 
