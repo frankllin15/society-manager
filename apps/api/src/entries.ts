@@ -15,7 +15,7 @@ import { audit } from "./audit";
 import { closedMonthAmong } from "./closings";
 import { db } from "./db";
 
-// Único lugar que grava lançamentos (o teste entries-guard garante). Toda gravação passa por withEntries:
+// Único lugar que grava lançamentos (o último teste de entries.test.ts garante). Toda gravação passa por withEntries:
 // trava a sociedade, confere mês fechado, referências e origem, e registra no histórico, tudo na mesma transação.
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
