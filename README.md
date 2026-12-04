@@ -2,7 +2,7 @@
 
 Plataforma de gestão para sociedades internas (UMP, UPH, SAF…): sócios, caixa, contribuições, ACI (Anuidade por Contribuição Individual) paga à Federação, atividades e relatórios.
 
-Documentos do projeto ficam em [`docs/`](docs): [plano de desenvolvimento](docs/plano-de-desenvolvimento.md) e [checklist](docs/checklist.md).
+Documentos do projeto ficam em [`docs/`](docs): [plano de desenvolvimento](docs/plano-de-desenvolvimento.md), [checklist](docs/checklist.md), [guia visual](docs/guia-visual.md) e as decisões de arquitetura em [`docs/adr/`](docs/adr).
 
 ## Estrutura
 
@@ -12,6 +12,8 @@ apps/web         React + TanStack Router/Query + Tailwind CSS (Vite)
 packages/db      Drizzle: schema e migrations do Postgres
 packages/shared  Regras de negócio puras (ex.: cálculo da ACI) com testes
 ```
+
+Dentro de `apps/api/src`, `apps/web/src` e `packages/shared/src`, o código fica numa pasta por assunto (`cash`, `people`, `fees`, `elections`…), com o mesmo nome nos três ([ADR 0004](docs/adr/0004-uma-pasta-por-assunto.md)).
 
 ## Rodando
 
@@ -127,4 +129,4 @@ Depois de mudar `packages/db/src/schema.ts`, rode `bun run db:generate` para cri
 - Código, nomes e commits em **inglês**; comentários (só quando necessários) e textos da interface em **português**.
 - Dinheiro sempre em **centavos** (inteiro); percentuais em **pontos-base** (2% = 200).
 - Toda tabela de dados de uma sociedade tem `organization_id`.
-- **Toda tela explica a si mesma**: cada rota declara `staticData.help` (ver `apps/web/src/help`), exibido pelo botão "Como funciona esta tela?".
+- **Toda tela explica a si mesma**: cada rota declara `staticData.help` (no `help.ts` de cada assunto em `apps/web/src`), exibido pelo botão "Como funciona esta tela?".
