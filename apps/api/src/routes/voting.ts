@@ -7,7 +7,8 @@ import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db } from "../db";
-import { eligibleVoters, isUniqueViolation, lockElection, logEvent, notifyElection, openNomination, openRound, roundCandidates, type Tx } from "../elections";
+import { eligibleVoters, isUniqueViolation, lockElection, logEvent, notifyElection, openNomination, openRound, roundCandidates } from "../elections";
+import type { Tx } from "../db";
 import { electionStream } from "../live";
 import { clientIp, rateLimiter } from "../rate-limit";
 

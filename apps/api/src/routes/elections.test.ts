@@ -262,13 +262,15 @@ test("elected people go to next year's board only when they have access and the 
   await db.delete(schema.mandates).where(eq(schema.mandates.userId, userId));
 });
 
-test("an election can only be deleted before voting starts", async () => {
+test("an election can only be deleted before voting starts; the Histórico keeps its creation and deletion", async () => {
   const id = await newElection("Excluir");
   const office = (await state(id)).offices[0]!;
   await post(`${base()}/${id}/offices/${office.id}/nominations/open`);
   expect((await f.request(`${base()}/${id}`, president, { method: "DELETE" })).status).toBe(409);
   await post(`${base()}/${id}/offices/${office.id}/reset`);
   expect((await f.request(`${base()}/${id}`, president, { method: "DELETE" })).status).toBe(200);
+  const logs = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, id));
+  expect(logs.map((l) => `${l.entity} ${l.action}`).sort()).toEqual(["election create", "election delete"]);
 });
 
 test("the Mesa follows the Cargo workflow: no inclusion while nominating, no Aceite while voting, inclusion with a winner pending", async () => {

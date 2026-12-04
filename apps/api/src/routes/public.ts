@@ -4,7 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { scoped } from "../org-write";
 import { setPassword } from "../auth";
 import { db } from "../db";
 import { noEmailFor, passwordProblem } from "../passwords";
@@ -61,8 +61,10 @@ export const publicRoutes = new Hono()
       const [person] = await tx.insert(schema.people).values({ organizationId: org!.id, fullName: input.fullName, email, userId }).returning();
       const [mandate] = await tx.insert(schema.mandates).values({ organizationId: org!.id, userId, role: "president", year: new Date().getFullYear() }).returning();
       await tx.update(schema.orgSetupInvites).set({ organizationId: org!.id }).where(eq(schema.orgSetupInvites.id, invite.id));
-      await audit(tx, { organizationId: org!.id, userId, entity: "person", entityId: person!.id, action: "create", after: person });
-      await audit(tx, { organizationId: org!.id, userId, entity: "mandate", entityId: mandate!.id, action: "create", after: mandate });
+      // A Sociedade nasce nesta transação: o Histórico começa nela, em nome de quem a abriu.
+      const { audit } = scoped(tx, { orgId: org!.id, userId });
+      await audit({ entity: "person", entityId: person!.id, action: "create", after: person });
+      await audit({ entity: "mandate", entityId: mandate!.id, action: "create", after: mandate });
       return { organizationId: org!.id, username: input.username };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "invite_invalid" ? 404 : 409);

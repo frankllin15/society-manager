@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite } from "../org-write";
 import { db } from "../db";
 import { lockOrganization } from "../entries";
 import type { TenantEnv } from "../tenancy";
@@ -28,13 +28,13 @@ export const closingRoutes = new Hono<TenantEnv>()
   .post("/", zValidator("json", monthRef), async (c) => {
     const { orgId, mandate } = c.var;
     const { year, month } = c.req.valid("json");
-    const row = await db.transaction(async (tx) => {
+    const row = await orgWrite(c.var, async ({ tx, audit }) => {
       // Mesma trava das gravações de lançamento: nada entra no mês enquanto ele fecha.
       await lockOrganization(tx, orgId);
       const [existing] = await tx.select().from(schema.monthClosings).where(closingWhere(orgId, year, month));
       if (existing) return null;
       const [row] = await tx.insert(schema.monthClosings).values({ organizationId: orgId, year, month, closedBy: mandate.userId }).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "month_closing", entityId: row!.id, action: "create", after: row });
+      await audit({ entity: "month_closing", entityId: row!.id, action: "create", after: row });
       return row!;
     });
     return row ? c.json(row, 201) : c.json({ error: "month_already_closed" }, 409);
@@ -42,13 +42,13 @@ export const closingRoutes = new Hono<TenantEnv>()
 
   // Reabrir é permitido a qualquer membro da diretoria; o histórico guarda quem reabriu e quando.
   .delete("/:year/:month", zValidator("param", monthRef), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { year, month } = c.req.valid("param");
-    const removed = await db.transaction(async (tx) => {
+    const removed = await orgWrite(c.var, async ({ tx, audit }) => {
       await lockOrganization(tx, orgId);
       const [before] = await tx.delete(schema.monthClosings).where(closingWhere(orgId, year, month)).returning();
       if (!before) return false;
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "month_closing", entityId: before.id, action: "delete", before });
+      await audit({ entity: "month_closing", entityId: before.id, action: "delete", before });
       return true;
     });
     return removed ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);

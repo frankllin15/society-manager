@@ -1,8 +1,6 @@
 import { schema } from "@sm/db";
 import { and, eq, or } from "drizzle-orm";
-import { db } from "./db";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+import { db, type Tx } from "./db";
 
 /** Primeiro mês fechado entre as datas (AAAA-MM-DD), como "03/2025"; null se todas estão em meses abertos. */
 export async function closedMonthAmong(tx: Tx | typeof db, orgId: string, dates: (string | undefined)[]) {

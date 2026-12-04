@@ -4,7 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite } from "../org-write";
 import { db } from "../db";
 import { roll } from "../roll";
 import { withEntries } from "../entries";
@@ -83,34 +83,34 @@ export const activityRoutes = new Hono<TenantEnv>()
   })
 
   .post("/", zValidator("json", activitySchema), async (c) => {
-    const { orgId, mandate } = c.var;
-    const row = await db.transaction(async (tx) => {
+    const { orgId } = c.var;
+    const row = await orgWrite(c.var, async ({ tx, audit }) => {
       const [row] = await tx.insert(schema.activities).values({ ...c.req.valid("json"), organizationId: orgId }).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "activity", entityId: row!.id, action: "create", after: row });
+      await audit({ entity: "activity", entityId: row!.id, action: "create", after: row });
       return row!;
     });
     return c.json(row, 201);
   })
 
   .patch("/:id", zValidator("param", idParam), zValidator("json", activitySchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const where = activityWhere(orgId, c.req.valid("param").id);
-    const row = await db.transaction(async (tx) => {
+    const row = await orgWrite(c.var, async ({ tx, audit }) => {
       const [before] = await tx.select().from(schema.activities).where(where);
       if (!before) return null;
       const [row] = await tx.update(schema.activities).set({ ...c.req.valid("json"), updatedAt: new Date() }).where(where).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "activity", entityId: row!.id, action: "update", before, after: row });
+      await audit({ entity: "activity", entityId: row!.id, action: "update", before, after: row });
       return row!;
     });
     return row ? c.json(row) : c.json({ error: "not_found" }, 404);
   })
 
   .put("/:id/attendance", zValidator("param", idParam), zValidator("json", attendanceSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { id } = c.req.valid("param");
     const { attendees, guestsCount } = c.req.valid("json");
     const personIds = [...new Set(attendees.map((a) => a.personId))];
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const [activity] = await tx.select().from(schema.activities).where(activityWhere(orgId, id));
       if (!activity) return { error: "not_found" as const };
       const known = personIds.length
@@ -129,9 +129,7 @@ export const activityRoutes = new Hono<TenantEnv>()
         await tx.insert(schema.activityAttendance).values(unique.map((a) => ({ organizationId: orgId, activityId: id, personId: a.personId, role: a.role })));
       }
       await tx.update(schema.activities).set({ guestsCount, updatedAt: new Date() }).where(eq(schema.activities.id, id));
-      await audit(tx, {
-        organizationId: orgId,
-        userId: mandate.userId,
+      await audit({
         entity: "activity_attendance",
         entityId: id,
         action: "update",
@@ -146,15 +144,15 @@ export const activityRoutes = new Hono<TenantEnv>()
 
   // Excluir a atividade apaga a presença e desliga os lançamentos (eles continuam no Caixa). Com lançamento em mês fechado, não exclui.
   .delete("/:id", zValidator("param", idParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const where = activityWhere(orgId, c.req.valid("param").id);
-    const removed = await withEntries(c.var, async (entries, tx) => {
+    const removed = await withEntries(c.var, async (entries, { tx, audit }) => {
       const [before] = await tx.select().from(schema.activities).where(where);
       if (!before) return false;
       await entries.unlink("activityId", before.id);
       const attendance = await tx.delete(schema.activityAttendance).where(eq(schema.activityAttendance.activityId, before.id)).returning();
       await tx.delete(schema.activities).where(where);
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "activity", entityId: before.id, action: "delete", before: { ...before, attendance } });
+      await audit({ entity: "activity", entityId: before.id, action: "delete", before: { ...before, attendance } });
       return true;
     });
     return removed ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);

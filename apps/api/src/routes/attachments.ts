@@ -4,7 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite } from "../org-write";
 import { db } from "../db";
 import { storageOf, uploadStorage } from "../drive";
 import { storageKey } from "../storage";
@@ -41,12 +41,12 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     const storage = await uploadStorage(orgId);
     const ref = await storage.put(storageKey(orgId, id), file, fileName);
     try {
-      const row = await db.transaction(async (tx) => {
+      const row = await orgWrite(c.var, async ({ tx, audit }) => {
         const [row] = await tx
           .insert(schema.attachments)
           .values({ id, organizationId: orgId, entryId, provider: storage.name, ref, fileName, contentType: file.type, size: file.size, createdBy: mandate.userId })
           .returning();
-        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "attachment", entityId: id, action: "create", after: row });
+        await audit({ entity: "attachment", entityId: id, action: "create", after: row });
         return row!;
       });
       return c.json(row, 201);
@@ -61,12 +61,12 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { entryId, url, fileName } = c.req.valid("json");
     if (!(await entryOf(orgId, entryId))) return c.json({ error: "not_found" }, 404);
-    const row = await db.transaction(async (tx) => {
+    const row = await orgWrite(c.var, async ({ tx, audit }) => {
       const [row] = await tx
         .insert(schema.attachments)
         .values({ organizationId: orgId, entryId, provider: "link", ref: url, fileName, createdBy: mandate.userId })
         .returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "attachment", entityId: row!.id, action: "create", after: row });
+      await audit({ entity: "attachment", entityId: row!.id, action: "create", after: row });
       return row!;
     });
     return c.json(row, 201);
@@ -91,12 +91,12 @@ export const attachmentRoutes = new Hono<TenantEnv>()
   })
 
   .delete("/:id", zValidator("param", idParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const where = attachmentWhere(orgId, c.req.valid("param").id);
-    const removed = await db.transaction(async (tx) => {
+    const removed = await orgWrite(c.var, async ({ tx, audit }) => {
       const [before] = await tx.delete(schema.attachments).where(where).returning();
       if (!before) return null;
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "attachment", entityId: before.id, action: "delete", before });
+      await audit({ entity: "attachment", entityId: before.id, action: "delete", before });
       return before;
     });
     if (!removed) return c.json({ error: "not_found" }, 404);

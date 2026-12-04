@@ -4,7 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite } from "../org-write";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 import { cashBook, defaultDate } from "../cash-book";
@@ -107,16 +107,16 @@ export const reportRoutes = new Hono<TenantEnv>()
   })
 
   .put("/annual/:year/texts", zValidator("param", yearParam), zValidator("json", reportTextsSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { year } = c.req.valid("param");
     const input = c.req.valid("json");
-    const row = await db.transaction(async (tx) => {
+    const row = await orgWrite(c.var, async ({ tx, audit }) => {
       const where = and(eq(schema.annualReportTexts.organizationId, orgId), eq(schema.annualReportTexts.year, year));
       const [before] = await tx.select().from(schema.annualReportTexts).where(where);
       const [row] = before
         ? await tx.update(schema.annualReportTexts).set({ ...input, updatedAt: new Date() }).where(where).returning()
         : await tx.insert(schema.annualReportTexts).values({ ...input, organizationId: orgId, year }).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "annual_report_texts", entityId: row!.id, action: before ? "update" : "create", before, after: row });
+      await audit({ entity: "annual_report_texts", entityId: row!.id, action: before ? "update" : "create", before, after: row });
       return row!;
     });
     return c.json(row);

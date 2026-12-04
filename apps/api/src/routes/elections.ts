@@ -17,7 +17,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite, type Actor, type OrgWrite } from "../org-write";
 import { db } from "../db";
 import { roll } from "../roll";
 import {
@@ -30,8 +30,8 @@ import {
   type LiveKind,
   notice,
   roundResult,
-  type Tx,
 } from "../elections";
+import type { Tx } from "../db";
 import type { TenantEnv } from "../tenancy";
 import { electionStream } from "../live";
 import { addMandate, allowedYear } from "./board";
@@ -132,18 +132,18 @@ const presentCount = async (tx: Tx, electionId: string) =>
 
 // Transação com a eleição travada para a mesa.
 // Toda escrita da mesa avisa as telas abertas (o aviso só sai se a transação for confirmada).
-type ElectionWrite<T> = (tx: Tx, e: typeof schema.elections.$inferSelect) => Promise<T>;
-const writeElection = <T>(kind: LiveKind, orgId: string, electionId: string, fn: ElectionWrite<T>) =>
-  db.transaction(async (tx) => {
-    const e = await lockElection(tx, electionId, "update", orgId);
-    const result = await fn(tx, e);
-    await notifyElection(tx, e.id, kind);
+type ElectionWrite<T> = (w: OrgWrite, e: typeof schema.elections.$inferSelect) => Promise<T>;
+const writeElection = <T>(kind: LiveKind, actor: Actor, electionId: string, fn: ElectionWrite<T>) =>
+  orgWrite(actor, async (w) => {
+    const e = await lockElection(w.tx, electionId, "update", w.orgId);
+    const result = await fn(w, e);
+    await notifyElection(w.tx, e.id, kind);
     return result;
   });
 // Muda o que o celular mostra (etapa, presença, elegíveis, nomes): avisa todas as telas.
-const withElection = <T>(orgId: string, electionId: string, fn: ElectionWrite<T>) => writeElection("stage", orgId, electionId, fn);
+const withElection = <T>(actor: Actor, electionId: string, fn: ElectionWrite<T>) => writeElection("stage", actor, electionId, fn);
 // Só a mesa e o telão veem (aceites, cargos novos, lista antes de começar, Diretoria): os celulares não são acordados.
-const withElectionBoardOnly = <T>(orgId: string, electionId: string, fn: ElectionWrite<T>) => writeElection("progress", orgId, electionId, fn);
+const withElectionBoardOnly = <T>(actor: Actor, electionId: string, fn: ElectionWrite<T>) => writeElection("progress", actor, electionId, fn);
 
 export const electionRoutes = new Hono<TenantEnv>()
   // ---------- Eleições ----------
@@ -176,8 +176,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/", zValidator("json", electionCreateSchema), async (c) => {
     const { orgId, mandate } = c.var;
     const { name, referenceDate, copyFrom } = c.req.valid("json");
-    const id = await db.transaction(async (tx) => {
+    const id = await orgWrite(c.var, async ({ tx, audit }) => {
       const [e] = await tx.insert(schema.elections).values({ organizationId: orgId, name, referenceDate }).returning();
+      await audit({ entity: "election", entityId: e!.id, action: "create", after: e });
       let offices: { name: string; position: number; rule: "absolute" | "simple"; maxNominations: number; mandateRole: (typeof mandateRoles)[number] | null }[];
       if (copyFrom) {
         const [base] = await tx.select().from(schema.elections).where(and(eq(schema.elections.id, copyFrom), eq(schema.elections.organizationId, orgId)));
@@ -203,9 +204,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .patch("/:id", zValidator("param", idParam), zValidator("json", electionUpdateSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const input = c.req.valid("json");
-    const result = await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
+    const result = await withElection(c.var, c.req.valid("param").id, async ({ tx }, e) => {
       if (input.name && input.name !== e.name) {
         await tx.update(schema.elections).set({ name: input.name }).where(eq(schema.elections.id, e.id));
         await logEvent(tx, e, "registry", `Renomeou a eleição de "${e.name}" para "${input.name}"`, mandate.userId);
@@ -224,18 +225,17 @@ export const electionRoutes = new Hono<TenantEnv>()
   // Só antes de começar: depois, a eleição faz parte do histórico.
   .delete("/:id", zValidator("param", idParam), async (c) => {
     // Avisa todas as telas: o celular de quem tinha código desta eleição precisa sair da tela de espera.
-    const { orgId, mandate } = c.var;
-    await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
+    await withElection(c.var, c.req.valid("param").id, async ({ tx, audit }, e) => {
       if (await anyOfficeStarted(tx, e)) throw notice("A votação desta eleição já começou, por isso ela não pode ser excluída.");
       await tx.delete(schema.elections).where(eq(schema.elections.id, e.id));
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "election", entityId: e.id, action: "delete", before: e });
+      await audit({ entity: "election", entityId: e.id, action: "delete", before: e });
     });
     return c.json({ ok: true });
   })
 
   .post("/:id/sync", zValidator("param", idParam), async (c) => {
-    const { orgId, mandate } = c.var;
-    const result = await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
+    const { mandate } = c.var;
+    const result = await withElectionBoardOnly(c.var, c.req.valid("param").id, async ({ tx }, e) => {
       if (await anyOfficeStarted(tx, e)) throw notice("A votação já começou: inclua novos eleitores um a um.");
       return syncVoters(tx, e, mandate.userId);
     });
@@ -266,7 +266,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   // Lista com código e situação, mais as pessoas do cadastro que podem ser incluídas.
   .get("/:id/voters", zValidator("param", idParam), async (c) => {
     const { orgId } = c.var;
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const [e] = await tx.select().from(schema.elections).where(and(eq(schema.elections.id, c.req.valid("param").id), eq(schema.elections.organizationId, orgId)));
       if (!e) return null;
       const [voters, people, active, part] = await Promise.all([
@@ -294,7 +294,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/voters", zValidator("param", idParam), zValidator("json", z.object({ personId: z.uuid() })), async (c) => {
     const { orgId, mandate } = c.var;
     const { personId } = c.req.valid("json");
-    await withElection(orgId, c.req.valid("param").id, async (tx, e) => {
+    await withElection(c.var, c.req.valid("param").id, async ({ tx }, e) => {
       const [person] = await tx.select().from(schema.people).where(and(eq(schema.people.id, personId), eq(schema.people.organizationId, orgId)));
       if (!person) throw notice("Pessoa não encontrada", 404);
       const [code] = await newVoterCodes(tx, 1);
@@ -311,10 +311,10 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .patch("/:id/voters/:voterId", zValidator("param", voterParam), zValidator("json", electionVoterUpdateSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, voterId } = c.req.valid("param");
     const input = c.req.valid("json");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const v = await voterOf(tx, e.id, voterId);
       if (input.present !== undefined && input.present !== v.present) {
         await tx.update(schema.electionVoters).set({ present: input.present }).where(eq(schema.electionVoters.id, v.id));
@@ -329,9 +329,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .delete("/:id/voters/:voterId", zValidator("param", voterParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, voterId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const v = await voterOf(tx, e.id, voterId);
       if ((await participants(tx, e.id)).has(v.id))
         throw notice(`${v.name} já participou de indicações ou votações e não pode ser removido(a). Use "Pode ser votado = Não".`);
@@ -345,7 +345,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/offices", zValidator("param", idParam), zValidator("json", electionOfficeSchema), async (c) => {
     const { orgId, mandate } = c.var;
     const input = c.req.valid("json");
-    await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
+    await withElectionBoardOnly(c.var, c.req.valid("param").id, async ({ tx }, e) => {
       const [last] = await tx.select({ p: max(schema.electionOffices.position) }).from(schema.electionOffices).where(eq(schema.electionOffices.electionId, e.id));
       try {
         await tx.insert(schema.electionOffices).values({ ...input, mandateRole: input.mandateRole ?? null, organizationId: orgId, electionId: e.id, position: input.position ?? (last?.p ?? 0) + 1 });
@@ -360,10 +360,10 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // Regra e indicações só mudam antes de começar, para não alterar resultados já apurados.
   .patch("/:id/offices/:officeId", zValidator("param", officeParam), zValidator("json", electionOfficeSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
     const input = c.req.valid("json");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { o } = await officeFlow(tx, e, officeId);
       const started = o.started;
       const next = {
@@ -387,9 +387,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .delete("/:id/offices/:officeId", zValidator("param", officeParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElectionBoardOnly(orgId, id, async (tx, e) => {
+    await withElectionBoardOnly(c.var, id, async ({ tx }, e) => {
       const { o } = await officeFlow(tx, e, officeId);
       must(o.workflow.remove);
       await tx.delete(schema.electionOffices).where(eq(schema.electionOffices.id, o.id));
@@ -400,9 +400,9 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // ---------- Condução ----------
   .post("/:id/offices/:officeId/nominations/open", zValidator("param", officeParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { o } = await officeFlow(tx, e, officeId);
       must(o.workflow.openNominations);
       await tx.update(schema.electionOffices).set({ nominationStatus: "open" }).where(eq(schema.electionOffices.id, o.id));
@@ -412,9 +412,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .post("/:id/offices/:officeId/nominations/close", zValidator("param", officeParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { s, o } = await officeFlow(tx, e, officeId);
       must(o.workflow.closeNominations);
       await tx.update(schema.electionOffices).set({ nominationStatus: "closed" }).where(eq(schema.electionOffices.id, o.id));
@@ -432,7 +432,7 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/offices/:officeId/rounds", zValidator("param", officeParam), async (c) => {
     const { orgId, mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { s, o } = await officeFlow(tx, e, officeId);
       const { number, candidates: ids } = must(o.workflow.openRound);
       // Sem etapa de indicação, no 1º escrutínio todos os elegíveis ficam como quem aceitou.
@@ -453,9 +453,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .post("/:id/rounds/:roundId/close", zValidator("param", roundParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, roundId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { offices } = (await electionState(e.id, e.organizationId, tx))!;
       const o = offices.find((x) => x.workflow.closeRound.ok && x.workflow.closeRound.roundId === roundId);
       if (!o) throw notice("Escrutínio não está aberto");
@@ -471,9 +471,9 @@ export const electionRoutes = new Hono<TenantEnv>()
   })
 
   .post("/:id/offices/:officeId/elect", zValidator("param", officeParam), zValidator("json", voterBody), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { s, o } = await officeFlow(tx, e, officeId);
       const v = await voterOf(tx, e.id, c.req.valid("json").voterId);
       const problem = electProblem(o, s, v);
@@ -486,10 +486,10 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // Aceite do indicado; vale para o próximo escrutínio.
   .put("/:id/offices/:officeId/candidacies/:voterId", zValidator("param", officeParam.extend({ voterId: z.uuid() })), zValidator("json", z.object({ status: z.enum(["pending", "accepted", "declined"]) })), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId, voterId } = c.req.valid("param");
     const { status } = c.req.valid("json");
-    await withElectionBoardOnly(orgId, id, async (tx, e) => {
+    await withElectionBoardOnly(c.var, id, async ({ tx }, e) => {
       const { o } = await officeFlow(tx, e, officeId);
       const v = await voterOf(tx, e.id, voterId);
       must(o.workflow.setCandidacy);
@@ -506,9 +506,9 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // Inclusão manual (ex.: quem não foi indicado ou mudou de ideia e aceitou concorrer).
   .post("/:id/offices/:officeId/candidates", zValidator("param", officeParam), zValidator("json", voterBody), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElectionBoardOnly(orgId, id, async (tx, e) => {
+    await withElectionBoardOnly(c.var, id, async ({ tx }, e) => {
       const { s, o } = await officeFlow(tx, e, officeId);
       const v = await voterOf(tx, e.id, c.req.valid("json").voterId);
       const problem = includeProblem(o, s, v.id);
@@ -524,9 +524,9 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // Apaga escrutínios, votos, candidaturas, indicações e eleito SÓ deste cargo; os demais ficam intactos.
   .post("/:id/offices/:officeId/reset", zValidator("param", officeParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { mandate } = c.var;
     const { id, officeId } = c.req.valid("param");
-    await withElection(orgId, id, async (tx, e) => {
+    await withElection(c.var, id, async ({ tx }, e) => {
       const { o } = await officeFlow(tx, e, officeId);
       must(o.workflow.reset);
       await tx.delete(schema.electionRounds).where(eq(schema.electionRounds.officeId, o.id));
@@ -540,7 +540,7 @@ export const electionRoutes = new Hono<TenantEnv>()
 
   // ---------- Lançar os eleitos na Diretoria ----------
   .get("/:id/board", zValidator("param", idParam), zValidator("query", yearQuery), async (c) => {
-    const rows = await db.transaction(async (tx) => {
+    const rows = await orgWrite(c.var, async ({ tx, audit }) => {
       const [e] = await tx.select().from(schema.elections).where(and(eq(schema.elections.id, c.req.valid("param").id), eq(schema.elections.organizationId, c.var.orgId)));
       if (!e) throw notice("Eleição não encontrada", 404);
       return boardPreview(tx, e, c.req.valid("query").year);
@@ -552,13 +552,14 @@ export const electionRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { year } = c.req.valid("json");
     if (!allowedYear(year)) throw notice("Só é possível lançar na diretoria do ano atual ou do próximo.", 400);
-    const added = await withElectionBoardOnly(orgId, c.req.valid("param").id, async (tx, e) => {
+    const added = await withElectionBoardOnly(c.var, c.req.valid("param").id, async (w, e) => {
+      const { tx } = w;
       // Trava a diretoria do ano: dois cliques ao mesmo tempo não criam dois presidentes.
       await tx.select().from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
       const ok = (await boardPreview(tx, e, year)).filter((r) => r.status === "ok");
       const users = ok.length ? await tx.select().from(schema.authUsers).where(inArray(schema.authUsers.id, ok.map((r) => r.userId!))) : [];
       for (const r of ok) {
-        const result = await addMandate(tx, { orgId, byUserId: mandate.userId, user: users.find((u) => u.id === r.userId)!, role: r.role, year });
+        const result = await addMandate(w, { user: users.find((u) => u.id === r.userId)!, role: r.role, year });
         if ("error" in result) throw notice(`${r.name} já está na diretoria de ${year}`);
       }
       if (ok.length) await logEvent(tx, e, "registry", `Lançou na diretoria de ${year}: ${ok.map((r) => `${r.office} ${r.name}`).join(", ")}`, mandate.userId);

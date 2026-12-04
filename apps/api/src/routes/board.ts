@@ -1,11 +1,10 @@
 import { schema } from "@sm/db";
 import { boardMemberSchema, mandateRoles, roleLabels, type MandateRole } from "@sm/shared";
-import type { Tx } from "../elections";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite, type OrgWrite } from "../org-write";
 import { db } from "../db";
 import { isNoEmail } from "../passwords";
 import { boardInviteMail, sendMail } from "../mailer";
@@ -22,17 +21,16 @@ export const allowedYear = (year: number) => {
 
 // Inclui o mandato com registro no histórico. Usado aqui e ao lançar os eleitos de uma eleição.
 export async function addMandate(
-  tx: Tx,
-  input: { orgId: string; byUserId: string; user: { id: string; email: string }; role: MandateRole; year: number },
+  { tx, orgId, audit }: OrgWrite,
+  { user, role, year }: { user: { id: string; email: string }; role: MandateRole; year: number },
 ) {
-  const { orgId, user, role, year } = input;
   const [existing] = await tx
     .select()
     .from(schema.mandates)
     .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, user.id), eq(schema.mandates.year, year)));
   if (existing) return { error: "already_in_board" as const };
   const [created] = await tx.insert(schema.mandates).values({ organizationId: orgId, userId: user.id, role, year }).returning();
-  await audit(tx, { organizationId: orgId, userId: input.byUserId, entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
+  await audit({ entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
   return created!;
 }
 
@@ -59,11 +57,12 @@ export const boardRoutes = new Hono<TenantEnv>()
   })
 
   .post("/", zValidator("json", boardMemberSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { personId, email, role, year } = c.req.valid("json");
     if (!allowedYear(year)) return c.json({ error: "invalid_year" }, 400);
 
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async (w) => {
+      const { tx } = w;
       let user: typeof schema.authUsers.$inferSelect | undefined;
       if (personId) {
         // Pessoa do cadastro: precisa ter o acesso gerado na ficha dela.
@@ -78,7 +77,7 @@ export const boardRoutes = new Hono<TenantEnv>()
       }
       if (!user) return { error: "not_found" as const };
 
-      const created = await addMandate(tx, { orgId, byUserId: mandate.userId, user, role, year });
+      const created = await addMandate(w, { user, role, year });
       if ("error" in created) return created;
       const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId));
       return { mandate: created, orgName: org!.name };
@@ -100,13 +99,13 @@ export const boardRoutes = new Hono<TenantEnv>()
     const { id } = c.req.valid("param");
     // Evita a sociedade ficar sem ninguém para administrar a diretoria.
     if (id === mandate.id) return c.json({ error: "cannot_remove_self" }, 409);
-    const removed = await db.transaction(async (tx) => {
+    const removed = await orgWrite(c.var, async ({ tx, audit }) => {
       const [before] = await tx
         .delete(schema.mandates)
         .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.id, id)))
         .returning();
       if (!before) return false;
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "mandate", entityId: id, action: "delete", before });
+      await audit({ entity: "mandate", entityId: id, action: "delete", before });
       return true;
     });
     return removed ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
@@ -114,17 +113,17 @@ export const boardRoutes = new Hono<TenantEnv>()
 
   // Trocar o cargo: qualquer membro da diretoria pode, inclusive o próprio (o cargo não muda o que cada um pode fazer).
   .patch("/:id", zValidator("param", idParam), zValidator("json", z.object({ role: z.enum(mandateRoles) })), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { id } = c.req.valid("param");
     const { role } = c.req.valid("json");
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const where = and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.id, id));
       const [before] = await tx.select().from(schema.mandates).where(where);
       if (!before) return { error: "not_found" as const };
       // Como incluir e remover: só a diretoria do ano atual e a eleita; as anteriores ficam para consulta.
       if (!allowedYear(before.year)) return { error: "invalid_year" as const };
       const [after] = await tx.update(schema.mandates).set({ role }).where(where).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "mandate", entityId: id, action: "update", before, after });
+      await audit({ entity: "mandate", entityId: id, action: "update", before, after });
       return { mandate: after! };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 400);

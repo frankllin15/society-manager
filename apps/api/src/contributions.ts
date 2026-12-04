@@ -109,7 +109,7 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
   const multiYear = years.length > 1;
   const label = (m: number, y: number) => periodLabel(m, multiYear ? y : undefined);
 
-  return withEntries(actor, async (entries, tx) => {
+  return withEntries(actor, async (entries, { tx }) => {
     const people = await tx
       .select({ id: schema.people.id, fullName: schema.people.fullName })
       .from(schema.people)

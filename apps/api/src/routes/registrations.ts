@@ -4,21 +4,19 @@ import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite, type Actor } from "../org-write";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 
 const idParam = z.object({ id: z.uuid() });
 const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
 
-async function setToken(orgId: string, userId: string, token: string | null) {
-  await db.transaction(async (tx) => {
+async function setToken(actor: Actor, token: string | null) {
+  await orgWrite(actor, async ({ tx, orgId, audit }) => {
     const [before] = await tx.select().from(schema.organizations).where(eq(schema.organizations.id, orgId));
     await tx.update(schema.organizations).set({ registrationToken: token, updatedAt: new Date() }).where(eq(schema.organizations.id, orgId));
     // O segredo não vai para o histórico: só se o link foi trocado ou desativado.
-    await audit(tx, {
-      organizationId: orgId,
-      userId,
+    await audit({
       entity: "registration_link",
       entityId: orgId,
       action: "update",
@@ -59,12 +57,12 @@ export const registrationRoutes = new Hono<TenantEnv>()
 
   .post("/link", async (c) => {
     const token = newToken();
-    await setToken(c.var.orgId, c.var.mandate.userId, token);
+    await setToken(c.var, token);
     return c.json({ token }, 201);
   })
 
   .delete("/link", async (c) => {
-    await setToken(c.var.orgId, c.var.mandate.userId, null);
+    await setToken(c.var, null);
     return c.json({ ok: true });
   })
 
@@ -72,7 +70,7 @@ export const registrationRoutes = new Hono<TenantEnv>()
     const { orgId, mandate } = c.var;
     const { id } = c.req.valid("param");
     const { personId } = c.req.valid("json");
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const [request] = await tx
         .select()
         .from(schema.registrationRequests)
@@ -88,10 +86,10 @@ export const registrationRoutes = new Hono<TenantEnv>()
         // A ficha só preenche ou corrige o que veio preenchido; campo em branco não apaga o cadastro.
         const changes = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== null && v !== undefined));
         [person] = (await tx.update(schema.people).set({ ...changes, updatedAt: new Date() }).where(where).returning()) as [typeof person];
-        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: person.id, action: "update", before, after: { ...person, source: "registration" } });
+        await audit({ entity: "person", entityId: person.id, action: "update", before, after: { ...person, source: "registration" } });
       } else {
         [person] = (await tx.insert(schema.people).values({ ...data, organizationId: orgId }).returning()) as [typeof person];
-        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: person.id, action: "create", after: { ...person, source: "registration" } });
+        await audit({ entity: "person", entityId: person.id, action: "create", after: { ...person, source: "registration" } });
       }
       await tx
         .update(schema.registrationRequests)

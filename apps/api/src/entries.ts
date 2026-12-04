@@ -11,14 +11,13 @@ import {
 } from "@sm/shared";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { audit } from "./audit";
 import { closedMonthAmong } from "./closings";
-import { db } from "./db";
+import { type Tx } from "./db";
+import { orgWrite, type Actor, type OrgWrite } from "./org-write";
 
 // Único lugar que grava lançamentos (o último teste de entries.test.ts garante). Toda gravação passa por withEntries:
 // trava a sociedade, confere mês fechado, referências e origem, e registra no histórico, tudo na mesma transação.
 
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Entry = typeof schema.entries.$inferSelect;
 
 const errorStatus = {
@@ -50,26 +49,21 @@ export async function lockOrganization(tx: Tx, orgId: string) {
   await tx.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
 }
 
-interface Actor {
-  orgId: string;
-  mandate: { userId: string };
-}
-
-/** Abre a transação com a sociedade travada; recebe c.var das rotas. */
-export function withEntries<T>(actor: Actor, fn: (entries: Entries, tx: Tx) => Promise<T>): Promise<T> {
-  return db.transaction(async (tx) => {
-    await lockOrganization(tx, actor.orgId);
-    return fn(entriesOf(tx, actor.orgId, actor.mandate.userId), tx);
+/** Abre a escrita com a sociedade travada; recebe c.var das rotas. */
+export function withEntries<T>(actor: Actor, fn: (entries: Entries, w: OrgWrite) => Promise<T>): Promise<T> {
+  return orgWrite(actor, async (w) => {
+    await lockOrganization(w.tx, w.orgId);
+    return fn(entriesOf(w), w);
   });
 }
 
 export type Entries = ReturnType<typeof entriesOf>;
 type Link = "grantId" | "activityId" | "personId";
 
-function entriesOf(tx: Tx, orgId: string, userId: string) {
+function entriesOf({ tx, orgId, audit }: OrgWrite) {
   const T = schema.entries;
   const log = (entityId: string, action: "create" | "update" | "delete", before: unknown, after: unknown) =>
-    audit(tx, { organizationId: orgId, userId, entity: "entry", entityId, action, before, after });
+    audit({ entity: "entry", entityId, action, before, after });
 
   // O fechamento só vale para lançamentos vivos: os excluídos já saíram do Caixa.
   async function assertOpen(dates: (string | undefined)[]) {

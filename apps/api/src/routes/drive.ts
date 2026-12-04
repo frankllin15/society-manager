@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite } from "../org-write";
 import { db } from "../db";
 import { connectDrive, driveAuthUrl, driveConfigured, driveRedirectUri, encryptToken, forgetAccessToken, readState, signState } from "../drive";
 import type { ResolveUserId, TenantEnv } from "../tenancy";
@@ -30,13 +30,13 @@ export const driveRoutes = new Hono<TenantEnv>()
   })
 
   .patch("/", zValidator("json", z.object({ uploadToDrive: z.boolean() })), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { uploadToDrive } = c.req.valid("json");
-    const updated = await db.transaction(async (tx) => {
+    const updated = await orgWrite(c.var, async ({ tx, audit }) => {
       const [before] = await tx.select().from(schema.driveConnections).where(connectionWhere(orgId));
       if (!before) return null;
       const [after] = await tx.update(schema.driveConnections).set({ uploadToDrive, updatedAt: new Date() }).where(connectionWhere(orgId)).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "drive_connection", entityId: orgId, action: "update", before: shown(before), after: shown(after!) });
+      await audit({ entity: "drive_connection", entityId: orgId, action: "update", before: shown(before), after: shown(after!) });
       return after!;
     });
     if (!updated) return c.json({ error: "not_found" }, 404);
@@ -69,7 +69,8 @@ export function driveCallbackRoutes(resolveUserId: ResolveUserId) {
       return c.redirect(back(state.orgId, "erro"));
     }
 
-    await db.transaction(async (tx) => {
+    // Volta do Google: fora do /orgs, quem escreve vem do state assinado.
+    await orgWrite({ orgId: state.orgId, mandate: { userId } }, async ({ tx, audit }) => {
       const [before] = await tx.select().from(schema.driveConnections).where(connectionWhere(state.orgId));
       const values = { ...connected, refreshToken: encryptToken(connected.refreshToken), uploadToDrive: true, connectedBy: userId, updatedAt: new Date() };
       const [after] = await tx
@@ -77,9 +78,7 @@ export function driveCallbackRoutes(resolveUserId: ResolveUserId) {
         .values({ organizationId: state.orgId, ...values })
         .onConflictDoUpdate({ target: schema.driveConnections.organizationId, set: values })
         .returning();
-      await audit(tx, {
-        organizationId: state.orgId,
-        userId,
+      await audit({
         entity: "drive_connection",
         entityId: state.orgId,
         action: before ? "update" : "create",

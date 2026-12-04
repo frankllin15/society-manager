@@ -5,9 +5,8 @@ import { electionPhase, officeWorkflow, tally, voterCodeAlphabet } from "@sm/sha
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { randomInt } from "node:crypto";
-import { db } from "./db";
+import { db, type Tx } from "./db";
 
-export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Q = Tx | Db;
 type EventKind = (typeof schema.electionEventKind.enumValues)[number];
 

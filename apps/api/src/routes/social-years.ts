@@ -4,7 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, count, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite } from "../org-write";
 import { db } from "../db";
 import type { TenantEnv } from "../tenancy";
 
@@ -27,9 +27,9 @@ export const socialYearRoutes = new Hono<TenantEnv>()
     async (c) => {
       const { year } = c.req.valid("param");
       const input = c.req.valid("json");
-      const { orgId, mandate } = c.var;
+      const { orgId } = c.var;
 
-      const saved = await db.transaction(async (tx) => {
+      const saved = await orgWrite(c.var, async ({ tx, audit }) => {
         const where = and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year));
         const [before] = await tx.select().from(schema.socialYears).where(where);
         // Pagamentos do modelo antigo sumiriam da grade do novo: é preciso desfazê-los antes de trocar.
@@ -43,9 +43,7 @@ export const socialYearRoutes = new Hono<TenantEnv>()
         const [row] = before
           ? await tx.update(schema.socialYears).set({ ...input, updatedAt: new Date() }).where(where).returning()
           : await tx.insert(schema.socialYears).values({ ...input, organizationId: orgId, year }).returning();
-        await audit(tx, {
-          organizationId: orgId,
-          userId: mandate.userId,
+        await audit({
           entity: "social_year",
           entityId: row!.id,
           action: before ? "update" : "create",

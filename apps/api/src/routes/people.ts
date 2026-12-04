@@ -4,10 +4,10 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
+import { orgWrite, type OrgWrite } from "../org-write";
 import { setPassword } from "../auth";
 import { isNoEmail, noEmailFor, readablePassword, usernameFromName } from "../passwords";
-import { db } from "../db";
+import { db, type Tx } from "../db";
 import { withEntries } from "../entries";
 import type { TenantEnv } from "../tenancy";
 
@@ -23,10 +23,9 @@ const personWhere = (orgId: string, id: string) =>
 /** Dias que a senha provisória vale; depois disso a diretoria gera outra. */
 export const tempPasswordDays = 7;
 
-type Tx0 = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Login livre a partir do sugerido: ana.souza, ana.souza2, ana.souza3... */
-async function freeUsername(tx: Tx0, base: string) {
+async function freeUsername(tx: Tx, base: string) {
   const taken = new Set(
     (await tx.select({ username: schema.authUsers.username }).from(schema.authUsers).where(sql`${schema.authUsers.username} like ${`${base}%`}`)).map((u) => u.username),
   );
@@ -67,8 +66,8 @@ async function membershipsOf(orgId: string, personId: string) {
 export const peopleRoutes = new Hono<TenantEnv>()
   // Importação em lote: tudo ou nada; quem já existe (mesmo nome, ignorando acento e maiúscula) é pulado.
   .post("/import", zValidator("json", importSchema), async (c) => {
-    const { orgId, mandate } = c.var;
-    const result = await db.transaction(async (tx) => {
+    const { orgId } = c.var;
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const existing = await tx.select({ fullName: schema.people.fullName }).from(schema.people).where(eq(schema.people.organizationId, orgId));
       const taken = new Set(existing.map((p) => nameKey(p.fullName)));
       const created: string[] = [];
@@ -87,9 +86,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
               .values({ organizationId: orgId, personId: person!.id, type: membership.type, enrolledAt: membership.date })
               .returning()
           : [];
-        await audit(tx, {
-          organizationId: orgId,
-          userId: mandate.userId,
+        await audit({
           entity: "person",
           entityId: person!.id,
           action: "create",
@@ -128,9 +125,9 @@ export const peopleRoutes = new Hono<TenantEnv>()
   // Remover o cadastro (ex.: pessoa cadastrada duas vezes). Quem tem lançamento ou contribuição no Caixa fica:
   // apagar quebraria o histórico financeiro. Nesse caso, o certo é desarrolar.
   .delete("/:id", zValidator("param", idParam), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { id } = c.req.valid("param");
-    const result = await withEntries(c.var, async (entries, tx) => {
+    const result = await withEntries(c.var, async (entries, { tx, audit }) => {
       const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
       if (!person) return { error: "not_found" as const };
       // Só contam os lançamentos que ainda estão no Caixa; os excluídos ficam guardados só para o histórico.
@@ -144,7 +141,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
       // O que é só desta pessoa sai junto; a ficha recebida que a criou continua, sem a ligação.
       const memberships = await tx.delete(schema.memberships).where(and(eq(schema.memberships.organizationId, orgId), eq(schema.memberships.personId, id))).returning();
       for (const m of memberships) {
-        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: m.id, action: "delete", before: m });
+        await audit({ entity: "membership", entityId: m.id, action: "delete", before: m });
       }
       await tx.delete(schema.activityAttendance).where(and(eq(schema.activityAttendance.organizationId, orgId), eq(schema.activityAttendance.personId, id)));
       await tx.delete(schema.personDonations).where(and(eq(schema.personDonations.organizationId, orgId), eq(schema.personDonations.personId, id)));
@@ -152,7 +149,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
       await entries.unlink("personId", id);
       await tx.update(schema.registrationRequests).set({ personId: null }).where(and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.personId, id)));
       await tx.delete(schema.people).where(eq(schema.people.id, id));
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: id, action: "delete", before: person });
+      await audit({ entity: "person", entityId: id, action: "delete", before: person });
       return { ok: true as const };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
@@ -163,7 +160,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
   .post("/:id/access", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
     const { id } = c.req.valid("param");
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
       if (!person) return { error: "not_found" as const };
       // A própria senha se troca em "Trocar minha senha", que pede a senha atual.
@@ -210,9 +207,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
       // Redefinir derruba as sessões abertas: quem estava usando a senha antiga precisa entrar de novo.
       await tx.delete(schema.authSessions).where(eq(schema.authSessions.userId, userId));
       const reset = person.userId !== null;
-      await audit(tx, {
-        organizationId: orgId,
-        userId: mandate.userId,
+      await audit({
         entity: "person_access",
         entityId: person.id,
         action: reset ? "update" : "create",
@@ -225,17 +220,17 @@ export const peopleRoutes = new Hono<TenantEnv>()
   })
 
   .post("/", zValidator("json", createSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { membership, ...input } = c.req.valid("json");
-    const person = await db.transaction(async (tx) => {
+    const person = await orgWrite(c.var, async ({ tx, audit }) => {
       const [person] = await tx.insert(schema.people).values({ ...input, organizationId: orgId }).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: person!.id, action: "create", after: person });
+      await audit({ entity: "person", entityId: person!.id, action: "create", after: person });
       if (membership) {
         const [m] = await tx
           .insert(schema.memberships)
           .values({ organizationId: orgId, personId: person!.id, type: membership.type, enrolledAt: membership.date })
           .returning();
-        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: m!.id, action: "create", after: m });
+        await audit({ entity: "membership", entityId: m!.id, action: "create", after: m });
       }
       return person!;
     });
@@ -243,13 +238,13 @@ export const peopleRoutes = new Hono<TenantEnv>()
   })
 
   .patch("/:id", zValidator("param", idParam), zValidator("json", personSchema.partial()), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const where = personWhere(orgId, c.req.valid("param").id);
-    const person = await db.transaction(async (tx) => {
+    const person = await orgWrite(c.var, async ({ tx, audit }) => {
       const [before] = await tx.select().from(schema.people).where(where);
       if (!before) return null;
       const [row] = await tx.update(schema.people).set({ ...c.req.valid("json"), updatedAt: new Date() }).where(where).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person", entityId: row!.id, action: "update", before, after: row });
+      await audit({ entity: "person", entityId: row!.id, action: "update", before, after: row });
       return row!;
     });
     return person ? c.json(person) : c.json({ error: "not_found" }, 404);
@@ -257,10 +252,10 @@ export const peopleRoutes = new Hono<TenantEnv>()
 
   // Arrolar ou mudar de tipo: encerra o vínculo aberto na data e abre um novo, mantendo o histórico.
   .post("/:id/memberships", zValidator("param", idParam), zValidator("json", membershipChangeSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { id } = c.req.valid("param");
     const { type, date } = c.req.valid("json");
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const [person] = await tx.select().from(schema.people).where(personWhere(orgId, id));
       if (!person) return { error: "not_found" as const };
       const history = await tx
@@ -279,15 +274,15 @@ export const peopleRoutes = new Hono<TenantEnv>()
           .set({ type, updatedAt: new Date() })
           .where(eq(schema.memberships.id, open.id))
           .returning();
-        await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: open.id, action: "update", before: open, after: fixed });
+        await audit({ entity: "membership", entityId: open.id, action: "update", before: open, after: fixed });
         return { membership: fixed! };
       }
-      if (open) await closeMembership(tx, open, date, orgId, mandate.userId);
+      if (open) await closeMembership({ tx, audit }, open, date);
       const [created] = await tx
         .insert(schema.memberships)
         .values({ organizationId: orgId, personId: id, type, enrolledAt: date })
         .returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "membership", entityId: created!.id, action: "create", after: created });
+      await audit({ entity: "membership", entityId: created!.id, action: "create", after: created });
       return { membership: created! };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
@@ -295,10 +290,10 @@ export const peopleRoutes = new Hono<TenantEnv>()
   })
 
   .post("/:id/memberships/leave", zValidator("param", idParam), zValidator("json", membershipLeaveSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { id } = c.req.valid("param");
     const { date } = c.req.valid("json");
-    const result = await db.transaction(async (tx) => {
+    const result = await orgWrite(c.var, async ({ tx, audit }) => {
       const history = await tx
         .select()
         .from(schema.memberships)
@@ -306,7 +301,7 @@ export const peopleRoutes = new Hono<TenantEnv>()
       const open = openMembership(history);
       if (!open) return { error: "not_found" as const };
       if (date <= open.enrolledAt) return { error: "membership_date_conflict" as const };
-      return { membership: await closeMembership(tx, open, date, orgId, mandate.userId) };
+      return { membership: await closeMembership({ tx, audit }, open, date) };
     });
     if ("error" in result) return c.json({ error: result.error }, result.error === "not_found" ? 404 : 409);
     return c.json(result.membership);
@@ -323,10 +318,10 @@ export const peopleRoutes = new Hono<TenantEnv>()
   })
 
   .put("/:id/donations/:year", zValidator("param", donationParam), zValidator("json", personDonationSchema), async (c) => {
-    const { orgId, mandate } = c.var;
+    const { orgId } = c.var;
     const { id, year } = c.req.valid("param");
     const input = c.req.valid("json");
-    const saved = await db.transaction(async (tx) => {
+    const saved = await orgWrite(c.var, async ({ tx, audit }) => {
       const [person] = await tx.select({ id: schema.people.id }).from(schema.people).where(personWhere(orgId, id));
       if (!person) return null;
       const [before] = await tx.select().from(schema.personDonations).where(donationWhere(orgId, id, year));
@@ -334,20 +329,18 @@ export const peopleRoutes = new Hono<TenantEnv>()
       const [row] = before
         ? await tx.update(schema.personDonations).set({ ...values, updatedAt: new Date() }).where(eq(schema.personDonations.id, before.id)).returning()
         : await tx.insert(schema.personDonations).values({ organizationId: orgId, personId: id, year, ...values }).returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "person_donation", entityId: row!.id, action: before ? "update" : "create", before, after: row });
+      await audit({ entity: "person_donation", entityId: row!.id, action: before ? "update" : "create", before, after: row });
       return row!;
     });
     return saved ? c.json({ year, items: saved.items, other: saved.other }) : c.json({ error: "not_found" }, 404);
   });
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function closeMembership(tx: Tx, open: Membership, date: string, orgId: string, userId: string) {
+async function closeMembership({ tx, audit }: Pick<OrgWrite, "tx" | "audit">, open: Membership, date: string) {
   const [closed] = await tx
     .update(schema.memberships)
     .set({ leftAt: date, updatedAt: new Date() })
     .where(eq(schema.memberships.id, open.id))
     .returning();
-  await audit(tx, { organizationId: orgId, userId, entity: "membership", entityId: open.id, action: "update", before: open, after: closed });
+  await audit({ entity: "membership", entityId: open.id, action: "update", before: open, after: closed });
   return closed!;
 }

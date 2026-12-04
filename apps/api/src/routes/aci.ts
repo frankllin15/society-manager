@@ -4,7 +4,6 @@ import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { audit } from "../audit";
 import { cashBook, defaultDate } from "../cash-book";
 import { db } from "../db";
 import { roll } from "../roll";
@@ -87,7 +86,7 @@ export const aciRoutes = new Hono<TenantEnv>()
     const result = calculateFederationDues({ basis, ...base, minimumWage: base.socialYear.minimumWage, rateBps: base.socialYear.duesRateBps });
     if (result.memberCount === 0) return c.json({ error: "aci_no_members" }, 409);
 
-    const created = await withEntries(c.var, async (entries, tx) => {
+    const created = await withEntries(c.var, async (entries, { tx, audit }) => {
       const [existing] = await tx
         .select({ id: schema.aciPayments.id })
         .from(schema.aciPayments)
@@ -118,7 +117,7 @@ export const aciRoutes = new Hono<TenantEnv>()
           createdBy: mandate.userId,
         })
         .returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "aci_payment", entityId: payment!.id, action: "create", after: { ...payment, entry } });
+      await audit({ entity: "aci_payment", entityId: payment!.id, action: "create", after: { ...payment, entry } });
       return { payment: payment! };
     });
     if ("error" in created) return c.json({ error: created.error }, 409);
@@ -128,7 +127,7 @@ export const aciRoutes = new Hono<TenantEnv>()
   // Desfazer: para uma confirmação feita por engano. O lançamento sai do Caixa e a ACI pode ser confirmada de novo.
   .post("/:id/undo", zValidator("param", idParam), async (c) => {
     const { orgId, mandate } = c.var;
-    const result = await withEntries(c.var, async (entries, tx) => {
+    const result = await withEntries(c.var, async (entries, { tx, audit }) => {
       const [payment] = await tx
         .select()
         .from(schema.aciPayments)
@@ -140,7 +139,7 @@ export const aciRoutes = new Hono<TenantEnv>()
         .set({ status: "undone", undoneBy: mandate.userId, undoneAt: new Date() })
         .where(eq(schema.aciPayments.id, payment.id))
         .returning();
-      await audit(tx, { organizationId: orgId, userId: mandate.userId, entity: "aci_payment", entityId: payment.id, action: "update", before: payment, after: { ...undone, entry } });
+      await audit({ entity: "aci_payment", entityId: payment.id, action: "update", before: payment, after: { ...undone, entry } });
       return { payment: undone! };
     });
     if ("error" in result) {

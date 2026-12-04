@@ -1,4 +1,5 @@
 import { schema } from "@sm/db";
+import type { AuditEntity } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -51,7 +52,7 @@ export const historyRoutes = new Hono<TenantEnv>().get("/", zValidator("query", 
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return c.json({
-    rows: page.map(({ cursorAt: _c, ...r }) => ({ ...r, before: r.before as Record<string, unknown> | null, after: r.after as Record<string, unknown> | null })),
+    rows: page.map(({ cursorAt: _c, ...r }) => ({ ...r, entity: r.entity as AuditEntity, before: r.before as Record<string, unknown> | null, after: r.after as Record<string, unknown> | null })),
     nextBefore: rows.length > limit && last ? `${last.cursorAt}|${last.id}` : null,
     names: await referenceNames(c.var.orgId, page),
   });
