@@ -1,6 +1,6 @@
 import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { eq, like } from "drizzle-orm";
+import { eq, ilike, sql } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture, currentYear } from "../platform/test-fixture";
 
@@ -22,7 +22,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await f.cleanup();
-  await db.delete(schema.authUsers).where(like(schema.authUsers.email, `board-${tag}-%`));
+  await db.delete(schema.authUsers).where(ilike(schema.authUsers.email, `board-${tag}-%`));
 });
 
 const url = (o = org) => `/api/orgs/${o}/board`;
@@ -38,6 +38,15 @@ test("president adds someone who never logged in, for this year or the next", as
 
   const list = (await (await f.request(`${url()}?year=${currentYear + 1}`, secretary)).json()) as Member[];
   expect(list.map((m) => [m.email, m.role])).toEqual([[invited("bianca"), "treasurer"]]);
+});
+
+test("an account created with capitals is found by its e-mail, not duplicated", async () => {
+  const id = crypto.randomUUID();
+  await db.insert(schema.authUsers).values({ id, name: "Eva", email: invited("Eva").replace("board-", "Board-") });
+  const res = await add(president, { email: invited("eva"), role: "first_secretary", year: currentYear + 1 });
+  expect(res.status).toBe(201);
+  expect(((await res.json()) as Member & { userId: string }).userId).toBe(id);
+  expect(await db.select().from(schema.authUsers).where(sql`lower(${schema.authUsers.email}) = ${invited("eva")}`)).toHaveLength(1);
 });
 
 test("the same person cannot get two roles in the same year", async () => {

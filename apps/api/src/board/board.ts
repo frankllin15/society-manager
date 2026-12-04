@@ -1,6 +1,6 @@
 import { schema } from "@sm/db";
 import type { BoardMemberInput, MandateRole } from "@sm/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "../platform/db";
 import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 import { isNoEmail } from "../platform/passwords";
@@ -49,7 +49,8 @@ export async function addToBoard(actor: Actor, { personId, email, role, year }: 
       [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.id, person.userId));
     } else {
       // Quem ainda não entrou no sistema ganha o usuário agora; o login por link encontra pelo e-mail.
-      [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.email, email!));
+      // O e-mail chega em minúsculas; a conta pode ter sido criada com maiúsculas.
+      [user] = await tx.select().from(schema.authUsers).where(sql`lower(${schema.authUsers.email}) = ${email!}`);
       user ??= (await tx.insert(schema.authUsers).values({ id: crypto.randomUUID(), name: email!, email: email! }).returning())[0]!;
     }
     if (!user) throw refuse("not_found", 404);
