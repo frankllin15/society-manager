@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
 
@@ -14,7 +14,11 @@ type Report = {
   date: string;
   board: { role: string }[];
   electedBoard: { role: string }[];
-  activities: { title: string; speakers: string[]; attendance: { members: number; nonMembers: number; guests: number; total: number } }[];
+  activities: {
+    title: string;
+    speakers: string[];
+    attendance: { members: number; nonMembers: number; guests: number; total: number };
+  }[];
   statistics: { total: number; byType: Record<string, number>; bySex: Record<string, number> };
   finance: { opening: number; income: number; expense: number; closing: number };
   contributions: { feeModel: string; collected: number };
@@ -34,9 +38,18 @@ beforeAll(async () => {
 
   await f.account(org, { name: "Nubank" });
   await f.yearParams(org, 2026, { minimumWage: 162_100, openingBalance: 19_640 });
-  const ana = (await f.person(org, "Ana Sócia", { sex: "female", birthDate: "2001-10-17", membership: { type: "active", since: "2020-01-01" } })).id;
+  const ana = (
+    await f.person(org, "Ana Sócia", {
+      sex: "female",
+      birthDate: "2001-10-17",
+      membership: { type: "active", since: "2020-01-01" },
+    })
+  ).id;
   await f.person(org, "Bruno Cooperador", { sex: "male", membership: { type: "cooperating", since: "2020-01-01" } });
-  await f.person(org, "Carla Entrou em Novembro", { sex: "female", membership: { type: "active", since: "2026-11-01" } });
+  await f.person(org, "Carla Entrou em Novembro", {
+    sex: "female",
+    membership: { type: "active", since: "2026-11-01" },
+  });
   const visitor = (await f.person(org, "Visitante")).id;
   const [plenaria] = await db
     .insert(schema.activities)
@@ -64,9 +77,16 @@ test("everything is computed on the cut-off date", async () => {
   expect(r.electedBoard.map((b) => b.role)).toEqual(["president"]);
 
   expect(r.activities.map((a) => a.title)).toEqual(["1ª Plenária"]);
-  expect(r.activities[0]).toMatchObject({ speakers: ["Ana Sócia"], attendance: { members: 1, nonMembers: 1, guests: 2, total: 4 } });
+  expect(r.activities[0]).toMatchObject({
+    speakers: ["Ana Sócia"],
+    attendance: { members: 1, nonMembers: 1, guests: 2, total: 4 },
+  });
 
-  expect(r.statistics).toMatchObject({ total: 2, byType: { active: 1, cooperating: 1 }, bySex: { female: 1, male: 1 } });
+  expect(r.statistics).toMatchObject({
+    total: 2,
+    byType: { active: 1, cooperating: 1 },
+    bySex: { female: 1, male: 1 },
+  });
   expect(r.finance).toMatchObject({ opening: 19_640, income: 50_000, expense: 40_000, closing: 29_640 });
   expect(r.aci.confirmed).toBeNull();
   expect(r.aci.simulations?.allActive).toMatchObject({ memberCount: 1, total: 3_200 });
@@ -94,11 +114,21 @@ test("another society cannot read the report", async () => {
 });
 
 test("council grants show their execution up to the cut-off date", async () => {
-  const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2026, purpose: "Eventos", approvedAmount: 300_000 }).returning();
+  const [grant] = await db
+    .insert(schema.councilGrants)
+    .values({ organizationId: org, year: 2026, purpose: "Eventos", approvedAmount: 300_000 })
+    .returning();
   await f.entries(org, [
     { date: "2026-04-01", category: "council_grant", amount: 100_000, description: "Verba", grantId: grant!.id },
     { date: "2026-11-20", category: "purchase", amount: 30_000, description: "Depois do corte", grantId: grant!.id },
   ]);
-  const r = (await (await report()).json()) as Report & { grants: { purpose: string; execution: { received: number; spent: number; toReceive: number } }[] };
-  expect(r.grants).toEqual([expect.objectContaining({ purpose: "Eventos", execution: expect.objectContaining({ received: 100_000, spent: 0, toReceive: 200_000 }) })]);
+  const r = (await (await report()).json()) as Report & {
+    grants: { purpose: string; execution: { received: number; spent: number; toReceive: number } }[];
+  };
+  expect(r.grants).toEqual([
+    expect.objectContaining({
+      purpose: "Eventos",
+      execution: expect.objectContaining({ received: 100_000, spent: 0, toReceive: 200_000 }),
+    }),
+  ]);
 });

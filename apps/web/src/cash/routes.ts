@@ -2,8 +2,8 @@ import { createRoute } from "@tanstack/react-router";
 import { orgRoute } from "../app/routes";
 import { AccountsPage } from "./accounts";
 import { CashPage } from "./cash";
-import { QuickCashPage } from "./quick";
 import { accountsHelp, cashHelp, quickCashHelp } from "./help";
+import { QuickCashPage } from "./quick";
 
 const cashRoute = createRoute({
   getParentRoute: () => orgRoute,
@@ -22,7 +22,8 @@ const quickCashRoute = createRoute({
   path: "/caixa/lancamento-rapido",
   component: QuickCashPage,
   // Atalho da atividade: ?atividade=... já vem com a atividade escolhida.
-  validateSearch: (s: Record<string, unknown>): { atividade?: string } => (typeof s.atividade === "string" ? { atividade: s.atividade } : {}),
+  validateSearch: (s: Record<string, unknown>): { atividade?: string } =>
+    typeof s.atividade === "string" ? { atividade: s.atividade } : {},
   staticData: { help: quickCashHelp },
 });
 

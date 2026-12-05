@@ -1,5 +1,13 @@
 import { schema } from "@sm/db";
-import { calculateFederationDues, cutoffDate, today, duesBases, formatBRL, formatPercent, type DuesBasis } from "@sm/shared";
+import {
+  calculateFederationDues,
+  cutoffDate,
+  type DuesBasis,
+  duesBases,
+  formatBRL,
+  formatPercent,
+  today,
+} from "@sm/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { cashBook } from "../cash/cash-book";
 import { withEntries } from "../cash/entries";
@@ -39,7 +47,9 @@ type AciBase = Awaited<ReturnType<typeof aciBase>>;
 /** Os parâmetros do ano e o valor por base de cálculo; sem Parâmetros do ano, não há simulação. */
 export function aciSimulations(base: AciBase) {
   const params = base.socialYear && { minimumWage: base.socialYear.minimumWage, rateBps: base.socialYear.duesRateBps };
-  const simulations = params ? Object.fromEntries(duesBases.map((basis) => [basis, calculateFederationDues({ basis, ...base, ...params })])) : null;
+  const simulations = params
+    ? Object.fromEntries(duesBases.map((basis) => [basis, calculateFederationDues({ basis, ...base, ...params })]))
+    : null;
   return { params, simulations };
 }
 
@@ -83,22 +93,38 @@ export async function confirmAci(actor: Actor, { year, date, basis, accountId, i
   const base = await aciBase(orgId, year, date);
   const socialYear = base.socialYear;
   if (!socialYear) throw refuse("aci_no_params", 409);
-  const result = calculateFederationDues({ basis, ...base, minimumWage: socialYear.minimumWage, rateBps: socialYear.duesRateBps });
+  const result = calculateFederationDues({
+    basis,
+    ...base,
+    minimumWage: socialYear.minimumWage,
+    rateBps: socialYear.duesRateBps,
+  });
   if (result.memberCount === 0) throw refuse("aci_no_members", 409);
 
   return withEntries(actor, async (entries, { tx, userId, audit }) => {
     const [existing] = await tx
       .select({ id: schema.aciPayments.id })
       .from(schema.aciPayments)
-      .where(and(eq(schema.aciPayments.organizationId, orgId), eq(schema.aciPayments.year, year), eq(schema.aciPayments.status, "confirmed")));
+      .where(
+        and(
+          eq(schema.aciPayments.organizationId, orgId),
+          eq(schema.aciPayments.year, year),
+          eq(schema.aciPayments.status, "confirmed"),
+        ),
+      );
     if (existing) throw refuse("aci_already_confirmed", 409);
 
     const calculated = `${result.memberCount} sócios × ${formatBRL(result.perMember)} (${formatPercent(socialYear.duesRateBps)}% do salário mínimo)`;
     // Valor informado fica no total; o cálculo continua guardado (memberCount × perMember) para comparação.
     const total = informedTotal ?? result.total;
     const description =
-      total === result.total ? `ACI ${year}: ${calculated}` : `ACI ${year}: valor informado ${formatBRL(total)} (calculado: ${calculated} = ${formatBRL(result.total)})`;
-    const entry = await entries.create({ accountId, date, category: "federation_dues", amount: total, description }, "aci");
+      total === result.total
+        ? `ACI ${year}: ${calculated}`
+        : `ACI ${year}: valor informado ${formatBRL(total)} (calculado: ${calculated} = ${formatBRL(result.total)})`;
+    const entry = await entries.create(
+      { accountId, date, category: "federation_dues", amount: total, description },
+      "aci",
+    );
     const [payment] = await tx
       .insert(schema.aciPayments)
       .values({
@@ -126,11 +152,27 @@ export async function undoAci(actor: Actor, id: string) {
     const [payment] = await tx
       .select()
       .from(schema.aciPayments)
-      .where(and(eq(schema.aciPayments.organizationId, orgId), eq(schema.aciPayments.id, id), eq(schema.aciPayments.status, "confirmed")));
+      .where(
+        and(
+          eq(schema.aciPayments.organizationId, orgId),
+          eq(schema.aciPayments.id, id),
+          eq(schema.aciPayments.status, "confirmed"),
+        ),
+      );
     if (!payment) throw refuse("not_found", 404);
     const entry = await entries.remove(payment.entryId, "aci");
-    const [undone] = await tx.update(schema.aciPayments).set({ status: "undone", undoneBy: userId, undoneAt: new Date() }).where(eq(schema.aciPayments.id, payment.id)).returning();
-    await audit({ entity: "aci_payment", entityId: payment.id, action: "update", before: payment, after: { ...undone, entry } });
+    const [undone] = await tx
+      .update(schema.aciPayments)
+      .set({ status: "undone", undoneBy: userId, undoneAt: new Date() })
+      .where(eq(schema.aciPayments.id, payment.id))
+      .returning();
+    await audit({
+      entity: "aci_payment",
+      entityId: payment.id,
+      action: "update",
+      before: payment,
+      after: { ...undone, entry },
+    });
     return undone!;
   });
 }

@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { tally } from "./election";
-import { electProblem, includeProblem, officeWorkflow, type ElectionSnapshot, type OfficeSnapshot } from "./office-workflow";
+import {
+  type ElectionSnapshot,
+  electProblem,
+  includeProblem,
+  type OfficeSnapshot,
+  officeWorkflow,
+} from "./office-workflow";
 
 const people = [
   { id: "ana", name: "Ana" },
@@ -35,18 +41,36 @@ test("without Indicação every Elegível runs in the 1st Escrutínio, except wh
   expect(w.state).toBe("not_started");
   expect(w.next).toEqual({ kind: "round", number: 1, reason: "first" });
   // Quem não declinou passa a contar como aceito.
-  expect(w.openRound).toEqual({ ok: true, number: 1, candidates: ["ana", "caio", "duda"], accept: ["ana", "caio", "duda"] });
+  expect(w.openRound).toEqual({
+    ok: true,
+    number: 1,
+    candidates: ["ana", "caio", "duda"],
+    accept: ["ana", "caio", "duda"],
+  });
 });
 
 test("with Indicação the ballot waits for the nominations to close and takes only who accepted", () => {
   expect(officeWorkflow(office({ maxNominations: 2 }), free).next).toEqual({ kind: "nominations" });
-  const open = officeWorkflow(office({ maxNominations: 2, nominationStatus: "open" }), { ...free, stage: { kind: "nomination", officeId: "pres" } });
+  const open = officeWorkflow(office({ maxNominations: 2, nominationStatus: "open" }), {
+    ...free,
+    stage: { kind: "nomination", officeId: "pres" },
+  });
   expect(open.state).toBe("running");
   expect(open.openRound).toEqual({ ok: false, message: "Há indicações abertas nesta eleição" });
   // Os indicados Elegíveis ficam sem resposta; quem não é Elegível fica de fora.
-  const nominated = officeWorkflow(office({ maxNominations: 2, nominationStatus: "open", nominees: ["bia", "zeca"] }), { ...free, stage: { kind: "nomination", officeId: "pres" } });
+  const nominated = officeWorkflow(office({ maxNominations: 2, nominationStatus: "open", nominees: ["bia", "zeca"] }), {
+    ...free,
+    stage: { kind: "nomination", officeId: "pres" },
+  });
   expect(nominated.closeNominations).toEqual({ ok: true, pending: ["bia"] });
-  const ready = officeWorkflow(office({ maxNominations: 2, nominationStatus: "closed", candidacies: [...accepted("ana", "caio"), { voterId: "bia", status: "pending" }] }), free);
+  const ready = officeWorkflow(
+    office({
+      maxNominations: 2,
+      nominationStatus: "closed",
+      candidacies: [...accepted("ana", "caio"), { voterId: "bia", status: "pending" }],
+    }),
+    free,
+  );
   expect(ready.openRound).toEqual({ ok: true, number: 1, candidates: ["ana", "caio"], accept: [] });
 });
 
@@ -58,7 +82,10 @@ test("only one Etapa is open per election", () => {
 
 test("no majority leads to the next Escrutínio; the 3rd is between the Finalistas who can still take office", () => {
   const two = [closed(1, ["ana", "bia", "caio", "duda"]), closed(2, ["ana", "ana", "bia", "caio", "caio", "duda"])];
-  const o = office({ candidacies: [...accepted("ana", "bia", "duda"), { voterId: "caio", status: "declined" }], rounds: two });
+  const o = office({
+    candidacies: [...accepted("ana", "bia", "duda"), { voterId: "caio", status: "declined" }],
+    rounds: two,
+  });
   const w = officeWorkflow(o, free);
   expect(w.next).toEqual({ kind: "round", number: 3, reason: "no_majority" });
   // Caio empatou em 1º, mas declinou: os Finalistas são Ana e os empatados logo abaixo dela.
@@ -67,13 +94,20 @@ test("no majority leads to the next Escrutínio; the 3rd is between the Finalist
 
 test("the winner by the rule is confirmed; a winner who cannot take office sends the Cargo to a new Escrutínio", () => {
   const won = office({ candidacies: accepted("ana", "bia"), rounds: [closed(1, ["ana", "ana", "bia"])] });
-  expect(officeWorkflow(won, free).next).toEqual({ kind: "elect", round: 1, byRule: true, candidates: [{ id: "ana", name: "Ana" }] });
+  expect(officeWorkflow(won, free).next).toEqual({
+    kind: "elect",
+    round: 1,
+    byRule: true,
+    candidates: [{ id: "ana", name: "Ana" }],
+  });
   expect(electProblem(won, free, { id: "bia", name: "Bia" })).toBe("Pela regra, esta pessoa não venceu o escrutínio");
 
   const declined = { ...won, candidacies: [{ voterId: "ana", status: "declined" as const }, ...accepted("bia")] };
   expect(officeWorkflow(declined, free).next).toEqual({ kind: "round", number: 2, reason: "winner_unavailable" });
   expect(electProblem(declined, free, { id: "ana", name: "Ana" })).toBe("Ana declinou o cargo");
-  expect(electProblem(won, { ...free, eligible: people.slice(1) }, { id: "ana", name: "Ana" })).toMatch(/não está elegível/);
+  expect(electProblem(won, { ...free, eligible: people.slice(1) }, { id: "ana", name: "Ana" })).toMatch(
+    /não está elegível/,
+  );
 });
 
 test("without a winner in the 3rd Escrutínio the Mesa decides; after it, the Cargo is stuck", () => {

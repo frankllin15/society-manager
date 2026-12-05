@@ -9,8 +9,12 @@ test("an update lists only the fields that changed, without technical fields", (
 });
 
 test("a creation lists the filled fields; a deletion the removed ones", () => {
-  expect(auditChanges(null, { id: "1", title: "Plenária", location: null })).toEqual([{ field: "title", before: null, after: "Plenária" }]);
-  expect(auditChanges({ purpose: "Eventos" }, undefined)).toEqual([{ field: "purpose", before: "Eventos", after: null }]);
+  expect(auditChanges(null, { id: "1", title: "Plenária", location: null })).toEqual([
+    { field: "title", before: null, after: "Plenária" },
+  ]);
+  expect(auditChanges({ purpose: "Eventos" }, undefined)).toEqual([
+    { field: "purpose", before: "Eventos", after: null },
+  ]);
 });
 
 test("the subject comes from the most descriptive field available", () => {
@@ -24,7 +28,11 @@ test("values read as the screen shows them: money, percent, lists, dates and lin
   expect(describeAuditValue("duesRateBps", 250, {})).toBe("2,5%");
   expect(describeAuditValue("kind", "cash", {})).toBe("Dinheiro em espécie");
   expect(describeAuditValue("date", "2026-03-01", {})).toBe("01/03/2026");
-  expect(describeAuditValue("personId", "11111111-1111-4111-8111-111111111111", { "11111111-1111-4111-8111-111111111111": "Ana" })).toBe("Ana");
+  expect(
+    describeAuditValue("personId", "11111111-1111-4111-8111-111111111111", {
+      "11111111-1111-4111-8111-111111111111": "Ana",
+    }),
+  ).toBe("Ana");
   expect(describeAuditValue("personId", "11111111-1111-4111-8111-111111111111", {})).toBe("registro excluído");
   expect(describeAuditValue("notes", null, {})).toBe("vazio");
 });

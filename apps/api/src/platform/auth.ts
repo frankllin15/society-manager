@@ -81,10 +81,21 @@ export async function setPassword(
     .select({ id: schema.authAccounts.id })
     .from(schema.authAccounts)
     .where(and(eq(schema.authAccounts.userId, userId), eq(schema.authAccounts.providerId, "credential")));
-  if (existing) await tx.update(schema.authAccounts).set({ password: hash, updatedAt: new Date() }).where(eq(schema.authAccounts.id, existing.id));
-  else await tx.insert(schema.authAccounts).values({ id: crypto.randomUUID(), accountId: userId, providerId: "credential", userId, password: hash });
+  if (existing)
+    await tx
+      .update(schema.authAccounts)
+      .set({ password: hash, updatedAt: new Date() })
+      .where(eq(schema.authAccounts.id, existing.id));
+  else
+    await tx
+      .insert(schema.authAccounts)
+      .values({ id: crypto.randomUUID(), accountId: userId, providerId: "credential", userId, password: hash });
   await tx
     .update(schema.authUsers)
-    .set({ mustChangePassword: !!temporary, tempPasswordExpiresAt: temporary?.expiresAt ?? null, updatedAt: new Date() })
+    .set({
+      mustChangePassword: !!temporary,
+      tempPasswordExpiresAt: temporary?.expiresAt ?? null,
+      updatedAt: new Date(),
+    })
     .where(eq(schema.authUsers.id, userId));
 }

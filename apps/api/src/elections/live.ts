@@ -24,11 +24,14 @@ export function deliver(payload: string, now = Date.now()) {
   const [electionId = "", kind] = payload.split(":");
   for (const l of listeners.get(electionId) ?? []) {
     if (!l.kinds.has(kind as LiveKind) || l.timer) continue;
-    l.timer = setTimeout(() => {
-      l.timer = undefined;
-      l.last = Date.now();
-      l.send();
-    }, Math.max(0, l.last + throttleMs - now));
+    l.timer = setTimeout(
+      () => {
+        l.timer = undefined;
+        l.last = Date.now();
+        l.send();
+      },
+      Math.max(0, l.last + throttleMs - now),
+    );
   }
 }
 
@@ -40,10 +43,12 @@ export function startListening() {
     if (reconnect) for (const electionId of listeners.keys()) deliver(`${electionId}:stage`);
     reconnect = true;
   };
-  listening ??= db.$client.listen("election", (payload) => deliver(payload), onListen).catch((err) => {
-    listening = null; // tenta de novo na próxima assinatura
-    throw err;
-  });
+  listening ??= db.$client
+    .listen("election", (payload) => deliver(payload), onListen)
+    .catch((err) => {
+      listening = null; // tenta de novo na próxima assinatura
+      throw err;
+    });
   return listening;
 }
 

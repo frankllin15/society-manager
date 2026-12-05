@@ -1,18 +1,18 @@
 import { schema } from "@sm/db";
 import {
   categoryProblem,
+  type EntryInput,
+  type EntryOrigin,
   entryCategories,
   entryChangeProblem,
   entryPolicy,
-  type EntryInput,
-  type EntryOrigin,
   type SplitInput,
   type TransferInput,
 } from "@sm/shared";
 import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
-import { type Tx } from "../platform/db";
+import type { Tx } from "../platform/db";
+import { type Actor, lockOrganization, type OrgWrite, orgWrite } from "../platform/org-write";
 import { refuse } from "../platform/refusal";
-import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
 
 // Único lugar que grava lançamentos (o último teste de entries.test.ts garante). Toda gravação passa por withEntries:
 // trava a sociedade, confere mês fechado, referências e origem, e registra no histórico, tudo na mesma transação.
@@ -57,7 +57,10 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
   }
 
   async function find(id: string) {
-    const [row] = await tx.select().from(T).where(and(eq(T.organizationId, orgId), eq(T.id, id), isNull(T.deletedAt)));
+    const [row] = await tx
+      .select()
+      .from(T)
+      .where(and(eq(T.organizationId, orgId), eq(T.id, id), isNull(T.deletedAt)));
     if (!row) throw entryError("not_found");
     return row;
   }
@@ -75,7 +78,11 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
      * Lança uma entrada ou saída. A origem diz quem está lançando: o Caixa ("manual"), a Mensalidade ou a ACI.
      * `attach` grava o que a origem liga ao lançamento (ex.: meses pagos) e devolve o que vai junto no histórico.
      */
-    async create(input: EntryInput, origin: Exclude<EntryOrigin, "transfer"> = "manual", attach?: (row: Entry) => Promise<object>) {
+    async create(
+      input: EntryInput,
+      origin: Exclude<EntryOrigin, "transfer"> = "manual",
+      attach?: (row: Entry) => Promise<object>,
+    ) {
       const problem = categoryProblem(origin, input.category);
       if (problem) throw entryError(problem);
       await assertOpen([input.date]);
@@ -94,12 +101,21 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       const accounts = await tx
         .select({ id: schema.accounts.id, name: schema.accounts.name })
         .from(schema.accounts)
-        .where(and(eq(schema.accounts.organizationId, orgId), inArray(schema.accounts.id, [fromAccountId, toAccountId])));
+        .where(
+          and(eq(schema.accounts.organizationId, orgId), inArray(schema.accounts.id, [fromAccountId, toAccountId])),
+        );
       if (accounts.length !== 2) throw entryError("invalid_reference");
       const nameOf = new Map(accounts.map((a) => [a.id, a.name]));
       const transferId = crypto.randomUUID();
       const text = description || `Transferência de ${nameOf.get(fromAccountId)} para ${nameOf.get(toAccountId)}`;
-      const common = { organizationId: orgId, transferId, date, amount, description: text, origin: "transfer" as const };
+      const common = {
+        organizationId: orgId,
+        transferId,
+        date,
+        amount,
+        description: text,
+        origin: "transfer" as const,
+      };
       const legs = await tx
         .insert(T)
         .values([
@@ -122,17 +138,30 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       const label = (i: number) => `${before.description} (parte ${i + 1} de ${parts.length})`;
       const [first] = await tx
         .update(T)
-        .set({ amount: parts[0]!.amount, grantId: parts[0]!.grantId ?? null, description: label(0), updatedAt: new Date() })
+        .set({
+          amount: parts[0]!.amount,
+          grantId: parts[0]!.grantId ?? null,
+          description: label(0),
+          updatedAt: new Date(),
+        })
         .where(eq(T.id, before.id))
         .returning();
       const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = before;
       const others = await tx
         .insert(T)
-        .values(parts.slice(1).map((p, i) => ({ ...copy, amount: p.amount, grantId: p.grantId ?? null, description: label(i + 1) })))
+        .values(
+          parts
+            .slice(1)
+            .map((p, i) => ({ ...copy, amount: p.amount, grantId: p.grantId ?? null, description: label(i + 1) })),
+        )
         .returning();
       const attachments = await tx.select().from(schema.attachments).where(eq(schema.attachments.entryId, before.id));
       if (attachments.length) {
-        await tx.insert(schema.attachments).values(others.flatMap((o) => attachments.map(({ id: _a, createdAt: _ca, ...a }) => ({ ...a, entryId: o.id }))));
+        await tx
+          .insert(schema.attachments)
+          .values(
+            others.flatMap((o) => attachments.map(({ id: _a, createdAt: _ca, ...a }) => ({ ...a, entryId: o.id }))),
+          );
       }
       await log(before.id, "update", before, { ...first, splitInto: others.map((o) => o.id) });
       for (const o of others) await log(o.id, "create", null, { ...o, splitFrom: before.id });
@@ -145,14 +174,20 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       // Vale para a data atual e para a nova: não dá para tirar nem colocar lançamento num mês fechado.
       await assertOpen([before.date, input.date]);
       // Só o que muda de fato conta: reenviar o valor atual de um campo travado não é alteração.
-      const changes = Object.fromEntries(Object.entries(input).filter(([k, v]) => v !== before[k as keyof Entry])) as Partial<EntryInput>;
+      const changes = Object.fromEntries(
+        Object.entries(input).filter(([k, v]) => v !== before[k as keyof Entry]),
+      ) as Partial<EntryInput>;
       const problem = as === before.origin ? null : entryChangeProblem(before.origin, changes);
       if (problem) throw entryError(problem);
       await assertReferences(input);
       const [sibling] = before.transferId
-        ? await tx.select().from(T).where(and(eq(T.transferId, before.transferId), ne(T.id, before.id), isNull(T.deletedAt)))
+        ? await tx
+            .select()
+            .from(T)
+            .where(and(eq(T.transferId, before.transferId), ne(T.id, before.id), isNull(T.deletedAt)))
         : [];
-      if (sibling && input.accountId && input.accountId === sibling.accountId) throw entryError("transfer_same_account");
+      if (sibling && input.accountId && input.accountId === sibling.accountId)
+        throw entryError("transfer_same_account");
 
       const direction = input.category ? { direction: entryCategories[input.category].direction } : {};
       const [row] = await tx
@@ -163,9 +198,17 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       await log(row!.id, "update", before, row);
 
       // Data, valor e descrição valem para as duas pernas da transferência.
-      const shared = Object.fromEntries(Object.entries({ date: input.date, amount: input.amount, description: input.description }).filter(([, v]) => v !== undefined));
+      const shared = Object.fromEntries(
+        Object.entries({ date: input.date, amount: input.amount, description: input.description }).filter(
+          ([, v]) => v !== undefined,
+        ),
+      );
       if (sibling && Object.keys(shared).length) {
-        const [other] = await tx.update(T).set({ ...shared, updatedAt: new Date() }).where(eq(T.id, sibling.id)).returning();
+        const [other] = await tx
+          .update(T)
+          .set({ ...shared, updatedAt: new Date() })
+          .where(eq(T.id, sibling.id))
+          .returning();
         await log(sibling.id, "update", sibling, other);
       }
       return row!;
@@ -190,18 +233,28 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       }
       const [row] = await tx.update(T).set({ deletedAt: new Date() }).where(eq(T.id, before.id)).returning();
       // Excluir um pagamento de mensalidade libera os meses que ele cobria; o histórico guarda quais eram.
-      const coverages = await tx.delete(schema.feeCoverages).where(eq(schema.feeCoverages.entryId, before.id)).returning();
+      const coverages = await tx
+        .delete(schema.feeCoverages)
+        .where(eq(schema.feeCoverages.entryId, before.id))
+        .returning();
       await log(before.id, "delete", coverages.length ? { ...before, coverages } : before, row);
       return before;
     },
 
     /** Desfaz a ligação dos lançamentos com uma verba, atividade ou pessoa que vai ser excluída. */
     async unlink(link: Link, id: string) {
-      const linked = await tx.select().from(T).where(and(eq(T.organizationId, orgId), eq(T[link], id)));
+      const linked = await tx
+        .select()
+        .from(T)
+        .where(and(eq(T.organizationId, orgId), eq(T[link], id)));
       // Fechar o mês congela também as ligações: a execução da verba depende delas.
       await assertOpen(linked.filter((e) => !e.deletedAt).map((e) => e.date));
       for (const before of linked) {
-        const [row] = await tx.update(T).set({ [link]: null, updatedAt: new Date() }).where(eq(T.id, before.id)).returning();
+        const [row] = await tx
+          .update(T)
+          .set({ [link]: null, updatedAt: new Date() })
+          .where(eq(T.id, before.id))
+          .returning();
         await log(before.id, "update", before, row);
       }
     },
@@ -218,7 +271,14 @@ async function closedMonthAmong(tx: Tx, orgId: string, dates: (string | undefine
     .where(
       and(
         eq(schema.monthClosings.organizationId, orgId),
-        or(...months.map((m) => and(eq(schema.monthClosings.year, Number(m.slice(0, 4))), eq(schema.monthClosings.month, Number(m.slice(5, 7)))))),
+        or(
+          ...months.map((m) =>
+            and(
+              eq(schema.monthClosings.year, Number(m.slice(0, 4))),
+              eq(schema.monthClosings.month, Number(m.slice(5, 7))),
+            ),
+          ),
+        ),
       ),
     )
     .limit(1);

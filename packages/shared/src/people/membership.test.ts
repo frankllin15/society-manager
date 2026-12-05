@@ -33,8 +33,14 @@ test("on the open Vínculo's first day the change only fixes its type", () => {
 
 test("the same type, or a date inside the recorded history, is refused", () => {
   expect(membershipChange(typed, "active", "2026-03-01")).toEqual({ kind: "refuse", code: "membership_unchanged" });
-  expect(membershipChange(typed, "cooperating", "2025-10-01")).toEqual({ kind: "refuse", code: "membership_date_conflict" });
-  expect(membershipChange([cooperating], "active", "2025-10-31")).toEqual({ kind: "refuse", code: "membership_date_conflict" });
+  expect(membershipChange(typed, "cooperating", "2025-10-01")).toEqual({
+    kind: "refuse",
+    code: "membership_date_conflict",
+  });
+  expect(membershipChange([cooperating], "active", "2025-10-31")).toEqual({
+    kind: "refuse",
+    code: "membership_date_conflict",
+  });
 });
 
 test("leaving closes the open Vínculo only after its first day", () => {
@@ -63,7 +69,9 @@ describe("membershipStatus", () => {
   test("entrada futura não faz Sócio hoje", () => {
     const future = { type: "active" as const, enrolledAt: "2027-01-01", leftAt: null };
     expect(membershipStatus([future], today)).toEqual({ kind: "non_member", since: null, until: null });
-    expect(membershipStatus([{ type: "cooperating", enrolledAt: "2019-01-01", leftAt: "2020-01-01" }, future], today).kind).toBe("former");
+    expect(
+      membershipStatus([{ type: "cooperating", enrolledAt: "2019-01-01", leftAt: "2020-01-01" }, future], today).kind,
+    ).toBe("former");
     expect(membershipStatus([], today).kind).toBe("non_member");
   });
 });

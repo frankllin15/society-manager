@@ -1,5 +1,5 @@
-import { registrationApproveSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { registrationApproveSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";

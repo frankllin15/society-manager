@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq, like } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -20,7 +20,9 @@ beforeAll(async () => {
   memberUser = `member-${tag}`;
   await db.insert(schema.authUsers).values({ id: memberUser, name: "Sócia", email: `Socia-${tag}@Test.Local` });
   const membership = { type: "active" as const, since: `${year - 1}-01-01` };
-  member = (await f.person(org, "Sócia Teste", { email: `socia-${tag}@test.local`, phone: "(84) 90000-0000", membership })).id;
+  member = (
+    await f.person(org, "Sócia Teste", { email: `socia-${tag}@test.local`, phone: "(84) 90000-0000", membership })
+  ).id;
   await f.person(org, "Outro Sócio", { email: `outro-${tag}@test.local`, membership });
   await db.insert(schema.activities).values([
     { organizationId: org, title: "Próxima plenária", startDate: `${year + 1}-02-01` },
@@ -33,12 +35,26 @@ afterAll(async () => {
 });
 
 test("the member is recognized by email, case-insensitively, and sees their society", async () => {
-  const list = (await (await get("")).json()) as { organizationId: string; organizationName: string; people: { personId: string; fullName: string; membershipType: string }[] }[];
-  expect(list).toEqual([{ organizationId: org, organizationName: "UMP Sócio", people: [{ personId: member, fullName: "Sócia Teste", membershipType: "active" }] }]);
+  const list = (await (await get("")).json()) as {
+    organizationId: string;
+    organizationName: string;
+    people: { personId: string; fullName: string; membershipType: string }[];
+  }[];
+  expect(list).toEqual([
+    {
+      organizationId: org,
+      organizationName: "UMP Sócio",
+      people: [{ personId: member, fullName: "Sócia Teste", membershipType: "active" }],
+    },
+  ]);
 });
 
 test("the overview shows only the member's own contribution row and upcoming activities", async () => {
-  const o = (await (await get(`/${org}`)).json()) as { fees: { personId: string }[]; activities: { title: string }[]; profiles: { phone: string }[] };
+  const o = (await (await get(`/${org}`)).json()) as {
+    fees: { personId: string }[];
+    activities: { title: string }[];
+    profiles: { phone: string }[];
+  };
   expect(o.fees.map((r) => r.personId)).toEqual([member]);
   expect(o.activities.map((a) => a.title)).toEqual(["Próxima plenária"]);
   expect(o.profiles[0]!.phone).toBe("(84) 90000-0000");
@@ -55,8 +71,14 @@ test("updating the profile creates a pending form for the board, keeping the e-m
     body: { fullName: "Sócia Teste", email: "outro@exemplo.com", birthDate: "2000-05-10", consent: true },
   });
   expect(res.status).toBe(201);
-  const [request] = await db.select().from(schema.registrationRequests).where(eq(schema.registrationRequests.organizationId, org));
-  expect(request).toMatchObject({ status: "pending", payload: expect.objectContaining({ birthDate: "2000-05-10", email: `socia-${tag}@test.local` }) });
+  const [request] = await db
+    .select()
+    .from(schema.registrationRequests)
+    .where(eq(schema.registrationRequests.organizationId, org));
+  expect(request).toMatchObject({
+    status: "pending",
+    payload: expect.objectContaining({ birthDate: "2000-05-10", email: `socia-${tag}@test.local` }),
+  });
 });
 
 test("someone without a matching person sees nothing", async () => {

@@ -1,8 +1,8 @@
 import { schema } from "@sm/db";
-import { attachmentMaxBytes, attachmentTypes, type AttachmentLinkInput } from "@sm/shared";
+import { type AttachmentLinkInput, attachmentMaxBytes, attachmentTypes } from "@sm/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../platform/db";
-import { orgWrite, type Actor } from "../platform/org-write";
+import { type Actor, orgWrite } from "../platform/org-write";
 import { refuse } from "../platform/refusal";
 import { storageOf, uploadStorage } from "./drive";
 import { storageKey } from "./storage";
@@ -11,7 +11,7 @@ import { storageKey } from "./storage";
 
 // Nome só para exibição e download: tira caminhos e caracteres de controle.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: tira caracteres de controle do nome do arquivo.
-const safeName = (name: string) => name.replace(/[\/\x00-\x1f"]/g, "_").slice(-120) || "comprovante";
+const safeName = (name: string) => name.replace(/[/\x00-\x1f"]/g, "_").slice(-120) || "comprovante";
 
 async function assertEntry(orgId: string, id: string) {
   const [entry] = await db
@@ -21,7 +21,8 @@ async function assertEntry(orgId: string, id: string) {
   if (!entry) throw refuse("not_found", 404);
 }
 
-const attachmentWhere = (orgId: string, id: string) => and(eq(schema.attachments.organizationId, orgId), eq(schema.attachments.id, id));
+const attachmentWhere = (orgId: string, id: string) =>
+  and(eq(schema.attachments.organizationId, orgId), eq(schema.attachments.id, id));
 
 export async function uploadAttachment(actor: Actor, entryId: string, file: File) {
   const { orgId } = actor;
@@ -37,7 +38,17 @@ export async function uploadAttachment(actor: Actor, entryId: string, file: File
     return await orgWrite(actor, async ({ tx, userId, audit }) => {
       const [row] = await tx
         .insert(schema.attachments)
-        .values({ id, organizationId: orgId, entryId, provider: storage.name, ref, fileName, contentType: file.type, size: file.size, createdBy: userId })
+        .values({
+          id,
+          organizationId: orgId,
+          entryId,
+          provider: storage.name,
+          ref,
+          fileName,
+          contentType: file.type,
+          size: file.size,
+          createdBy: userId,
+        })
         .returning();
       await audit({ entity: "attachment", entityId: id, action: "create", after: row });
       return row!;
@@ -52,7 +63,10 @@ export async function uploadAttachment(actor: Actor, entryId: string, file: File
 export async function linkAttachment(actor: Actor, { entryId, url, fileName }: AttachmentLinkInput) {
   await assertEntry(actor.orgId, entryId);
   return orgWrite(actor, async ({ tx, orgId, userId, audit }) => {
-    const [row] = await tx.insert(schema.attachments).values({ organizationId: orgId, entryId, provider: "link", ref: url, fileName, createdBy: userId }).returning();
+    const [row] = await tx
+      .insert(schema.attachments)
+      .values({ organizationId: orgId, entryId, provider: "link", ref: url, fileName, createdBy: userId })
+      .returning();
     await audit({ entity: "attachment", entityId: row!.id, action: "create", after: row });
     return row!;
   });
@@ -65,7 +79,12 @@ export async function openAttachment(orgId: string, id: string) {
   if (row.provider === "link") return { kind: "link", url: row.ref } as const;
   const file = await (await storageOf(orgId, row.provider)).get(row.ref);
   if (!file) throw refuse("not_found", 404);
-  return { kind: "file", file, contentType: row.contentType ?? "application/octet-stream", fileName: row.fileName } as const;
+  return {
+    kind: "file",
+    file,
+    contentType: row.contentType ?? "application/octet-stream",
+    fileName: row.fileName,
+  } as const;
 }
 
 export async function removeAttachment(actor: Actor, id: string) {
@@ -77,8 +96,15 @@ export async function removeAttachment(actor: Actor, id: string) {
   });
   // Partes de um lançamento dividido compartilham o arquivo: só apaga quando ninguém mais usa.
   if (removed.provider !== "link") {
-    const [stillUsed] = await db.select({ id: schema.attachments.id }).from(schema.attachments).where(eq(schema.attachments.ref, removed.ref)).limit(1);
+    const [stillUsed] = await db
+      .select({ id: schema.attachments.id })
+      .from(schema.attachments)
+      .where(eq(schema.attachments.ref, removed.ref))
+      .limit(1);
     // O registro já saiu: se o Drive falhar agora, sobra só um arquivo solto na pasta, sem erro para quem removeu.
-    if (!stillUsed) await storageOf(actor.orgId, removed.provider).then((s) => s.delete(removed.ref)).catch((err) => console.error("[attachments] arquivo não apagado", removed.ref, err));
+    if (!stillUsed)
+      await storageOf(actor.orgId, removed.provider)
+        .then((s) => s.delete(removed.ref))
+        .catch((err) => console.error("[attachments] arquivo não apagado", removed.ref, err));
   }
 }

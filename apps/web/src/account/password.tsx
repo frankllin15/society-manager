@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { apiError, ok } from "../app/api";
 import { authClient } from "../app/auth-client";
+import { useFeedback } from "../components/Feedback";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
-import { useFeedback } from "../components/Feedback";
 import { PasswordInput } from "./PasswordInput";
 
 /**
@@ -49,17 +49,30 @@ export function PasswordPage() {
     // Atualiza a sessão: a marca de senha provisória sai e as telas liberam.
     await session.refetch();
     await status.refetch();
-    toast(firstAccess ? "Senha criada. Bem-vindo(a)!" : creating ? "Senha criada. Agora você também entra com e-mail e senha." : "Senha trocada.");
+    toast(
+      firstAccess
+        ? "Senha criada. Bem-vindo(a)!"
+        : creating
+          ? "Senha criada. Agora você também entra com e-mail e senha."
+          : "Senha trocada.",
+    );
     await navigate({ to: "/" });
   }
 
-  if (status.isPending) return <main className="mx-auto max-w-md"><Loading /></main>;
+  if (status.isPending)
+    return (
+      <main className="mx-auto max-w-md">
+        <Loading />
+      </main>
+    );
 
   return (
     <main className="card card-border mx-auto max-w-md bg-base-100">
       <form onSubmit={submit} className="card-body gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="mb-0">{creating ? "Crie sua senha" : resetByLink ? "Crie uma senha nova" : "Trocar minha senha"}</h1>
+          <h1 className="mb-0">
+            {creating ? "Crie sua senha" : resetByLink ? "Crie uma senha nova" : "Trocar minha senha"}
+          </h1>
           <HelpButton />
         </div>
         <p className="text-base-content/70">
@@ -71,7 +84,15 @@ export function PasswordPage() {
                 ? "Você entrou pelo link no e-mail, então não precisa da senha anterior. Escolha a nova (vale por 30 minutos depois de entrar)."
                 : "Para trocar, confirme a senha atual e escolha a nova. Esqueceu a senha atual? Saia, entre pelo link no e-mail e volte aqui."}
         </p>
-        {askCurrent && <PasswordInput id="current-password" label="Senha atual" value={current} onChange={setCurrent} autoComplete="current-password" />}
+        {askCurrent && (
+          <PasswordInput
+            id="current-password"
+            label="Senha atual"
+            value={current}
+            onChange={setCurrent}
+            autoComplete="current-password"
+          />
+        )}
         <PasswordInput
           id="new-password"
           label="Senha nova"
@@ -80,10 +101,22 @@ export function PasswordPage() {
           onChange={setNext}
           autoComplete="new-password"
         />
-        <PasswordInput id="repeat-password" label="Repita a senha nova" value={repeat} onChange={setRepeat} autoComplete="new-password" />
-        {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+        <PasswordInput
+          id="repeat-password"
+          label="Repita a senha nova"
+          value={repeat}
+          onChange={setRepeat}
+          autoComplete="new-password"
+        />
+        {error && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {error}
+          </p>
+        )}
         <div className="card-actions justify-end">
-          <button type="submit" disabled={sending}>{sending ? "Salvando…" : creating || resetByLink ? "Criar senha" : "Trocar senha"}</button>
+          <button type="submit" disabled={sending}>
+            {sending ? "Salvando…" : creating || resetByLink ? "Criar senha" : "Trocar senha"}
+          </button>
         </div>
       </form>
     </main>

@@ -8,7 +8,8 @@ const monthlyFeesRoute = createRoute({
   path: "/contribuicoes",
   component: MonthlyFeesPage,
   // Atalho da ficha da pessoa: ?pagar=... abre o registro de pagamento dela.
-  validateSearch: (s: Record<string, unknown>): { pagar?: string } => (typeof s.pagar === "string" ? { pagar: s.pagar } : {}),
+  validateSearch: (s: Record<string, unknown>): { pagar?: string } =>
+    typeof s.pagar === "string" ? { pagar: s.pagar } : {},
   staticData: { help: monthlyFeesHelp },
 });
 

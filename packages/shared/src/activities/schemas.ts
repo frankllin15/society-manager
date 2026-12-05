@@ -23,7 +23,10 @@ export const activitySchema = z
     description: optionalLongText(5_000),
     recurring: z.boolean().optional(),
   })
-  .refine((a) => !a.endDate || a.endDate >= a.startDate, { message: "A data de término não pode ser antes do início", path: ["endDate"] });
+  .refine((a) => !a.endDate || a.endDate >= a.startDate, {
+    message: "A data de término não pode ser antes do início",
+    path: ["endDate"],
+  });
 export type ActivityInput = z.infer<typeof activitySchema>;
 
 /** Presença: substitui a lista inteira de uma vez. */

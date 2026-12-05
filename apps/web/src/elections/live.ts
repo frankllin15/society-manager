@@ -1,4 +1,4 @@
-import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 const backoffMs = [1000, 2000, 5000, 10_000];
@@ -13,10 +13,14 @@ const mutedRetryMs = 5 * 60_000;
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const t = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(t);
-      resolve();
-    }, { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
   });
 
 /**
@@ -26,7 +30,12 @@ const sleep = (ms: number, signal: AbortSignal) =>
  * Usa fetch em vez de EventSource porque o celular manda o código no header, nunca na URL.
  * Com uma janela aberta, a busca espera ela fechar: a lista não muda por baixo de uma confirmação.
  */
-export function useLiveInvalidate(url: string, queryKey: QueryKey, fallbackMs: number, headers?: Record<string, string>) {
+export function useLiveInvalidate(
+  url: string,
+  queryKey: QueryKey,
+  fallbackMs: number,
+  headers?: Record<string, string>,
+) {
   const queryClient = useQueryClient();
   const keyId = JSON.stringify(queryKey);
   const headersId = JSON.stringify(headers ?? {});
@@ -63,7 +72,10 @@ export function useLiveInvalidate(url: string, queryKey: QueryKey, fallbackMs: n
         let muted = false;
         let readyTimer: ReturnType<typeof setTimeout> | undefined;
         try {
-          const res = await fetch(url, { headers: JSON.parse(headersId) as Record<string, string>, signal: conn.signal });
+          const res = await fetch(url, {
+            headers: JSON.parse(headersId) as Record<string, string>,
+            signal: conn.signal,
+          });
           // 4xx (sessão caída, código inválido): a query normal mostra o erro; tenta de novo devagar,
           // para o telão voltar sozinho depois do login sem gastar o limite de códigos errados.
           if (res.status >= 400 && res.status < 500) {

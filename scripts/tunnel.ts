@@ -5,10 +5,13 @@ if (!TUNNEL_TOKEN || !PUBLIC_URL?.startsWith("https://")) {
   console.error("Túnel NÃO iniciado: defina TUNNEL_TOKEN e PUBLIC_URL (https://...) no .env (veja o README).");
   process.exit(1);
 }
-const run = Bun.spawnSync(["docker", "compose", "--profile", "full", "--profile", "tunnel", "up", "-d", "--build", "--remove-orphans"], {
-  stdout: "inherit",
-  stderr: "inherit",
-});
+const run = Bun.spawnSync(
+  ["docker", "compose", "--profile", "full", "--profile", "tunnel", "up", "-d", "--build", "--remove-orphans"],
+  {
+    stdout: "inherit",
+    stderr: "inherit",
+  },
+);
 if (run.exitCode !== 0) {
   console.error("Túnel NÃO iniciado: docker compose up falhou");
   process.exit(1);

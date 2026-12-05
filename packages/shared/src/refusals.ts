@@ -3,7 +3,10 @@
 // é outro código. A recusa com dados recebe o corpo da resposta, que leva os dados ao lado de { error }.
 
 type Details = { details: string[] };
-const listed = (text: string) => ({ details }: Details) => `${text}: ${details.join(", ")}.`;
+const listed =
+  (text: string) =>
+  ({ details }: Details) =>
+    `${text}: ${details.join(", ")}.`;
 
 const refusalTexts = {
   // Acesso e conta
@@ -13,8 +16,9 @@ const refusalTexts = {
   wrong_password: "A senha atual não confere.",
   same_password: "A senha nova precisa ser diferente da atual.",
   weak_password: ({ message }: { message: string }) => message,
-  own_access: "Para trocar a sua própria senha, use \"Trocar senha\" no topo da tela.",
-  email_in_use: "O e-mail desta pessoa já é usado pelo acesso de outra pessoa da sociedade. Corrija o e-mail no cadastro.",
+  own_access: 'Para trocar a sua própria senha, use "Trocar senha" no topo da tela.',
+  email_in_use:
+    "O e-mail desta pessoa já é usado pelo acesso de outra pessoa da sociedade. Corrija o e-mail no cadastro.",
   username_taken: "Este login já existe. Escolha outro (ex.: acrescente um número).",
   email_taken: "Este e-mail já tem acesso ao sistema. Deixe em branco ou use outro.",
   invite_invalid: "Este link já foi usado ou venceu. Peça um novo.",
@@ -35,25 +39,28 @@ const refusalTexts = {
 
   // Pessoas
   person_has_money:
-    "Esta pessoa tem lançamentos ou contribuições no Caixa, por isso o cadastro não pode ser removido. Se ela saiu da sociedade, use \"Desarrolar\" no vínculo. Se é um cadastro duplicado, mude os lançamentos para o cadastro certo no Caixa e tente de novo.",
+    'Esta pessoa tem lançamentos ou contribuições no Caixa, por isso o cadastro não pode ser removido. Se ela saiu da sociedade, use "Desarrolar" no vínculo. Se é um cadastro duplicado, mude os lançamentos para o cadastro certo no Caixa e tente de novo.',
   membership_unchanged: "A pessoa já tem esse tipo de vínculo.",
   membership_date_conflict: "A data precisa ser depois do início do vínculo atual e de qualquer vínculo anterior.",
   form_closed: "Este link de ficha não está mais ativo. Peça um link novo à diretoria.",
 
   // Caixa
-  month_closed: ({ month }: { month: string }) => `O mês ${month} está fechado. Para lançar ou corrigir, reabra o mês no Caixa.`,
+  month_closed: ({ month }: { month: string }) =>
+    `O mês ${month} está fechado. Para lançar ou corrigir, reabra o mês no Caixa.`,
   month_already_closed: "Este mês já está fechado.",
-  use_transfer: "Transferências entre contas são lançadas em \"Transferir entre contas\" e só mudam apagando e lançando de novo.",
+  use_transfer:
+    'Transferências entre contas são lançadas em "Transferir entre contas" e só mudam apagando e lançando de novo.',
   transfer_same_account: "As duas pernas da transferência não podem ficar na mesma conta.",
   split_not_allowed: "Transferências, mensalidades e o pagamento da ACI não podem ser divididos.",
   split_total_mismatch: "As partes precisam somar o valor original do lançamento.",
-  use_aci: "Este lançamento é o pagamento da ACI. Para mudar, use \"Desfazer confirmação\" na tela ACI.",
+  use_aci: 'Este lançamento é o pagamento da ACI. Para mudar, use "Desfazer confirmação" na tela ACI.',
   use_monthly_fees: "Mensalidades são registradas na tela Mensalidades, para ficarem ligadas aos meses pagos.",
   attachment_type: "Envie uma foto (JPG, PNG, WEBP, HEIC) ou um PDF.",
   attachment_too_large: "O arquivo passa de 10 MB.",
   invalid_upload: "Não foi possível ler o arquivo. Escolha o arquivo de novo.",
   drive_not_configured: "O Google Drive não está configurado neste servidor. Fale com quem administra o sistema.",
-  drive_unavailable: "Não foi possível falar com o Google Drive. Tente de novo; se continuar, conecte o Drive de novo na tela Contas.",
+  drive_unavailable:
+    "Não foi possível falar com o Google Drive. Tente de novo; se continuar, conecte o Drive de novo na tela Contas.",
 
   // Contribuições
   fee_already_paid: listed("Já está pago"),
@@ -71,17 +78,21 @@ const refusalTexts = {
   // Votação (o eleitor, pelo código)
   voter_unknown: "Não encontramos esse código. Confira as letras e números e tente de novo.",
   too_many_codes: "Muitas tentativas com código errado. Espere alguns minutos e tente de novo.",
-  vote_closed: "Esta etapa foi encerrada pela mesa antes do seu envio chegar, por isso ele não foi contado. Aguarde a próxima etapa.",
+  vote_closed:
+    "Esta etapa foi encerrada pela mesa antes do seu envio chegar, por isso ele não foi contado. Aguarde a próxima etapa.",
   vote_candidate: "Essa opção não está mais disponível. Escolha de novo.",
   vote_limit: "Você marcou mais nomes do que o permitido. Escolha de novo.",
-  vote_absent: "A mesa registrou você como ausente, por isso o envio não foi contado. Procure a mesa para confirmar sua presença.",
+  vote_absent:
+    "A mesa registrou você como ausente, por isso o envio não foi contado. Procure a mesa para confirmar sua presença.",
   vote_duplicate: "Seu envio nesta etapa já tinha sido registrado. Não é preciso enviar de novo.",
 } satisfies Record<string, string | ((extra: never) => string)>;
 
 export type RefusalCode = keyof typeof refusalTexts;
 
 /** Os dados que a recusa leva junto (ex.: o mês fechado); undefined quando só o código basta. */
-export type RefusalExtra<C extends RefusalCode> = (typeof refusalTexts)[C] extends (extra: infer E) => string ? E : undefined;
+export type RefusalExtra<C extends RefusalCode> = (typeof refusalTexts)[C] extends (extra: infer E) => string
+  ? E
+  : undefined;
 
 /** O texto da recusa para a tela, a partir do corpo { error, ...dados }; undefined se não é uma recusa conhecida. */
 export function refusalMessage(body: unknown): string | undefined {

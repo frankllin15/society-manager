@@ -3,10 +3,10 @@
 // e mostra o que mudou nas estatísticas do Postgres. No fim apaga tudo que criou.
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { schema } from "../../packages/db/src/index";
 import { auth, setPassword } from "../../apps/api/src/platform/auth";
 import { db } from "../../apps/api/src/platform/db";
 import { createFixture, currentYear } from "../../apps/api/src/platform/test-fixture";
+import { schema } from "../../packages/db/src/index";
 
 const BASE_URL = process.env.LOAD_BASE_URL ?? "http://localhost:8080";
 const ORGS = 5; // 5 sociedades x 20 contas = 100 usuários simultâneos
@@ -31,27 +31,52 @@ async function seed() {
   const run = crypto.randomUUID().slice(0, 6);
   for (let o = 0; o < ORGS; o++) {
     const orgId = await fixture.org(`Teste Carga ${run} #${o + 1}`);
-    await db.insert(schema.socialYears).values({ organizationId: orgId, year: currentYear, monthlyFee: 1000, minimumWage: 151800, duesRateBps: 100 });
-    const accounts = await db.insert(schema.accounts).values([
-      { organizationId: orgId, name: "Banco", kind: "bank" },
-      { organizationId: orgId, name: "Caixa", kind: "cash" },
-    ]).returning();
-    const people = await db.insert(schema.people).values(
-      Array.from({ length: PEOPLE_PER_ORG }, (_, i) => ({ organizationId: orgId, fullName: `Pessoa Carga ${i + 1}`, phone: "(11) 90000-0000" })),
-    ).returning({ id: schema.people.id });
+    await db
+      .insert(schema.socialYears)
+      .values({ organizationId: orgId, year: currentYear, monthlyFee: 1000, minimumWage: 151800, duesRateBps: 100 });
+    const accounts = await db
+      .insert(schema.accounts)
+      .values([
+        { organizationId: orgId, name: "Banco", kind: "bank" },
+        { organizationId: orgId, name: "Caixa", kind: "cash" },
+      ])
+      .returning();
+    const people = await db
+      .insert(schema.people)
+      .values(
+        Array.from({ length: PEOPLE_PER_ORG }, (_, i) => ({
+          organizationId: orgId,
+          fullName: `Pessoa Carga ${i + 1}`,
+          phone: "(11) 90000-0000",
+        })),
+      )
+      .returning({ id: schema.people.id });
     await db.insert(schema.memberships).values(
-      people.map((p, i) => ({ organizationId: orgId, personId: p.id, type: i % 4 ? ("active" as const) : ("cooperating" as const), enrolledAt: `${currentYear - 2}-03-01` })),
+      people.map((p, i) => ({
+        organizationId: orgId,
+        personId: p.id,
+        type: i % 4 ? ("active" as const) : ("cooperating" as const),
+        enrolledAt: `${currentYear - 2}-03-01`,
+      })),
     );
     await db.insert(schema.activities).values(
-      Array.from({ length: ACTIVITIES_PER_ORG }, (_, i) => ({ organizationId: orgId, title: `Atividade ${i + 1}`, startDate: day(i * 15) })),
+      Array.from({ length: ACTIVITIES_PER_ORG }, (_, i) => ({
+        organizationId: orgId,
+        title: `Atividade ${i + 1}`,
+        startDate: day(i * 15),
+      })),
     );
     await db.insert(schema.entries).values(
       Array.from({ length: TRANSACTIONS_PER_ORG }, (_, i) => {
         const category = pick(categories);
         return {
-          organizationId: orgId, accountId: pick(accounts).id, date: day(i), category,
+          organizationId: orgId,
+          accountId: pick(accounts).id,
+          date: day(i),
+          category,
           direction: outCategories.has(category) ? ("out" as const) : ("in" as const),
-          amount: 500 + Math.floor(Math.random() * 20000), description: `Lançamento ${i + 1}`,
+          amount: 500 + Math.floor(Math.random() * 20000),
+          description: `Lançamento ${i + 1}`,
           personId: category === "monthly_fee" ? pick(people).id : null,
         };
       }),
@@ -65,7 +90,13 @@ async function seed() {
       await setPassword(db, userId, password, null);
       // Login dentro do processo: pela HTTP o limite de 5 tentativas/min por IP barraria 100 logins.
       const res = await auth.api.signInUsername({ body: { username, password }, asResponse: true });
-      const token = res.headers.getSetCookie().map((c) => c.split(";")[0]!).find((c) => c.includes("session_token="))?.split("=").slice(1).join("=");
+      const token = res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0]!)
+        .find((c) => c.includes("session_token="))
+        ?.split("=")
+        .slice(1)
+        .join("=");
       if (!token) throw new Error(`login falhou para ${username}: ${res.status}`);
       // A instância usa o nome __Secure- quando PUBLIC_URL é https; manda os dois e ela lê o que espera.
       users.push({ orgId, cookie: `better-auth.session_token=${token}; __Secure-better-auth.session_token=${token}` });
@@ -78,10 +109,14 @@ const rows = async (q: PromiseLike<readonly unknown[]>) => [...(await q)] as Rec
 
 async function snapshot() {
   return {
-    db: (await rows(pg`
+    db: (
+      await rows(pg`
       select xact_commit, xact_rollback, blks_read, blks_hit, tup_fetched, tup_inserted, tup_updated, deadlocks, temp_files, temp_bytes
-      from pg_stat_database where datname = current_database()`))[0]!,
-    tables: await rows(pg`select relname, seq_scan, seq_tup_read, coalesce(idx_scan, 0) as idx_scan from pg_stat_user_tables`),
+      from pg_stat_database where datname = current_database()`)
+    )[0]!,
+    tables: await rows(
+      pg`select relname, seq_scan, seq_tup_read, coalesce(idx_scan, 0) as idx_scan from pg_stat_user_tables`,
+    ),
   };
 }
 
@@ -101,18 +136,23 @@ function sampleActivity() {
   return { peak, stop: () => clearInterval(timer) };
 }
 
-function report(before: Awaited<ReturnType<typeof snapshot>>, after: Awaited<ReturnType<typeof snapshot>>, peak: ReturnType<typeof sampleActivity>["peak"]) {
+function report(
+  before: Awaited<ReturnType<typeof snapshot>>,
+  after: Awaited<ReturnType<typeof snapshot>>,
+  peak: ReturnType<typeof sampleActivity>["peak"],
+) {
   const d = (k: string) => Number(after.db[k]) - Number(before.db[k]);
-  const reads = d("blks_read"), hits = d("blks_hit");
+  const reads = d("blks_read"),
+    hits = d("blks_hit");
   console.log("\n=== Postgres durante o teste ===");
   console.table({
     "transações (commit)": d("xact_commit"),
-    "rollbacks": d("xact_rollback"),
+    rollbacks: d("xact_rollback"),
     "cache hit %": hits + reads ? Number(((hits / (hits + reads)) * 100).toFixed(2)) : 100,
     "linhas lidas": d("tup_fetched"),
     "linhas inseridas": d("tup_inserted"),
     "linhas alteradas": d("tup_updated"),
-    "deadlocks": d("deadlocks"),
+    deadlocks: d("deadlocks"),
     "arquivos temporários": d("temp_files"),
     "pico de conexões": peak.connections,
     "pico de consultas ativas": peak.active,
@@ -122,7 +162,12 @@ function report(before: Awaited<ReturnType<typeof snapshot>>, after: Awaited<Ret
   const scans = after.tables
     .map((t) => {
       const p = prev.get(t.relname);
-      return { tabela: t.relname, seq_scan: Number(t.seq_scan) - Number(p?.seq_scan ?? 0), linhas_varridas: Number(t.seq_tup_read) - Number(p?.seq_tup_read ?? 0), idx_scan: Number(t.idx_scan) - Number(p?.idx_scan ?? 0) };
+      return {
+        tabela: t.relname,
+        seq_scan: Number(t.seq_scan) - Number(p?.seq_scan ?? 0),
+        linhas_varridas: Number(t.seq_tup_read) - Number(p?.seq_tup_read ?? 0),
+        idx_scan: Number(t.idx_scan) - Number(p?.idx_scan ?? 0),
+      };
     })
     .filter((t) => t.linhas_varridas > 0)
     .sort((a, b) => b.linhas_varridas - a.linhas_varridas)
@@ -139,7 +184,10 @@ try {
   console.log(`Criando ${ORGS} sociedades com ${USERS_PER_ORG} contas cada...`);
   const users = await seed();
   const probe = await fetch(`${BASE_URL}/api/me/mandates`, { headers: { cookie: users[0]!.cookie } });
-  if (probe.status !== 200) throw new Error(`a instância recusou a sessão (${probe.status}): o BETTER_AUTH_SECRET do .env é o mesmo do container?`);
+  if (probe.status !== 200)
+    throw new Error(
+      `a instância recusou a sessão (${probe.status}): o BETTER_AUTH_SECRET do .env é o mesmo do container?`,
+    );
 
   const usersFile = join(tmpdir(), `sm-load-users-${process.pid}.json`);
   await Bun.write(usersFile, JSON.stringify({ year: currentYear, users }));

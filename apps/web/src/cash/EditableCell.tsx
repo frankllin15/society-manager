@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 // Célula estilo planilha: mostra o valor; Enter ou clique abre o editor; Enter salva, Esc cancela, sair do campo salva.
 export function EditableCell(props: {
@@ -101,15 +101,28 @@ export function EditableCell(props: {
       {optionList(options)}
     </select>
   ) : (
-    <input {...common} className="input-sm" type={input} inputMode={align === "right" ? "decimal" : undefined} onChange={(e) => setValue(e.target.value)} />
+    <input
+      {...common}
+      className="input-sm"
+      type={input}
+      inputMode={align === "right" ? "decimal" : undefined}
+      onChange={(e) => setValue(e.target.value)}
+    />
   );
 }
 
 /** Opções do select, em grupos quando elas trazem group. */
 export function optionList(options: { value: string; label: string; group?: string }[]) {
-  const render = (list: typeof options) => list.map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
+  const render = (list: typeof options) =>
+    list.map((o) => (
+      <option key={o.value} value={o.value}>
+        {o.label}
+      </option>
+    ));
   if (!options.some((o) => o.group)) return render(options);
   return [...Map.groupBy(options, (o) => o.group ?? "")].map(([group, list]) => (
-    <optgroup key={group} label={group}>{render(list)}</optgroup>
+    <optgroup key={group} label={group}>
+      {render(list)}
+    </optgroup>
   ));
 }

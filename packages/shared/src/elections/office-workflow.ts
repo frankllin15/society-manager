@@ -1,6 +1,6 @@
 // Fluxo de um Cargo na eleição: Indicação → Aceites → até 3 Escrutínios → eleito. Sem banco: a API grava conforme
 // a resposta daqui, e o painel, o Telão e o relatório só desenham o que ela diz.
-import { boardDecides, finalists, type ElectionRule, type OfficeState, type TallyResult } from "./election";
+import { boardDecides, type ElectionRule, finalists, type OfficeState, type TallyResult } from "./election";
 
 export interface OfficeSnapshot {
   id: string;
@@ -43,7 +43,9 @@ const roundOpen = (o: OfficeSnapshot) => o.rounds.some((r) => r.open);
 // Só uma Etapa aberta por eleição.
 function stageProblem(e: ElectionSnapshot) {
   if (!e.stage) return null;
-  return e.stage.kind === "round" ? "Já existe um escrutínio aberto nesta eleição" : "Há indicações abertas nesta eleição";
+  return e.stage.kind === "round"
+    ? "Já existe um escrutínio aberto nesta eleição"
+    : "Há indicações abertas nesta eleição";
 }
 
 function openNominations(o: OfficeSnapshot, e: ElectionSnapshot): Command {
@@ -53,7 +55,10 @@ function openNominations(o: OfficeSnapshot, e: ElectionSnapshot): Command {
 }
 
 /** Abrir o Escrutínio: o número, a cédula e quem passa a contar como aceito (sem Indicação, os Elegíveis sem resposta). */
-function openRound(o: OfficeSnapshot, e: ElectionSnapshot): Command<{ number: number; candidates: string[]; accept: string[] }> {
+function openRound(
+  o: OfficeSnapshot,
+  e: ElectionSnapshot,
+): Command<{ number: number; candidates: string[]; accept: string[] }> {
   if (o.elected) return no("Cargo já preenchido");
   const busy = stageProblem(e);
   if (busy) return no(busy);
@@ -64,7 +69,9 @@ function openRound(o: OfficeSnapshot, e: ElectionSnapshot): Command<{ number: nu
   // Só quem aceitou entra na cédula; sem Indicação, no 1º Escrutínio todo Elegível concorre (menos quem já declinou).
   const status = new Map(o.candidacies.map((k) => [k.voterId, k.status]));
   const everyone = number === 1 && o.maxNominations === 0;
-  let candidates = e.eligible.map((v) => v.id).filter((id) => status.get(id) === "accepted" || (everyone && !status.has(id)));
+  let candidates = e.eligible
+    .map((v) => v.id)
+    .filter((id) => status.get(id) === "accepted" || (everyone && !status.has(id)));
   if (number === 3) {
     // Quem declinou ou ficou inelegível sai antes do corte: os Finalistas são os 2 mais votados que restam.
     const cut = new Set(finalists(last!.result!.lines.filter((l) => candidates.includes(l.id))));
@@ -83,9 +90,12 @@ export function electProblem(o: OfficeSnapshot, e: ElectionSnapshot, voter: Pers
   if (!last?.result) return "Apure o escrutínio antes de confirmar o eleito";
   const r = last.result;
   if (!r.lines.some((l) => l.id === voter.id)) return "Esta pessoa não concorreu no último escrutínio deste cargo";
-  if (r.elected !== voter.id && !boardDecides(r, o.rule, last.number)) return "Pela regra, esta pessoa não venceu o escrutínio";
-  if (o.candidacies.some((k) => k.voterId === voter.id && k.status === "declined")) return `${voter.name} declinou o cargo`;
-  if (!e.eligible.some((v) => v.id === voter.id)) return `${voter.name} não está elegível (já eleito(a) para outro cargo ou marcado como não votável)`;
+  if (r.elected !== voter.id && !boardDecides(r, o.rule, last.number))
+    return "Pela regra, esta pessoa não venceu o escrutínio";
+  if (o.candidacies.some((k) => k.voterId === voter.id && k.status === "declined"))
+    return `${voter.name} declinou o cargo`;
+  if (!e.eligible.some((v) => v.id === voter.id))
+    return `${voter.name} não está elegível (já eleito(a) para outro cargo ou marcado como não votável)`;
   return null;
 }
 
@@ -117,7 +127,8 @@ function nextStep(o: OfficeSnapshot, electable: Person[]): NextStep {
   const last = o.rounds.at(-1);
   const r = last?.result;
   const decided = !!last && !!r && (!!r.elected || boardDecides(r, o.rule, last.number));
-  if (decided && electable.length) return { kind: "elect", round: last.number, byRule: !!r.elected, candidates: electable };
+  if (decided && electable.length)
+    return { kind: "elect", round: last.number, byRule: !!r.elected, candidates: electable };
   const number = o.rounds.length + 1;
   if (number > 3) return { kind: "stuck" };
   // Vencedor que não pode assumir (declinou, já eleito em outro Cargo, não votável): segue para novo Escrutínio sem ele.
@@ -128,7 +139,9 @@ function nextStep(o: OfficeSnapshot, electable: Person[]): NextStep {
 export function officeWorkflow(o: OfficeSnapshot, e: ElectionSnapshot) {
   const last = o.rounds.at(-1);
   const isStarted = started(o);
-  const electable = (last?.result?.lines ?? []).filter((l) => !electProblem(o, e, l)).map(({ id, name }) => ({ id, name }));
+  const electable = (last?.result?.lines ?? [])
+    .filter((l) => !electProblem(o, e, l))
+    .map(({ id, name }) => ({ id, name }));
   const accepted = new Set(o.candidacies.filter((k) => k.status === "accepted").map((k) => k.voterId));
   const gate = includeGate(o);
   const candidacy = candidacyProblem(o);
@@ -138,12 +151,17 @@ export function officeWorkflow(o: OfficeSnapshot, e: ElectionSnapshot) {
     next: nextStep(o, electable),
     openNominations: openNominations(o, e),
     // Todo indicado Elegível fica sem resposta; só entra na cédula depois que a Mesa registra o Aceite.
-    closeNominations: o.nominationStatus === "open" ? yes({ pending: o.nominees.filter((id) => e.eligible.some((v) => v.id === id)) }) : no("Indicações não estão abertas"),
+    closeNominations:
+      o.nominationStatus === "open"
+        ? yes({ pending: o.nominees.filter((id) => e.eligible.some((v) => v.id === id)) })
+        : no("Indicações não estão abertas"),
     openRound: openRound(o, e),
     closeRound: last?.open ? yes({ roundId: last.id }) : no("Escrutínio não está aberto"),
     setCandidacy: candidacy ? no(candidacy) : yes({}),
     include: gate ? no(gate) : yes({ voters: e.eligible.filter((v) => !accepted.has(v.id)) }),
-    remove: isStarted ? no(`A votação de ${o.name} já começou. Para recomeçar, use "Refazer cargo do zero" no Painel.`) : yes({}),
+    remove: isStarted
+      ? no(`A votação de ${o.name} já começou. Para recomeçar, use "Refazer cargo do zero" no Painel.`)
+      : yes({}),
     // Saída de emergência da Mesa: vale sempre, até com Escrutínio aberto.
     reset: yes({}),
   };

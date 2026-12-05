@@ -1,10 +1,17 @@
-import { useAction } from "../app/use-action";
-import { formatDate, churchOfficerLabels, donorRegistryLabels, educationLabels, maritalStatusLabels, sexLabels } from "@sm/shared";
+import {
+  churchOfficerLabels,
+  donorRegistryLabels,
+  educationLabels,
+  formatDate,
+  maritalStatusLabels,
+  sexLabels,
+} from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
 import { Check, Inbox, Trash2 } from "lucide-react";
-import { api, ok, type Reply } from "../app/api";
+import { useState } from "react";
+import { api, ok } from "../app/api";
+import { useAction } from "../app/use-action";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -23,15 +30,29 @@ const fieldLabels: [string, string, (v: unknown) => string][] = [
   ["hasChildren", "Tem filhos", (v) => (v ? "Sim" : "Não")],
   ["childrenCount", "Quantos filhos", String],
   ["disability", "Deficiência", String],
-  ["registeredDonor", "Doador cadastrado", (v) => (v as string[]).map((d) => donorRegistryLabels[d as keyof typeof donorRegistryLabels] ?? d).join(", ")],
+  [
+    "registeredDonor",
+    "Doador cadastrado",
+    (v) => (v as string[]).map((d) => donorRegistryLabels[d as keyof typeof donorRegistryLabels] ?? d).join(", "),
+  ],
   ["church", "Igreja", String],
   ["churchRole", "Cargo na igreja", String],
   ["umpRole", "Cargo na UMP", String],
-  ["churchOfficer", "Oficial da igreja", (v) => churchOfficerLabels[v as keyof typeof churchOfficerLabels] ?? String(v)],
+  [
+    "churchOfficer",
+    "Oficial da igreja",
+    (v) => churchOfficerLabels[v as keyof typeof churchOfficerLabels] ?? String(v),
+  ],
 ];
 
 function Fields({ payload }: { payload: Payload }) {
-  const filled = fieldLabels.filter(([key]) => payload[key] !== null && payload[key] !== undefined && payload[key] !== "" && !(Array.isArray(payload[key]) && payload[key].length === 0));
+  const filled = fieldLabels.filter(
+    ([key]) =>
+      payload[key] !== null &&
+      payload[key] !== undefined &&
+      payload[key] !== "" &&
+      !(Array.isArray(payload[key]) && payload[key].length === 0),
+  );
   if (filled.length === 0) return <p className="text-sm text-base-content/70">Só o nome foi preenchido.</p>;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -46,7 +67,6 @@ function Fields({ payload }: { payload: Payload }) {
 }
 
 export function RegistrationsPage() {
-  
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/fichas" });
   const queryKey = ["orgs", orgId, "registrations"];
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +81,24 @@ export function RegistrationsPage() {
 
   const act = useAction(setError);
   const linkAction = (action: "create" | "disable") => ({
-    call: () => (action === "create" ? api.orgs[":orgId"].registrations.link.$post({ param: { orgId } }) : api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } })),
-    ok: action === "create" ? "Novo link criado. O link antigo deixou de funcionar." : "Link desativado. Ninguém consegue mais enviar ficha por ele.",
+    call: () =>
+      action === "create"
+        ? api.orgs[":orgId"].registrations.link.$post({ param: { orgId } })
+        : api.orgs[":orgId"].registrations.link.$delete({ param: { orgId } }),
+    ok:
+      action === "create"
+        ? "Novo link criado. O link antigo deixou de funcionar."
+        : "Link desativado. Ninguém consegue mais enviar ficha por ele.",
   });
   const approve = (id: string, personId?: string) =>
     act.run({
-      call: () => api.orgs[":orgId"].registrations[":id"].approve.$post({ param: { orgId, id }, json: personId ? { personId } : {} }),
+      call: () =>
+        api.orgs[":orgId"].registrations[":id"].approve.$post({
+          param: { orgId, id },
+          json: personId ? { personId } : {},
+        }),
       ok: personId ? "Cadastro atualizado com os dados da ficha." : "Pessoa cadastrada a partir da ficha.",
     });
-
 
   const header = (
     <PageHeader
@@ -77,8 +106,22 @@ export function RegistrationsPage() {
       description="Os sócios preenchem a ficha pelo link e a diretoria confere aqui antes de salvar no cadastro."
     />
   );
-  if (data.isPending) return <main>{header}<Loading /></main>;
-  if (data.isError) return <main>{header}<p role="alert" className="alert alert-error alert-soft">{data.error.message}</p></main>;
+  if (data.isPending)
+    return (
+      <main>
+        {header}
+        <Loading />
+      </main>
+    );
+  if (data.isError)
+    return (
+      <main>
+        {header}
+        <p role="alert" className="alert alert-error alert-soft">
+          {data.error.message}
+        </p>
+      </main>
+    );
 
   const url = data.data.token ? `${window.location.origin}/ficha/${data.data.token}` : null;
   const pending = data.data.requests.filter((r) => r.status === "pending");
@@ -89,7 +132,11 @@ export function RegistrationsPage() {
       {header}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="grid content-start gap-4">
-          {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+          {error && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {error}
+            </p>
+          )}
           <h2 className="mt-0 flex items-center gap-2">
             Aguardando aprovação <span className="badge badge-soft badge-primary">{pending.length}</span>
           </h2>
@@ -107,22 +154,36 @@ export function RegistrationsPage() {
                     <div className="card-body gap-3">
                       <div>
                         <h3 className="card-title">{name}</h3>
-                        <p className="text-sm text-base-content/70">Enviada em {new Date(r.createdAt).toLocaleString("pt-BR")}</p>
+                        <p className="text-sm text-base-content/70">
+                          Enviada em {new Date(r.createdAt).toLocaleString("pt-BR")}
+                        </p>
                       </div>
                       <Fields payload={r.payload} />
                       {r.suggestedPerson && (
                         <p role="note" className="alert alert-warning alert-soft text-sm">
-                          Já existe no cadastro: {r.suggestedPerson.fullName}. Atualizar preenche só o que veio na ficha.
+                          Já existe no cadastro: {r.suggestedPerson.fullName}. Atualizar preenche só o que veio na
+                          ficha.
                         </p>
                       )}
                       <div className="card-actions">
                         {r.suggestedPerson && (
-                          <button type="button" className="btn-primary" disabled={act.isPending} onClick={() => approve(r.id, r.suggestedPerson!.id)}>
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={act.isPending}
+                            onClick={() => approve(r.id, r.suggestedPerson!.id)}
+                          >
                             Atualizar cadastro de {r.suggestedPerson.fullName}
                           </button>
                         )}
-                        <button type="button" className={r.suggestedPerson ? "" : "btn-primary"} disabled={act.isPending} onClick={() => approve(r.id)}>
-                          <Check aria-hidden className="size-4" /> {r.suggestedPerson ? "Criar como pessoa nova" : "Aprovar e cadastrar"}
+                        <button
+                          type="button"
+                          className={r.suggestedPerson ? "" : "btn-primary"}
+                          disabled={act.isPending}
+                          onClick={() => approve(r.id)}
+                        >
+                          <Check aria-hidden className="size-4" />{" "}
+                          {r.suggestedPerson ? "Criar como pessoa nova" : "Aprovar e cadastrar"}
                         </button>
                         <button
                           type="button"
@@ -130,9 +191,14 @@ export function RegistrationsPage() {
                           disabled={act.isPending}
                           onClick={() =>
                             act.run({
-                              call: () => api.orgs[":orgId"].registrations[":id"].reject.$post({ param: { orgId, id: r.id } }),
+                              call: () =>
+                                api.orgs[":orgId"].registrations[":id"].reject.$post({ param: { orgId, id: r.id } }),
                               ok: "Ficha descartada.",
-                              confirm: { message: `Descartar a ficha de ${name}?`, confirmLabel: "Descartar", danger: true },
+                              confirm: {
+                                message: `Descartar a ficha de ${name}?`,
+                                confirmLabel: "Descartar",
+                                danger: true,
+                              },
                             })
                           }
                         >
@@ -156,7 +222,9 @@ export function RegistrationsPage() {
                     {r.personId && (
                       <>
                         {" · "}
-                        <Link to="/sociedades/$orgId/pessoas/$personId" params={{ orgId, personId: r.personId }}>ver cadastro</Link>
+                        <Link to="/sociedades/$orgId/pessoas/$personId" params={{ orgId, personId: r.personId }}>
+                          ver cadastro
+                        </Link>
                       </>
                     )}
                   </li>
@@ -168,27 +236,69 @@ export function RegistrationsPage() {
 
         <section aria-labelledby="link-title" className="card card-border self-start bg-base-100">
           <div className="card-body gap-3">
-            <h2 id="link-title" className="card-title mt-0">Link da ficha</h2>
+            <h2 id="link-title" className="card-title mt-0">
+              Link da ficha
+            </h2>
             {url ? (
               <>
-                <p className="text-sm">Envie este link para os sócios (por exemplo, no grupo). Quem tiver o link consegue enviar uma ficha, mas nada entra no cadastro sem aprovação.</p>
+                <p className="text-sm">
+                  Envie este link para os sócios (por exemplo, no grupo). Quem tiver o link consegue enviar uma ficha,
+                  mas nada entra no cadastro sem aprovação.
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input aria-label="Link da ficha" readOnly value={url} className="min-w-0 flex-1" onFocus={(e) => e.target.select()} />
+                  <input
+                    aria-label="Link da ficha"
+                    readOnly
+                    value={url}
+                    className="min-w-0 flex-1"
+                    onFocus={(e) => e.target.select()}
+                  />
                   <button
                     type="button"
-                    onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => setError("Não foi possível copiar. Selecione o link e copie manualmente."))}
+                    onClick={() =>
+                      navigator.clipboard.writeText(url).then(
+                        () => setCopied(true),
+                        () => setError("Não foi possível copiar. Selecione o link e copie manualmente."),
+                      )
+                    }
                   >
-                    {copied ? <><Check aria-hidden className="size-4" /> Copiado</> : "Copiar link"}
+                    {copied ? (
+                      <>
+                        <Check aria-hidden className="size-4" /> Copiado
+                      </>
+                    ) : (
+                      "Copiar link"
+                    )}
                   </button>
                 </div>
                 <div className="card-actions">
-                  <button type="button" onClick={() => act.run({ ...linkAction("create"), confirm: { message: "Gerar um link novo? O link atual deixa de funcionar.", confirmLabel: "Gerar novo link" } })}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      act.run({
+                        ...linkAction("create"),
+                        confirm: {
+                          message: "Gerar um link novo? O link atual deixa de funcionar.",
+                          confirmLabel: "Gerar novo link",
+                        },
+                      })
+                    }
+                  >
                     Gerar novo link
                   </button>
                   <button
                     type="button"
                     className="btn-error btn-outline"
-                    onClick={() => act.run({ ...linkAction("disable"), confirm: { message: "Desativar a ficha? O link atual deixa de funcionar.", confirmLabel: "Desativar", danger: true } })}
+                    onClick={() =>
+                      act.run({
+                        ...linkAction("disable"),
+                        confirm: {
+                          message: "Desativar a ficha? O link atual deixa de funcionar.",
+                          confirmLabel: "Desativar",
+                          danger: true,
+                        },
+                      })
+                    }
                   >
                     Desativar ficha
                   </button>
@@ -198,7 +308,9 @@ export function RegistrationsPage() {
               <>
                 <p className="text-sm">A ficha está desativada. Ative para gerar um link e enviar aos sócios.</p>
                 <div className="card-actions">
-                  <button type="button" className="btn-primary" onClick={() => act.run(linkAction("create"))}>Ativar ficha</button>
+                  <button type="button" className="btn-primary" onClick={() => act.run(linkAction("create"))}>
+                    Ativar ficha
+                  </button>
                 </div>
               </>
             )}

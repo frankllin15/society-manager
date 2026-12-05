@@ -7,7 +7,9 @@ export const authClient = createAuthClient({
     magicLinkClient(),
     usernameClient(),
     // Campos que a API acrescenta ao usuário (ver apps/api/src/platform/auth.ts).
-    inferAdditionalFields({ user: { mustChangePassword: { type: "boolean" }, tempPasswordExpiresAt: { type: "date", required: false } } }),
+    inferAdditionalFields({
+      user: { mustChangePassword: { type: "boolean" }, tempPasswordExpiresAt: { type: "date", required: false } },
+    }),
   ],
 });
 

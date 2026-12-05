@@ -26,7 +26,9 @@ export const authSessions = pgTable("auth_sessions", {
   token: text("token").notNull().unique(),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
-  userId: text("user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => authUsers.id, { onDelete: "cascade" }),
   // Sessão aberta pelo link no e-mail: logo depois, a pessoa pode criar senha nova sem a anterior (esqueci a senha).
   signedInWithLink: boolean("signed_in_with_link").notNull().default(false),
   createdAt: createdAt(),
@@ -37,7 +39,9 @@ export const authAccounts = pgTable("auth_accounts", {
   id: text("id").primaryKey(),
   accountId: text("account_id").notNull(),
   providerId: text("provider_id").notNull(),
-  userId: text("user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => authUsers.id, { onDelete: "cascade" }),
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
   idToken: text("id_token"),

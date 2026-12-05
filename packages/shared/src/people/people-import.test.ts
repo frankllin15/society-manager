@@ -7,7 +7,10 @@ test("parseCsv detects ';' from Excel and handles quotes and line breaks", () =>
     ["nome", "obs"],
     ["Silva; Maria", 'disse "oi"\nok'],
   ]);
-  expect(parseCsv("﻿a,b\n1,2")).toEqual([["a", "b"], ["1", "2"]]);
+  expect(parseCsv("﻿a,b\n1,2")).toEqual([
+    ["a", "b"],
+    ["1", "2"],
+  ]);
 });
 
 test("reads the template and maps Portuguese values to the system's", () => {
@@ -33,7 +36,11 @@ test("accepts column names as they appear in other sheets and ignores the rest",
     ["Hércules Oliveira", "", "27", "Cooperador", "20/02/2021", "Ensino superior incompleto", "solteiro "],
   ]);
   expect(ignoredColumns).toEqual(["Idade"]);
-  expect(rows[0]!.person).toMatchObject({ education: "undergraduate_incomplete", maritalStatus: "single", membership: { type: "cooperating" } });
+  expect(rows[0]!.person).toMatchObject({
+    education: "undergraduate_incomplete",
+    maritalStatus: "single",
+    membership: { type: "cooperating" },
+  });
   expect(rows[0]!.warnings).toEqual([]);
 });
 

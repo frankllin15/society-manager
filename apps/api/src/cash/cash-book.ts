@@ -6,7 +6,11 @@ import { db } from "../platform/db";
 // Saldo e resumo do Caixa num lugar só: Caixa, Início, ACI e Relatório leem daqui (ver Saldo e Data de corte no GLOSSARY.md).
 
 /** Lançamentos vivos do ano até a Data de corte, com o Saldo depois de cada um, o Saldo final e o resumo do período. */
-export async function cashBook(orgId: string, { year, until = cutoffDate(year, today()) }: { year: number; until?: string }, q = db) {
+export async function cashBook(
+  orgId: string,
+  { year, until = cutoffDate(year, today()) }: { year: number; until?: string },
+  q = db,
+) {
   const E = schema.entries;
   const [rows, [socialYear]] = await Promise.all([
     q
@@ -46,7 +50,15 @@ export async function cashYear(orgId: string, year: number) {
           provider: schema.attachments.provider,
         })
         .from(schema.attachments)
-        .where(and(eq(schema.attachments.organizationId, orgId), inArray(schema.attachments.entryId, rows.map((r) => r.id))))
+        .where(
+          and(
+            eq(schema.attachments.organizationId, orgId),
+            inArray(
+              schema.attachments.entryId,
+              rows.map((r) => r.id),
+            ),
+          ),
+        )
     : [];
   const byTransaction = Map.groupBy(attachments, (a) => a.entryId);
   return {

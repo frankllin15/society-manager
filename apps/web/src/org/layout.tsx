@@ -1,11 +1,14 @@
-import { Link, Outlet, useParams, useRouterState, type RegisteredRouter } from "@tanstack/react-router";
-import { CalendarDays, FileText, House, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Link, Outlet, type RegisteredRouter, useParams, useRouterState } from "@tanstack/react-router";
+import { CalendarDays, FileText, House, type LucideIcon, Settings, Users, Wallet } from "lucide-react";
 import { currentYear, useOrgYear } from "../app/org-year";
 import { pageClass } from "../components/PageHeader";
 
 // Telas da Sociedade que só pedem orgId, tiradas do router: o menu só aceita tela que existe.
 type AppPath = keyof RegisteredRouter["routesByPath"] & string;
-export type OrgPath = Exclude<Extract<AppPath, `/sociedades/$orgId${string}`>, `/sociedades/$orgId/${string}$${string}` | `${string}/`>;
+export type OrgPath = Exclude<
+  Extract<AppPath, `/sociedades/$orgId${string}`>,
+  `/sociedades/$orgId/${string}$${string}` | `${string}/`
+>;
 
 // Menu por assunto. Tudo fica à vista: o assunto escolhido mostra suas telas logo abaixo, sem menu escondido.
 const groups: { label: string; short?: string; icon: LucideIcon; items: { to: OrgPath; label: string }[] }[] = [
@@ -30,7 +33,12 @@ const groups: { label: string; short?: string; icon: LucideIcon; items: { to: Or
     ],
   },
   { label: "Atividades", icon: CalendarDays, items: [{ to: "/sociedades/$orgId/atividades", label: "Atividades" }] },
-  { label: "Relatório anual", short: "Relatório", icon: FileText, items: [{ to: "/sociedades/$orgId/relatorio", label: "Relatório anual" }] },
+  {
+    label: "Relatório anual",
+    short: "Relatório",
+    icon: FileText,
+    items: [{ to: "/sociedades/$orgId/relatorio", label: "Relatório anual" }],
+  },
   {
     label: "Configurações",
     short: "Ajustes",
@@ -72,7 +80,9 @@ function OrgMenu({ orgId }: { orgId: string }) {
   return (
     <>
       {/* No celular os assuntos vão para o menu inferior; sem telas nem aviso, a faixa de cima ficaria vazia. */}
-      <div className={`border-b border-base-300 bg-base-100 print:hidden ${subItems || year !== currentYear ? "" : "max-md:hidden"}`}>
+      <div
+        className={`border-b border-base-300 bg-base-100 print:hidden ${subItems || year !== currentYear ? "" : "max-md:hidden"}`}
+      >
         <nav aria-label="Menu da sociedade" className="mx-auto grid max-w-screen-2xl gap-2 px-4 py-2 lg:px-6">
           {/* O daisyUI só estiliza .tab filho direto de .tabs, por isso sem lista aqui. No celular as abas dão lugar ao menu inferior. */}
           <div className="tabs tabs-box hidden flex-nowrap overflow-x-auto md:flex">
@@ -95,10 +105,18 @@ function OrgMenu({ orgId }: { orgId: string }) {
             })}
           </div>
           {activeGroup && subItems && (
-            <ul aria-label={`Telas de ${activeGroup.label}`} className="menu menu-horizontal flex-nowrap gap-1 overflow-x-auto p-0 md:flex-wrap">
+            <ul
+              aria-label={`Telas de ${activeGroup.label}`}
+              className="menu menu-horizontal flex-nowrap gap-1 overflow-x-auto p-0 md:flex-wrap"
+            >
               {subItems.map((i) => (
                 <li key={i.to}>
-                  <Link to={i.to} params={{ orgId }} aria-current={isActive(i.to) ? "page" : undefined} className={isActive(i.to) ? "menu-active" : "text-base-content"}>
+                  <Link
+                    to={i.to}
+                    params={{ orgId }}
+                    aria-current={isActive(i.to) ? "page" : undefined}
+                    className={isActive(i.to) ? "menu-active" : "text-base-content"}
+                  >
                     {i.label}
                   </Link>
                 </li>
@@ -107,8 +125,12 @@ function OrgMenu({ orgId }: { orgId: string }) {
           )}
           {year !== currentYear && (
             <div role="note" className="alert alert-warning">
-              <span>Você está vendo <strong>{year}</strong>. Tudo o que fizer agora vale para {year}.</span>
-              <button type="button" className="btn-neutral" onClick={() => setYear(currentYear)}>Voltar para {currentYear}</button>
+              <span>
+                Você está vendo <strong>{year}</strong>. Tudo o que fizer agora vale para {year}.
+              </span>
+              <button type="button" className="btn-neutral" onClick={() => setYear(currentYear)}>
+                Voltar para {currentYear}
+              </button>
             </div>
           )}
         </nav>

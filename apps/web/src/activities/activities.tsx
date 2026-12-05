@@ -1,12 +1,12 @@
-import { useActivities } from "../app/queries";
 import { dateRange, monthNames, today } from "@sm/shared";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useState } from "react";
+import { useOrgYear, yearOptions } from "../app/org-year";
+import { useActivities } from "../app/queries";
 import { EmptyState } from "../components/EmptyState";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useOrgYear, yearOptions } from "../app/org-year";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 export function ActivitiesPage() {
@@ -29,12 +29,23 @@ export function ActivitiesPage() {
   const byMonth = Map.groupBy(done, (a) => Number(a.startDate.slice(5, 7)) - 1);
 
   const item = (a: NonNullable<typeof list.data>[number]) => (
-    <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-base-300 px-4 py-3 last:border-b-0">
+    <li
+      key={a.id}
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-base-300 px-4 py-3 last:border-b-0"
+    >
       <span className="w-44 shrink-0 text-sm text-base-content/70">{dateRange(a.startDate, a.endDate)}</span>
-      <Link to="/sociedades/$orgId/atividades/$activityId" params={{ orgId, activityId: a.id }} className="font-semibold">{a.title}</Link>
+      <Link
+        to="/sociedades/$orgId/atividades/$activityId"
+        params={{ orgId, activityId: a.id }}
+        className="font-semibold"
+      >
+        {a.title}
+      </Link>
       {a.location && <span className="text-sm text-base-content/70">{a.location}</span>}
       {a.recurring && <span className="badge badge-soft badge-sm">recorrente</span>}
-      <span className="ml-auto text-sm">{a.attendeesCount} {a.attendeesCount === 1 ? "pessoa" : "pessoas"}</span>
+      <span className="ml-auto text-sm">
+        {a.attendeesCount} {a.attendeesCount === 1 ? "pessoa" : "pessoas"}
+      </span>
     </li>
   );
 
@@ -51,61 +62,103 @@ export function ActivitiesPage() {
       />
 
       <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span id="view-label" className="text-sm font-semibold">Ver como</span>
-        {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões de alternância; fieldset mudaria o layout. */}
-        <div role="group" aria-labelledby="view-label" className="join">
-          <button type="button" aria-pressed={view === "list"} className={`join-item ${view === "list" ? "btn-neutral" : "bg-base-100"}`} onClick={() => setView("list")}>Lista</button>
-          <button type="button" aria-pressed={view === "month"} className={`join-item ${view === "month" ? "btn-neutral" : "bg-base-100"}`} onClick={() => setView("month")}>Mês</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <span id="view-label" className="text-sm font-semibold">
+            Ver como
+          </span>
+          {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões de alternância; fieldset mudaria o layout. */}
+          <div role="group" aria-labelledby="view-label" className="join">
+            <button
+              type="button"
+              aria-pressed={view === "list"}
+              className={`join-item ${view === "list" ? "btn-neutral" : "bg-base-100"}`}
+              onClick={() => setView("list")}
+            >
+              Lista
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === "month"}
+              className={`join-item ${view === "month" ? "btn-neutral" : "bg-base-100"}`}
+              onClick={() => setView("month")}
+            >
+              Mês
+            </button>
+          </div>
         </div>
-      </div>
 
-      {list.isPending && <Loading />}
-      {list.isError && <p role="alert" className="alert alert-error alert-soft">{list.error.message}</p>}
-      {view === "month" && list.data && (
-        <section aria-labelledby="month-title" className="card card-border bg-base-100">
-          <div className="card-body gap-2 p-2 sm:p-4">
-          <div className="flex items-center justify-center gap-2">
-            <button type="button" className="btn-ghost btn-square" onClick={() => goMonth(-1)} disabled={year === yearOptions.at(-1) && month === 0} aria-label="Mês anterior">
-              <ChevronLeft aria-hidden className="size-5" />
-            </button>
-            <h2 id="month-title" className="my-0 min-w-44 text-center">{monthNames[month]} de {year}</h2>
-            <button type="button" className="btn-ghost btn-square" onClick={() => goMonth(1)} disabled={year === yearOptions[0] && month === 11} aria-label="Próximo mês">
-              <ChevronRight aria-hidden className="size-5" />
-            </button>
-          </div>
-          <MonthGrid orgId={orgId} year={year} month={month} activities={list.data} />
-          </div>
-        </section>
-      )}
-
-      {view === "list" && list.data?.length === 0 && (
-        <EmptyState
-          icon={CalendarDays}
-          action={<Link to="/sociedades/$orgId/atividades/nova" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar atividade</Link>}
-        >
-          <p>Nenhuma atividade em {year}. Cadastre o calendário do ano.</p>
-        </EmptyState>
-      )}
-
-      {view === "list" && upcoming.length > 0 && (
-        <section aria-labelledby="upcoming-title" className="grid gap-2">
-          <h2 id="upcoming-title" className="mt-0">Próximas</h2>
-          <ul className="rounded-box border border-base-300 bg-base-100">{upcoming.map(item)}</ul>
-        </section>
-      )}
-
-      {view === "list" && done.length > 0 && (
-        <section aria-labelledby="done-title" className="grid gap-2">
-          <h2 id="done-title" className="mt-0">Realizadas</h2>
-          {[...byMonth].map(([month, items]) => (
-            <div key={month} className="grid gap-1">
-              <h3 className="text-sm font-semibold text-base-content/70">{monthNames[month]}</h3>
-              <ul className="rounded-box border border-base-300 bg-base-100">{items.map(item)}</ul>
+        {list.isPending && <Loading />}
+        {list.isError && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {list.error.message}
+          </p>
+        )}
+        {view === "month" && list.data && (
+          <section aria-labelledby="month-title" className="card card-border bg-base-100">
+            <div className="card-body gap-2 p-2 sm:p-4">
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost btn-square"
+                  onClick={() => goMonth(-1)}
+                  disabled={year === yearOptions.at(-1) && month === 0}
+                  aria-label="Mês anterior"
+                >
+                  <ChevronLeft aria-hidden className="size-5" />
+                </button>
+                <h2 id="month-title" className="my-0 min-w-44 text-center">
+                  {monthNames[month]} de {year}
+                </h2>
+                <button
+                  type="button"
+                  className="btn-ghost btn-square"
+                  onClick={() => goMonth(1)}
+                  disabled={year === yearOptions[0] && month === 11}
+                  aria-label="Próximo mês"
+                >
+                  <ChevronRight aria-hidden className="size-5" />
+                </button>
+              </div>
+              <MonthGrid orgId={orgId} year={year} month={month} activities={list.data} />
             </div>
-          ))}
-        </section>
-      )}
+          </section>
+        )}
+
+        {view === "list" && list.data?.length === 0 && (
+          <EmptyState
+            icon={CalendarDays}
+            action={
+              <Link to="/sociedades/$orgId/atividades/nova" params={{ orgId }} className="btn btn-primary">
+                <Plus aria-hidden className="size-4" /> Cadastrar atividade
+              </Link>
+            }
+          >
+            <p>Nenhuma atividade em {year}. Cadastre o calendário do ano.</p>
+          </EmptyState>
+        )}
+
+        {view === "list" && upcoming.length > 0 && (
+          <section aria-labelledby="upcoming-title" className="grid gap-2">
+            <h2 id="upcoming-title" className="mt-0">
+              Próximas
+            </h2>
+            <ul className="rounded-box border border-base-300 bg-base-100">{upcoming.map(item)}</ul>
+          </section>
+        )}
+
+        {view === "list" && done.length > 0 && (
+          <section aria-labelledby="done-title" className="grid gap-2">
+            <h2 id="done-title" className="mt-0">
+              Realizadas
+            </h2>
+            {[...byMonth].map(([month, items]) => (
+              <div key={month} className="grid gap-1">
+                <h3 className="text-sm font-semibold text-base-content/70">{monthNames[month]}</h3>
+                <ul className="rounded-box border border-base-300 bg-base-100">{items.map(item)}</ul>
+              </div>
+            ))}
+          </section>
+        )}
       </div>
     </main>
   );
@@ -115,22 +168,42 @@ type CalendarActivity = { id: string; title: string; startDate: string; endDate:
 
 /** Grade do mês (semana começando no domingo); atividade de vários dias aparece em cada dia. */
 // shortcut: só mostra atividades que começam no ano escolhido; uma que começa em dezembro e termina em janeiro não aparece em janeiro.
-function MonthGrid({ orgId, year, month, activities }: { orgId: string; year: number; month: number; activities: CalendarActivity[] }) {
+function MonthGrid({
+  orgId,
+  year,
+  month,
+  activities,
+}: {
+  orgId: string;
+  year: number;
+  month: number;
+  activities: CalendarActivity[];
+}) {
   const pad = (n: number) => String(n).padStart(2, "0");
   const iso = (day: number) => `${year}-${pad(month + 1)}-${pad(day)}`;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells: (number | null)[] = [...Array<null>(new Date(year, month, 1).getDay()).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  const cells: (number | null)[] = [
+    ...Array<null>(new Date(year, month, 1).getDay()).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
   while (cells.length % 7) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   const now = today();
-  const on = (day: number) => activities.filter((a) => a.startDate <= iso(day) && iso(day) <= (a.endDate ?? a.startDate));
+  const on = (day: number) =>
+    activities.filter((a) => a.startDate <= iso(day) && iso(day) <= (a.endDate ?? a.startDate));
 
   return (
     <table className="mt-2 w-full table-fixed border-collapse text-sm">
       <thead>
         <tr>
           {weekdays.map((d) => (
-            <th key={d} scope="col" className="border-b border-base-300 py-1 text-center text-xs font-semibold text-base-content/70">{d}</th>
+            <th
+              key={d}
+              scope="col"
+              className="border-b border-base-300 py-1 text-center text-xs font-semibold text-base-content/70"
+            >
+              {d}
+            </th>
           ))}
         </tr>
       </thead>
@@ -139,8 +212,11 @@ function MonthGrid({ orgId, year, month, activities }: { orgId: string; year: nu
           // biome-ignore lint/suspicious/noArrayIndexKey: a posição na grade do calendário é a identidade da célula.
           <tr key={w}>
             {week.map((day, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a posição na grade do calendário é a identidade da célula.
-              <td key={i} className={`h-24 border border-base-300 p-1 align-top ${day && iso(day) === now ? "bg-warning/15" : ""}`}>
+              <td
+                // biome-ignore lint/suspicious/noArrayIndexKey: a posição na grade do calendário é a identidade da célula.
+                key={i}
+                className={`h-24 border border-base-300 p-1 align-top ${day && iso(day) === now ? "bg-warning/15" : ""}`}
+              >
                 {day && (
                   <>
                     <span className={`text-xs ${iso(day) === now ? "font-bold" : "text-base-content/70"}`}>

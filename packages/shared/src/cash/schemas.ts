@@ -60,7 +60,14 @@ export const entrySchema = z.object({
 export type EntryInput = z.infer<typeof entrySchema>;
 
 /** Tipos de comprovante aceitos e tamanho máximo do arquivo. */
-export const attachmentTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] as const;
+export const attachmentTypes = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+] as const;
 export const attachmentMaxBytes = 10 * 1024 * 1024;
 
 /** Comprovante que já está em outro lugar (ex.: link do Drive dos anos anteriores). */
@@ -80,13 +87,21 @@ export const transferSchema = z
     amount: cents.positive("O valor precisa ser maior que zero"),
     description: z.string().trim().max(200).optional(),
   })
-  .refine((t) => t.fromAccountId !== t.toAccountId, { message: "As contas de origem e destino precisam ser diferentes", path: ["toAccountId"] });
+  .refine((t) => t.fromAccountId !== t.toAccountId, {
+    message: "As contas de origem e destino precisam ser diferentes",
+    path: ["toAccountId"],
+  });
 export type TransferInput = z.infer<typeof transferSchema>;
 
 /** Dividir um lançamento em partes (ex.: parte paga com a verba, parte com as inscrições). */
 export const splitSchema = z.object({
   parts: z
-    .array(z.object({ amount: cents.positive("Cada parte precisa ter valor maior que zero"), grantId: z.uuid().nullable().optional() }))
+    .array(
+      z.object({
+        amount: cents.positive("Cada parte precisa ter valor maior que zero"),
+        grantId: z.uuid().nullable().optional(),
+      }),
+    )
     .min(2, "Divida em pelo menos duas partes")
     .max(10),
 });

@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq, ilike, sql } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture, currentYear } from "../platform/test-fixture";
@@ -29,11 +29,18 @@ const url = (o = org) => `/api/orgs/${o}/board`;
 const add = (user: string, body: object, o = org) => f.request(url(o), user, { method: "POST", body });
 
 test("president adds someone who never logged in, for this year or the next", async () => {
-  const res = await add(president, { email: ` ${invited("bianca").toUpperCase()} `, role: "treasurer", year: currentYear + 1 });
+  const res = await add(president, {
+    email: ` ${invited("bianca").toUpperCase()} `,
+    role: "treasurer",
+    year: currentYear + 1,
+  });
   expect(res.status).toBe(201);
   expect(((await res.json()) as Member).invite).toBe("logged");
 
-  const [user] = await db.select().from(schema.authUsers).where(eq(schema.authUsers.email, invited("bianca")));
+  const [user] = await db
+    .select()
+    .from(schema.authUsers)
+    .where(eq(schema.authUsers.email, invited("bianca")));
   expect(user).toBeDefined();
 
   const list = (await (await f.request(`${url()}?year=${currentYear + 1}`, secretary)).json()) as Member[];
@@ -46,7 +53,12 @@ test("an account created with capitals is found by its e-mail, not duplicated", 
   const res = await add(president, { email: invited("eva"), role: "first_secretary", year: currentYear + 1 });
   expect(res.status).toBe(201);
   expect(((await res.json()) as Member & { userId: string }).userId).toBe(id);
-  expect(await db.select().from(schema.authUsers).where(sql`lower(${schema.authUsers.email}) = ${invited("eva")}`)).toHaveLength(1);
+  expect(
+    await db
+      .select()
+      .from(schema.authUsers)
+      .where(sql`lower(${schema.authUsers.email}) = ${invited("eva")}`),
+  ).toHaveLength(1);
 });
 
 test("the same person cannot get two roles in the same year", async () => {
@@ -68,7 +80,9 @@ test("any board member manages the board, but only for this year or the next", a
 });
 
 test("nobody can remove their own mandate, but can remove others", async () => {
-  const board = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & { userId: string })[];
+  const board = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & {
+    userId: string;
+  })[];
   const own = board.find((m) => m.userId === president)!;
   expect((await f.request(`${url()}/${own.id}`, president, { method: "DELETE" })).status).toBe(409);
 
@@ -84,15 +98,20 @@ test("a president of another organization cannot touch this board", async () => 
 });
 
 test("any board member changes a role, their own included, only in the current or elected year", async () => {
-  const mandates = (await (await f.request(`${url()}?year=${currentYear}`, secretary)).json()) as (Member & { userId: string })[];
+  const mandates = (await (await f.request(`${url()}?year=${currentYear}`, secretary)).json()) as (Member & {
+    userId: string;
+  })[];
   const own = mandates.find((m) => m.userId === secretary)!;
-  const change = (id: string, role: string, user = secretary, o = org) => f.request(`${url(o)}/${id}`, user, { method: "PATCH", body: { role } });
+  const change = (id: string, role: string, user = secretary, o = org) =>
+    f.request(`${url(o)}/${id}`, user, { method: "PATCH", body: { role } });
 
   expect((await change(own.id, "vice_president")).status).toBe(200);
   const presidentMandate = mandates.find((m) => m.userId === president)!;
   expect((await change(presidentMandate.id, "second_secretary")).status).toBe(409);
   expect((await change(presidentMandate.id, "treasurer")).status).toBe(200);
-  const after = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & { userId: string })[];
+  const after = (await (await f.request(`${url()}?year=${currentYear}`, president)).json()) as (Member & {
+    userId: string;
+  })[];
   expect(after.find((m) => m.userId === secretary)!.role).toBe("vice_president");
   expect(after.find((m) => m.userId === president)!.role).toBe("treasurer");
 
@@ -100,12 +119,18 @@ test("any board member changes a role, their own included, only in the current o
   const outsider = await f.user(otherOrg, "president");
   expect((await change(own.id, "treasurer", outsider, otherOrg)).status).toBe(404);
 
-  const [old] = await db.insert(schema.mandates).values({ organizationId: org, userId: president, role: "treasurer", year: currentYear - 1 }).returning();
+  const [old] = await db
+    .insert(schema.mandates)
+    .values({ organizationId: org, userId: president, role: "treasurer", year: currentYear - 1 })
+    .returning();
   expect((await change(old!.id, "president")).status).toBe(400);
 });
 
 test("a past year's board cannot be removed", async () => {
-  const [old] = await db.insert(schema.mandates).values({ organizationId: org, userId: secretary, role: "treasurer", year: currentYear - 2 }).returning();
+  const [old] = await db
+    .insert(schema.mandates)
+    .values({ organizationId: org, userId: secretary, role: "treasurer", year: currentYear - 2 })
+    .returning();
   expect((await f.request(`${url()}/${old!.id}`, president, { method: "DELETE" })).status).toBe(400);
   expect(await db.select().from(schema.mandates).where(eq(schema.mandates.id, old!.id))).toHaveLength(1);
 });

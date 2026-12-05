@@ -4,7 +4,16 @@ import { and, asc, eq } from "drizzle-orm";
 import { db, type Tx } from "../platform/db";
 import { rateLimiter } from "../platform/rate-limit";
 import { refuse } from "../platform/refusal";
-import { eligibleVoters, isUniqueViolation, lockElection, logEvent, notifyElection, openNomination, openRound, roundCandidates } from "./elections";
+import {
+  eligibleVoters,
+  isUniqueViolation,
+  lockElection,
+  logEvent,
+  notifyElection,
+  openNomination,
+  openRound,
+  roundCandidates,
+} from "./elections";
 
 // O eleitor na votação, sem login, pelo código de 6 caracteres: credenciar-se, indicar e votar.
 // Só código inexistente conta para o limite: pelo túnel ou no Wi-Fi do local, todos os celulares chegam com o mesmo IP.
@@ -20,7 +29,9 @@ const voterError = (error: VoterError) => refuse(error, 409);
 export async function voterByCode(raw: string | undefined, ip: string) {
   if (wrongCodes.blocked(ip)) throw refuse("too_many_codes", 429);
   const code = normalizeVoterCode(raw ?? "");
-  const [voter] = voterCodePattern.test(code) ? await db.select().from(schema.electionVoters).where(eq(schema.electionVoters.code, code)) : [];
+  const [voter] = voterCodePattern.test(code)
+    ? await db.select().from(schema.electionVoters).where(eq(schema.electionVoters.code, code))
+    : [];
   if (!voter) {
     wrongCodes.hit(ip);
     throw refuse("voter_unknown", 401);
@@ -40,16 +51,25 @@ async function lockVoter(tx: Tx, voter: Voter) {
 export async function voterState(voter: Voter) {
   const [[election], [org]] = await Promise.all([
     db.select({ name: schema.elections.name }).from(schema.elections).where(eq(schema.elections.id, voter.electionId)),
-    db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, voter.organizationId)),
+    db
+      .select({ name: schema.organizations.name })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, voter.organizationId)),
   ]);
-  const base = { voter: { name: voter.name, present: voter.present }, election: election?.name ?? "", organization: org?.name ?? "" };
+  const base = {
+    voter: { name: voter.name, present: voter.present },
+    election: election?.name ?? "",
+    organization: org?.name ?? "",
+  };
 
   const round = await openRound(db, voter.electionId);
   if (round) {
     const [att] = await db
       .select({ votedAt: schema.electionAttendance.votedAt })
       .from(schema.electionAttendance)
-      .where(and(eq(schema.electionAttendance.roundId, round.round.id), eq(schema.electionAttendance.voterId, voter.id)));
+      .where(
+        and(eq(schema.electionAttendance.roundId, round.round.id), eq(schema.electionAttendance.voterId, voter.id)),
+      );
     return {
       ...base,
       stage: {
@@ -69,7 +89,9 @@ export async function voterState(voter: Voter) {
       .select({ name: schema.electionVoters.name })
       .from(schema.electionNominations)
       .innerJoin(schema.electionVoters, eq(schema.electionVoters.id, schema.electionNominations.nomineeId))
-      .where(and(eq(schema.electionNominations.officeId, office.id), eq(schema.electionNominations.nominatorId, voter.id)))
+      .where(
+        and(eq(schema.electionNominations.officeId, office.id), eq(schema.electionNominations.nominatorId, voter.id)),
+      )
       .orderBy(asc(schema.electionVoters.name));
     return {
       ...base,
@@ -95,7 +117,13 @@ export async function checkIn(voter: Voter) {
       .where(and(eq(schema.electionVoters.id, voter.id), eq(schema.electionVoters.present, false)))
       .returning();
     if (updated) {
-      await logEvent(db, { id: voter.electionId, organizationId: voter.organizationId }, "check_in", `${voter.name} credenciou-se com o código (presente)`, null);
+      await logEvent(
+        db,
+        { id: voter.electionId, organizationId: voter.organizationId },
+        "check_in",
+        `${voter.name} credenciou-se com o código (presente)`,
+        null,
+      );
       // "progress": a presença aparece no painel e no telão; os outros celulares não mudam.
       await notifyElection(db, voter.electionId, "progress");
     }
@@ -119,7 +147,9 @@ export async function nominate(voter: Voter, officeId: string, nominees: string[
       .where(and(eq(schema.electionNominations.officeId, office.id), eq(schema.electionNominations.nominatorId, v.id)))
       .limit(1);
     if (already) throw voterError("vote_duplicate");
-    await tx.insert(schema.electionNominations).values(nominees.map((nomineeId) => ({ officeId: office.id, nominatorId: v.id, nomineeId })));
+    await tx
+      .insert(schema.electionNominations)
+      .values(nominees.map((nomineeId) => ({ officeId: office.id, nominatorId: v.id, nomineeId })));
     await notifyElection(tx, v.electionId, "progress");
   });
   return voterState(voter);
@@ -132,7 +162,8 @@ export async function vote(voter: Voter, roundId: string, option: string) {
       const round = await openRound(tx, v.electionId);
       if (!round || round.round.id !== roundId) throw voterError("vote_closed");
       const candidate = option === "blank" ? null : option;
-      if (candidate && !(await roundCandidates(tx, roundId)).some((r) => r.id === candidate)) throw voterError("vote_candidate");
+      if (candidate && !(await roundCandidates(tx, roundId)).some((r) => r.id === candidate))
+        throw voterError("vote_candidate");
       // A chave de comparecimento impede voto duplo; o voto vai para outra tabela, sem eleitor e sem data.
       await tx.insert(schema.electionAttendance).values({ roundId, voterId: v.id });
       await tx.insert(schema.electionVotes).values({ roundId, candidateVoterId: candidate });

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createFixture, refusalOf } from "../platform/test-fixture";
 import * as mesa from "./mesa";
-import { checkIn, nominate, vote, voterByCode, type Voter } from "./voting";
+import { checkIn, nominate, type Voter, vote, voterByCode } from "./voting";
 
 // O eleitor pelo module, sem HTTP: o que conta como presença, Indicação e voto, e cada recusa da tela do eleitor.
 const f = createFixture();
@@ -20,7 +20,8 @@ const byName = async (name: string) => {
 beforeAll(async () => {
   org = await f.org("Org votação");
   user = await f.user(org, "president");
-  for (const name of ["Ana", "Bia", "Caio"]) await f.person(org, name, { membership: { type: "active", since: "2020-01-01" } });
+  for (const name of ["Ana", "Bia", "Caio"])
+    await f.person(org, name, { membership: { type: "active", since: "2020-01-01" } });
   election = await mesa.createElection(actor(), { name: "Eleição", referenceDate: "2026-01-31" });
   office = (await mesa.electionDetail(org, election)).offices[0]!.id;
   for (const name of ["Ana", "Bia", "Caio"]) voters[name] = await byName(name);
@@ -43,7 +44,11 @@ test("a voter who has not checked in cannot nominate; entering with the code che
 test("Indicação: only while open, within the limit, of eligible voters, once", async () => {
   expect(await refusalOf(nominate(voters.Ana!, office, [voters.Bia!.id]))).toBe("vote_closed");
   await mesa.openNominations(actor(), election, office);
-  expect(await refusalOf(nominate(voters.Ana!, office, [voters.Ana!.id, voters.Bia!.id, voters.Caio!.id, crypto.randomUUID()]))).toBe("vote_limit");
+  expect(
+    await refusalOf(
+      nominate(voters.Ana!, office, [voters.Ana!.id, voters.Bia!.id, voters.Caio!.id, crypto.randomUUID()]),
+    ),
+  ).toBe("vote_limit");
   expect(await refusalOf(nominate(voters.Ana!, office, [crypto.randomUUID()]))).toBe("vote_candidate");
   await nominate(voters.Ana!, office, [voters.Bia!.id]);
   expect(await refusalOf(nominate(voters.Ana!, office, [voters.Caio!.id]))).toBe("vote_duplicate");

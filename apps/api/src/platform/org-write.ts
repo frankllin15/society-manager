@@ -31,13 +31,18 @@ export function scoped(tx: Tx, { orgId, userId }: { orgId: string; userId: strin
     userId,
     /** Registra no Histórico, na mesma transação da alteração: nunca há mudança sem registro. */
     async audit(e: AuditEntry) {
-      await tx.insert(schema.auditLogs).values({ ...e, organizationId: orgId, userId, before: e.before ?? null, after: e.after ?? null });
+      await tx
+        .insert(schema.auditLogs)
+        .values({ ...e, organizationId: orgId, userId, before: e.before ?? null, after: e.after ?? null });
     },
     /** O id vem do cliente e não pode apontar para outra Sociedade: recusa (invalid_reference) se algum não for desta. Vazios são ignorados. */
     async own(table: OrgTable, ids: (string | null | undefined)[]) {
       const wanted = [...new Set(ids.filter((id): id is string => !!id))];
       if (!wanted.length) return;
-      const found = await tx.select({ id: table.id }).from(table).where(and(eq(table.organizationId, orgId), inArray(table.id, wanted)));
+      const found = await tx
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.organizationId, orgId), inArray(table.id, wanted)));
       if (found.length !== wanted.length) throw refuse("invalid_reference", 400);
     },
   };
@@ -47,7 +52,11 @@ export type OrgWrite = ReturnType<typeof scoped>;
 
 /** Trava a Sociedade até o fim da transação: lançamento e fechamento de mês, ou duas inclusões na Diretoria, nunca correm juntos. */
 export async function lockOrganization(tx: Tx, orgId: string) {
-  await tx.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.id, orgId)).for("update");
+  await tx
+    .select({ id: schema.organizations.id })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId))
+    .for("update");
 }
 
 export function orgWrite<T>(actor: Actor, fn: (w: OrgWrite) => Promise<T>): Promise<T> {

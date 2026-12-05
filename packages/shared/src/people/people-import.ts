@@ -1,6 +1,6 @@
+import { fold } from "../format";
 import type { MembershipType, PersonInput } from "./schemas";
 import { personSchema } from "./schemas";
-import { fold } from "../format";
 
 /** Colunas do modelo de importação, na ordem em que aparecem no arquivo de exemplo. */
 export const importColumns = [
@@ -74,7 +74,8 @@ function parseEducation(v: string): { value?: PersonInput["education"]; note?: s
   if (/doutorad/.test(v)) return { value: "doctorate" };
   if (/mestrad/.test(v)) return { value: "masters" };
   if (/pos|especializ|mba/.test(v)) return { value: "postgraduate" };
-  if (/superior|graduac|graduad|faculdade/.test(v)) return { value: incomplete ? "undergraduate_incomplete" : "undergraduate" };
+  if (/superior|graduac|graduad|faculdade/.test(v))
+    return { value: incomplete ? "undergraduate_incomplete" : "undergraduate" };
   if (/tecnic/.test(v)) return { value: "technical" };
   if (/medio/.test(v)) return { value: incomplete ? "high_school_incomplete" : "high_school" };
   if (/fundamental/.test(v)) return { value: incomplete ? "elementary_incomplete" : "elementary" };
@@ -97,8 +98,17 @@ export interface ImportRow {
 }
 
 /** Converte a tabela lida do CSV nas pessoas a importar, com erros e avisos por linha. */
-export function readPeopleTable(table: string[][]): { rows: ImportRow[]; missingColumns: string[]; ignoredColumns: string[] } {
-  const columnKey = (h: string) => aliases[fold(h).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")];
+export function readPeopleTable(table: string[][]): {
+  rows: ImportRow[];
+  missingColumns: string[];
+  ignoredColumns: string[];
+} {
+  const columnKey = (h: string) =>
+    aliases[
+      fold(h)
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_|_$/g, "")
+    ];
   // Planilhas costumam ter linhas de título antes do cabeçalho: usa a primeira (entre as 10 primeiras) com a coluna "nome".
   const headerIndex = table.slice(0, 10).findIndex((r) => r.some((h) => columnKey(h) === "nome"));
   if (headerIndex === -1) return { rows: [], missingColumns: ["nome"], ignoredColumns: [] };
@@ -134,7 +144,8 @@ export function readPeopleTable(table: string[][]): { rows: ImportRow[]; missing
 
     const educationText = raw("escolaridade");
     const education = educationText ? parseEducation(fold(educationText)) : {};
-    if (educationText && !education.value) warnings.push(`Escolaridade "${educationText}" não reconhecida; ficou em branco`);
+    if (educationText && !education.value)
+      warnings.push(`Escolaridade "${educationText}" não reconhecida; ficou em branco`);
     if (education.note) warnings.push(`Escolaridade: ${education.note}`);
 
     const person: ImportRow["person"] = {
@@ -149,11 +160,15 @@ export function readPeopleTable(table: string[][]): { rows: ImportRow[]; missing
 
     const typeText = raw("tipo_socio");
     const type = parseMembershipType(fold(typeText));
-    if (type === undefined) errors.push(`Tipo de sócio "${typeText}" inválido; use Ativo, Cooperador ou deixe em branco`);
+    if (type === undefined)
+      errors.push(`Tipo de sócio "${typeText}" inválido; use Ativo, Cooperador ou deixe em branco`);
     if (type) {
       const since = parseDate(raw("socio_desde"));
       if (since) person.membership = { type, date: since };
-      else errors.push(raw("socio_desde") ? `"Sócio desde" inválido; use dd/mm/aaaa` : `Informe "sócio desde" para quem é sócio`);
+      else
+        errors.push(
+          raw("socio_desde") ? `"Sócio desde" inválido; use dd/mm/aaaa` : `Informe "sócio desde" para quem é sócio`,
+        );
     }
 
     const parsed = personSchema.safeParse(person);

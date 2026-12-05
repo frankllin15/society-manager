@@ -1,6 +1,6 @@
-import type { MembershipPeriod } from "../people/membership";
-import type { FeeModel } from "../org/schemas";
 import { monthNames } from "../format";
+import type { FeeModel } from "../org/schemas";
+import type { MembershipPeriod } from "../people/membership";
 
 /** Na anuidade, o pagamento do ano fica registrado como período 0 (em vez de um mês de 1 a 12). */
 export const ANNUAL_PERIOD = 0;
@@ -10,7 +10,8 @@ export interface TypedMembership extends MembershipPeriod {
 }
 
 const monthStart = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}-01`;
-const nextMonthStart = (year: number, month: number) => (month === 12 ? monthStart(year + 1, 1) : monthStart(year, month + 1));
+const nextMonthStart = (year: number, month: number) =>
+  month === 12 ? monthStart(year + 1, 1) : monthStart(year, month + 1);
 
 /** Meses (1 a 12) em que a pessoa foi sócia ativa em algum dia: só nesses ela deve mensalidade. */
 export function activeMonths(memberships: TypedMembership[], year: number): number[] {
@@ -61,7 +62,13 @@ const short = (month: number) => monthNames[month - 1]!.slice(0, 3).toLowerCase(
 
 /** "jan" e "anuidade"; com o ano, "jan/2026" e "anuidade 2026". */
 export const periodLabel = (period: number, year?: number) =>
-  period === ANNUAL_PERIOD ? (year ? `anuidade ${year}` : "anuidade") : year ? `${short(period)}/${year}` : short(period);
+  period === ANNUAL_PERIOD
+    ? year
+      ? `anuidade ${year}`
+      : "anuidade"
+    : year
+      ? `${short(period)}/${year}`
+      : short(period);
 
 /** Os Períodos do modelo: os 12 meses, a anuidade ou nenhum. */
 export const feePeriods = (model: FeeModel): number[] =>
@@ -73,12 +80,18 @@ export type FeePeriodState = "paid" | "not_member" | "overdue" | "upcoming";
  * Contribuições de uma pessoa no ano: o estado de cada Período, os Em aberto, os Vencidos e a Adimplência.
  * paid: Período → lançamento que o pagou. cutoffMonth: até que mês já venceu (0 = nada vencido).
  */
-export function feeYear(input: { model: FeeModel; activeMonths: number[]; paid: Record<number, string>; cutoffMonth: number }) {
+export function feeYear(input: {
+  model: FeeModel;
+  activeMonths: number[];
+  paid: Record<number, string>;
+  cutoffMonth: number;
+}) {
   const { model, activeMonths: active, paid, cutoffMonth } = input;
   const payable = payablePeriods(model, active);
   const due = duePeriods(model, active, cutoffMonth);
   const paidDue = due.filter((p) => paid[p]).length;
-  const state = (p: number): FeePeriodState => (paid[p] ? "paid" : !payable.includes(p) ? "not_member" : due.includes(p) ? "overdue" : "upcoming");
+  const state = (p: number): FeePeriodState =>
+    paid[p] ? "paid" : !payable.includes(p) ? "not_member" : due.includes(p) ? "overdue" : "upcoming";
   return {
     periods: feePeriods(model).map((p) => ({ period: p, state: state(p), entryId: paid[p] ?? null })),
     open: payable.filter((p) => !paid[p]),

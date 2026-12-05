@@ -18,12 +18,17 @@ export async function formOrganization(token: string) {
   return org;
 }
 
-export async function submitForm(token: string, { consent: _consent, website: _website, ...payload }: RegistrationInput) {
+export async function submitForm(
+  token: string,
+  { consent: _consent, website: _website, ...payload }: RegistrationInput,
+) {
   const org = await formOrganization(token);
   const [{ pending } = { pending: 0 }] = await db
     .select({ pending: count() })
     .from(schema.registrationRequests)
-    .where(and(eq(schema.registrationRequests.organizationId, org.id), eq(schema.registrationRequests.status, "pending")));
+    .where(
+      and(eq(schema.registrationRequests.organizationId, org.id), eq(schema.registrationRequests.status, "pending")),
+    );
   if (pending >= maxPending) throw refuse("too_many_requests", 429);
   await db.insert(schema.registrationRequests).values({ organizationId: org.id, payload });
 }

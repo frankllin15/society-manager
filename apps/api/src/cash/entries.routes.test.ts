@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { and, eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -41,7 +41,10 @@ test("the category decides the direction", async () => {
 
 test("lists the year's rows with the opening balance", async () => {
   await post({ ...base, date: "2024-12-31", accountId: account, description: "Fora do ano" });
-  const body = (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { openingBalance: number; rows: Row[] };
+  const body = (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as {
+    openingBalance: number;
+    rows: Row[];
+  };
   expect(body.openingBalance).toBe(210_633);
   expect(body.rows.every((r) => r.category !== undefined)).toBe(true);
   expect(body.rows.some((r) => (r as unknown as { description: string }).description === "Fora do ano")).toBe(false);
@@ -79,7 +82,11 @@ describe("transfers", () => {
   let cash = "";
   type Leg = { id: string; accountId: string; direction: string; amount: number; date: string; transferId: string };
   const listYear = async () =>
-    ((await (await f.request(`${url()}?year=2025`, treasurer)).json()) as { rows: (Leg & { deletedAt: string | null })[] }).rows.filter((r) => r.transferId);
+    (
+      (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as {
+        rows: (Leg & { deletedAt: string | null })[];
+      }
+    ).rows.filter((r) => r.transferId);
 
   beforeAll(async () => {
     cash = (await f.account(org, { name: "Espécie", kind: "cash" })).id;
@@ -119,7 +126,10 @@ describe("transfers", () => {
       [6_000, "2025-10-06"],
       [6_000, "2025-10-06"],
     ]);
-    const clash = await f.request(`${url()}/${out!.id}`, treasurer, { method: "PATCH", body: { accountId: into!.accountId } });
+    const clash = await f.request(`${url()}/${out!.id}`, treasurer, {
+      method: "PATCH",
+      body: { accountId: into!.accountId },
+    });
     expect(clash.status).toBe(400);
   });
 

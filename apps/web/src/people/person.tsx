@@ -1,41 +1,44 @@
 import {
-  formatDate,
+  type DonationKind,
   donationKindLabels,
   donationKinds,
+  formatDate,
+  type MembershipStatus,
+  type MembershipType,
   membershipTypeLabels,
   membershipTypes,
   openMembership,
+  type PersonInput,
   personDonationSchema,
   personSchema,
   today,
-  type DonationKind,
-  type MembershipStatus,
-  type MembershipType,
-  type PersonInput,
 } from "@sm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Copy, KeyRound, Trash2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { api, apiError, ok } from "../app/api";
 import { authClient } from "../app/auth-client";
-import { FormDialog } from "../components/FormDialog";
+import { useOrgYear } from "../app/org-year";
+import { useValidated } from "../app/use-validated";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { useFeedback } from "../components/Feedback";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
+import { FormDialog } from "../components/FormDialog";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useFeedback } from "../components/Feedback";
-import { Breadcrumbs } from "../components/Breadcrumbs";
-import { useValidated } from "../app/use-validated";
-import { useOrgYear } from "../app/org-year";
 import { useFeeGrid } from "../fees/fee-grid";
-import { emptyForm, formFromPerson, PersonFields, toInput, type FormState } from "./person-fields";
+import { emptyForm, formFromPerson, PersonFields, toInput } from "./person-fields";
 
 export function NewPersonPage() {
   const { toast } = useFeedback();
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/pessoas/nova" });
   const navigate = useNavigate();
   const [form, setForm] = useState(emptyForm);
-  const [membership, setMembership] = useState<{ type: MembershipType | ""; date: string }>({ type: "active", date: today() });
+  const [membership, setMembership] = useState<{ type: MembershipType | ""; date: string }>({
+    type: "active",
+    date: today(),
+  });
   const { errors, validate } = useValidated(personSchema, () => toInput(form));
 
   const create = useMutation({
@@ -57,29 +60,56 @@ export function NewPersonPage() {
 
   return (
     <main>
-      <Breadcrumbs parent={<Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link>} current="Nova pessoa" />
-      <PageHeader title="Nova pessoa" description="Cadastre um sócio, cooperador ou visitante. Só o nome é obrigatório; o resto pode ser completado depois." />
+      <Breadcrumbs
+        parent={
+          <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>
+            Pessoas
+          </Link>
+        }
+        current="Nova pessoa"
+      />
+      <PageHeader
+        title="Nova pessoa"
+        description="Cadastre um sócio, cooperador ou visitante. Só o nome é obrigatório; o resto pode ser completado depois."
+      />
       <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
         <div className="card-body gap-4">
           <PersonFields form={form} setForm={setForm} />
           <fieldset className={fieldsetClass}>
             <legend className="fieldset-legend text-base">Vínculo com a sociedade</legend>
             <Field id="new-membership-type" label="Vínculo">
-              <select value={membership.type} onChange={(e) => setMembership({ ...membership, type: e.target.value as MembershipType | "" })}>
+              <select
+                value={membership.type}
+                onChange={(e) => setMembership({ ...membership, type: e.target.value as MembershipType | "" })}
+              >
                 <option value="">Não sócio</option>
-                {membershipTypes.map((t) => <option key={t} value={t}>{membershipTypeLabels[t]}</option>)}
+                {membershipTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {membershipTypeLabels[t]}
+                  </option>
+                ))}
               </select>
             </Field>
             {membership.type && (
               <Field id="new-membership-date" label="Sócio desde">
-                <input type="date" value={membership.date} onChange={(e) => setMembership({ ...membership, date: e.target.value })} />
+                <input
+                  type="date"
+                  value={membership.date}
+                  onChange={(e) => setMembership({ ...membership, date: e.target.value })}
+                />
               </Field>
             )}
           </fieldset>
           <FormErrors messages={errors} />
-          {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
+          {create.isError && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {create.error.message}
+            </p>
+          )}
           <div className="card-actions justify-end">
-            <button type="submit" disabled={create.isPending}>{create.isPending ? "Salvando…" : "Cadastrar pessoa"}</button>
+            <button type="submit" disabled={create.isPending}>
+              {create.isPending ? "Salvando…" : "Cadastrar pessoa"}
+            </button>
           </div>
         </div>
       </form>
@@ -136,20 +166,50 @@ export function PersonPage() {
     if (input) save.mutate(input);
   }
 
-  if (person.isPending) return <main><Loading /></main>;
-  if (person.isError) return <main><p role="alert" className="alert alert-error alert-soft">{person.error.message}</p></main>;
+  if (person.isPending)
+    return (
+      <main>
+        <Loading />
+      </main>
+    );
+  if (person.isError)
+    return (
+      <main>
+        <p role="alert" className="alert alert-error alert-soft">
+          {person.error.message}
+        </p>
+      </main>
+    );
 
   return (
     <main>
-      <Breadcrumbs parent={<Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link>} current={person.data.fullName} />
-      <PageHeader title={person.data.fullName} description="Dados de cadastro da pessoa e o vínculo dela com a sociedade." />
+      <Breadcrumbs
+        parent={
+          <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>
+            Pessoas
+          </Link>
+        }
+        current={person.data.fullName}
+      />
+      <PageHeader
+        title={person.data.fullName}
+        description="Dados de cadastro da pessoa e o vínculo dela com a sociedade."
+      />
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={submit} className="card card-border bg-base-100 lg:col-span-2">
           <div className="card-body gap-4">
             <PersonFields form={form} setForm={setForm} />
             <FormErrors messages={errors} />
-            {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
-            {remove.isError && <p role="alert" className="alert alert-error alert-soft">{remove.error.message}</p>}
+            {save.isError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {save.error.message}
+              </p>
+            )}
+            {remove.isError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {remove.error.message}
+              </p>
+            )}
             <div className="card-actions justify-between">
               <button
                 type="button"
@@ -166,13 +226,26 @@ export function PersonPage() {
               >
                 <Trash2 aria-hidden className="size-4" /> Remover pessoa
               </button>
-              <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar dados"}</button>
+              <button type="submit" disabled={save.isPending}>
+                {save.isPending ? "Salvando…" : "Salvar dados"}
+              </button>
             </div>
           </div>
         </form>
         <div className="grid content-start gap-6">
-          <MembershipSection orgId={orgId} personId={personId} memberships={person.data.memberships} status={person.data.status} />
-          <AccessCard orgId={orgId} personId={personId} fullName={person.data.fullName} userId={person.data.userId} access={person.data.access} />
+          <MembershipSection
+            orgId={orgId}
+            personId={personId}
+            memberships={person.data.memberships}
+            status={person.data.status}
+          />
+          <AccessCard
+            orgId={orgId}
+            personId={personId}
+            fullName={person.data.fullName}
+            userId={person.data.userId}
+            access={person.data.access}
+          />
           <YearSummary orgId={orgId} personId={personId} />
           <Donations orgId={orgId} personId={personId} />
         </div>
@@ -181,11 +254,22 @@ export function PersonPage() {
   );
 }
 
-type Access = { username: string | null; email: string | null; mustChangePassword: boolean; tempPasswordExpiresAt: string | null } | null;
+type Access = {
+  username: string | null;
+  email: string | null;
+  mustChangePassword: boolean;
+  tempPasswordExpiresAt: string | null;
+} | null;
 type Generated = { username: string; password: string; expiresAt: string; reset: boolean };
 
 /** Login e senha da pessoa: gerar o acesso, redefinir a senha e a mensagem pronta para mandar pelo WhatsApp. */
-function AccessCard(props: { orgId: string; personId: string; fullName: string; userId: string | null; access: Access }) {
+function AccessCard(props: {
+  orgId: string;
+  personId: string;
+  fullName: string;
+  userId: string | null;
+  access: Access;
+}) {
   const { orgId, personId, fullName, access } = props;
   const { confirm: ask, toast } = useFeedback();
   const session = authClient.useSession();
@@ -211,9 +295,14 @@ function AccessCard(props: { orgId: string; personId: string; fullName: string; 
   return (
     <section aria-labelledby="access-title" className="card card-border bg-base-100">
       <div className="card-body gap-3">
-        <h2 id="access-title" className="card-title mt-0">Acesso ao sistema</h2>
+        <h2 id="access-title" className="card-title mt-0">
+          Acesso ao sistema
+        </h2>
         {!access ? (
-          <p className="text-sm text-base-content/70">Sem acesso. Gere um login e uma senha provisória para a pessoa entrar no sistema (Área do sócio ou, se for da diretoria, a gestão).</p>
+          <p className="text-sm text-base-content/70">
+            Sem acesso. Gere um login e uma senha provisória para a pessoa entrar no sistema (Área do sócio ou, se for
+            da diretoria, a gestão).
+          </p>
         ) : (
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             <dt className="text-base-content/70">Login</dt>
@@ -228,7 +317,10 @@ function AccessCard(props: { orgId: string; personId: string; fullName: string; 
             <dd>
               {access.mustChangePassword ? (
                 <span className="badge badge-soft badge-warning h-auto whitespace-normal py-0.5">
-                  Aguardando o primeiro acesso{access.tempPasswordExpiresAt ? ` (até ${formatDate(access.tempPasswordExpiresAt.slice(0, 10))})` : ""}
+                  Aguardando o primeiro acesso
+                  {access.tempPasswordExpiresAt
+                    ? ` (até ${formatDate(access.tempPasswordExpiresAt.slice(0, 10))})`
+                    : ""}
                 </span>
               ) : (
                 <span className="badge badge-soft badge-success">Senha criada</span>
@@ -236,9 +328,15 @@ function AccessCard(props: { orgId: string; personId: string; fullName: string; 
             </dd>
           </dl>
         )}
-        {generate.isError && <p role="alert" className="alert alert-error alert-soft">{generate.error.message}</p>}
+        {generate.isError && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {generate.error.message}
+          </p>
+        )}
         {isSelf ? (
-          <p className="text-sm text-base-content/70">Este é o seu acesso. Para trocar a sua senha, use "Trocar senha" no topo da tela.</p>
+          <p className="text-sm text-base-content/70">
+            Este é o seu acesso. Para trocar a sua senha, use "Trocar senha" no topo da tela.
+          </p>
         ) : (
           <div className="card-actions">
             {access?.username ? (
@@ -264,20 +362,31 @@ function AccessCard(props: { orgId: string; personId: string; fullName: string; 
         )}
       </div>
 
-      <FormDialog title={generated?.reset ? "Senha redefinida" : "Acesso gerado"} open={!!generated} onClose={() => setGenerated(null)}>
+      <FormDialog
+        title={generated?.reset ? "Senha redefinida" : "Acesso gerado"}
+        open={!!generated}
+        onClose={() => setGenerated(null)}
+      >
         {generated && (
           <div className="grid gap-3">
-            <p className="text-sm">Envie para {firstName} pelo WhatsApp. <strong>A senha só aparece agora:</strong> depois de fechar, para mandar de novo é preciso redefinir.</p>
+            <p className="text-sm">
+              Envie para {firstName} pelo WhatsApp. <strong>A senha só aparece agora:</strong> depois de fechar, para
+              mandar de novo é preciso redefinir.
+            </p>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-box bg-base-200 p-3">
               <dt className="text-base-content/70">Login</dt>
               <dd className="font-mono font-semibold">{generated.username}</dd>
               <dt className="text-base-content/70">Senha provisória</dt>
               <dd className="font-mono font-semibold">{generated.password}</dd>
             </dl>
-            <label htmlFor="access-message" className="mt-0">Mensagem pronta</label>
+            <label htmlFor="access-message" className="mt-0">
+              Mensagem pronta
+            </label>
             <textarea id="access-message" readOnly rows={7} value={message} className="text-sm" />
             <div className="modal-action mt-0 justify-between">
-              <button type="button" onClick={() => setGenerated(null)}>Fechar</button>
+              <button type="button" onClick={() => setGenerated(null)}>
+                Fechar
+              </button>
               <button
                 type="button"
                 className="btn-primary"
@@ -309,7 +418,11 @@ function Donations({ orgId, personId }: { orgId: string; personId: string }) {
   const saved = useQuery({
     queryKey,
     queryFn: async () => {
-      return ok(api.orgs[":orgId"].people[":id"].donations[":year"].$get({ param: { orgId, id: personId, year: String(year) } }));
+      return ok(
+        api.orgs[":orgId"].people[":id"].donations[":year"].$get({
+          param: { orgId, id: personId, year: String(year) },
+        }),
+      );
     },
   });
   useEffect(() => {
@@ -321,7 +434,12 @@ function Donations({ orgId, personId }: { orgId: string; personId: string }) {
   const save = useMutation({
     mutationFn: async () => {
       const json = personDonationSchema.parse({ items, other });
-      await ok(api.orgs[":orgId"].people[":id"].donations[":year"].$put({ param: { orgId, id: personId, year: String(year) }, json }));
+      await ok(
+        api.orgs[":orgId"].people[":id"].donations[":year"].$put({
+          param: { orgId, id: personId, year: String(year) },
+          json,
+        }),
+      );
     },
     onSuccess: () => {
       toast(`Doações de ${year} salvas.`);
@@ -331,11 +449,15 @@ function Donations({ orgId, personId }: { orgId: string; personId: string }) {
   return (
     <section aria-labelledby="donations-title" className="card card-border bg-base-100">
       <div className="card-body gap-3">
-        <h2 id="donations-title" className="card-title mt-0">Doações em {year}</h2>
+        <h2 id="donations-title" className="card-title mt-0">
+          Doações em {year}
+        </h2>
         {saved.isPending ? (
           <Loading />
         ) : saved.isError ? (
-          <p role="alert" className="alert alert-error alert-soft">{saved.error.message}</p>
+          <p role="alert" className="alert alert-error alert-soft">
+            {saved.error.message}
+          </p>
         ) : (
           <>
             <fieldset>
@@ -356,7 +478,11 @@ function Donations({ orgId, personId }: { orgId: string; personId: string }) {
             <Field id="donations-other" label="Outras">
               <input value={other} onChange={(e) => setOther(e.target.value)} />
             </Field>
-            {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
+            {save.isError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {save.error.message}
+              </p>
+            )}
             <div className="card-actions justify-end">
               {/* type="button": o botão principal da página é o "Salvar dados" da ficha. */}
               <button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
@@ -386,7 +512,9 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
   return (
     <section aria-labelledby="year-summary" className="card card-border bg-base-100">
       <div className="card-body gap-4">
-        <h2 id="year-summary" className="card-title mt-0">Em {year}</h2>
+        <h2 id="year-summary" className="card-title mt-0">
+          Em {year}
+        </h2>
         <div className="grid gap-2">
           <h3 className="font-semibold">Contribuições</h3>
           {fees.isPending ? (
@@ -401,12 +529,23 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
                 {row.due === 0
                   ? "Nada vencido ainda."
                   : fees.data.feeModel === "annual"
-                    ? row.paidDue >= row.due ? "Anuidade paga." : "Anuidade em aberto."
+                    ? row.paidDue >= row.due
+                      ? "Anuidade paga."
+                      : "Anuidade em aberto."
                     : `Pagou ${row.paidDue} de ${row.due} ${row.due === 1 ? "mês vencido" : "meses vencidos"}.`}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Link to="/sociedades/$orgId/contribuicoes" params={{ orgId }} search={{ pagar: personId }} className="btn btn-sm">Registrar pagamento</Link>
-                <Link to="/sociedades/$orgId/contribuicoes" params={{ orgId }} className="btn btn-sm btn-ghost">Ver em Contribuições</Link>
+                <Link
+                  to="/sociedades/$orgId/contribuicoes"
+                  params={{ orgId }}
+                  search={{ pagar: personId }}
+                  className="btn btn-sm"
+                >
+                  Registrar pagamento
+                </Link>
+                <Link to="/sociedades/$orgId/contribuicoes" params={{ orgId }} className="btn btn-sm btn-ghost">
+                  Ver em Contribuições
+                </Link>
               </div>
             </>
           )}
@@ -416,7 +555,9 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
           {activities.isPending ? (
             <Loading />
           ) : activities.isError ? (
-            <p role="alert" className="text-sm text-error">{activities.error.message}</p>
+            <p role="alert" className="text-sm text-error">
+              {activities.error.message}
+            </p>
           ) : activities.data.length === 0 ? (
             <p className="text-sm text-base-content/70">Nenhuma presença marcada em {year}.</p>
           ) : (
@@ -424,7 +565,9 @@ function YearSummary({ orgId, personId }: { orgId: string; personId: string }) {
               {activities.data.map((a) => (
                 <li key={a.id} className="flex gap-3">
                   <span className="w-20 shrink-0 text-base-content/70">{formatDate(a.startDate)}</span>
-                  <Link to="/sociedades/$orgId/atividades/$activityId" params={{ orgId, activityId: a.id }}>{a.title}</Link>
+                  <Link to="/sociedades/$orgId/atividades/$activityId" params={{ orgId, activityId: a.id }}>
+                    {a.title}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -443,7 +586,12 @@ const statusText = (s: MembershipStatus) => {
   return `${membershipTypeLabels[s.kind]} desde ${formatDate(s.since!)}${s.until ? `, até ${formatDate(s.until)}` : ""}`;
 };
 
-function MembershipSection(props: { orgId: string; personId: string; memberships: Membership[]; status: MembershipStatus }) {
+function MembershipSection(props: {
+  orgId: string;
+  personId: string;
+  memberships: Membership[];
+  status: MembershipStatus;
+}) {
   const { orgId, personId, memberships, status } = props;
   const { toast } = useFeedback();
   const open = openMembership(memberships);
@@ -462,17 +610,22 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: (_, action) => {
-      toast(action === "change" ? `Agora é ${membershipTypeLabels[type].toLowerCase()} desde ${formatDate(date)}.` : `Desarrolado(a) em ${formatDate(date)}.`);
+      toast(
+        action === "change"
+          ? `Agora é ${membershipTypeLabels[type].toLowerCase()} desde ${formatDate(date)}.`
+          : `Desarrolado(a) em ${formatDate(date)}.`,
+      );
     },
   });
 
   return (
     <section aria-labelledby="membership-title" className="card card-border self-start bg-base-100">
       <div className="card-body gap-3">
-        <h2 id="membership-title" className="card-title mt-0">Vínculo</h2>
+        <h2 id="membership-title" className="card-title mt-0">
+          Vínculo
+        </h2>
         <p>
-          Situação atual:{" "}
-          <strong>{statusText(status)}</strong>
+          Situação atual: <strong>{statusText(status)}</strong>
         </p>
 
         {memberships.length > 0 && (
@@ -480,7 +633,11 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
             {memberships.map((m) => (
               <li key={m.id}>
                 {membershipTypeLabels[m.type]}:{" "}
-                {m.leftAt ? `${formatDate(m.enrolledAt)} até ${formatDate(m.leftAt)}` : m.enrolledAt > today() ? `a partir de ${formatDate(m.enrolledAt)}` : `${formatDate(m.enrolledAt)} até hoje`}
+                {m.leftAt
+                  ? `${formatDate(m.enrolledAt)} até ${formatDate(m.leftAt)}`
+                  : m.enrolledAt > today()
+                    ? `a partir de ${formatDate(m.enrolledAt)}`
+                    : `${formatDate(m.enrolledAt)} até hoje`}
               </li>
             ))}
           </ol>
@@ -492,7 +649,11 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
         </Field>
         <Field id="membership-type" label={open ? "Mudar para" : "Arrolar como"}>
           <select value={type} onChange={(e) => setType(e.target.value as MembershipType)}>
-            {membershipTypes.map((t) => <option key={t} value={t}>{membershipTypeLabels[t]}</option>)}
+            {membershipTypes.map((t) => (
+              <option key={t} value={t}>
+                {membershipTypeLabels[t]}
+              </option>
+            ))}
           </select>
         </Field>
         <div className="card-actions">
@@ -505,7 +666,11 @@ function MembershipSection(props: { orgId: string; personId: string; memberships
             </button>
           )}
         </div>
-        {run.isError && <p role="alert" className="alert alert-error alert-soft">{run.error.message}</p>}
+        {run.isError && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {run.error.message}
+          </p>
+        )}
       </div>
     </section>
   );

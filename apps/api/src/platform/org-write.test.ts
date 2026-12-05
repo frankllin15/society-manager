@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { orgWrite } from "./org-write";
@@ -19,12 +19,17 @@ const actor = () => ({ orgId: org, mandate: { userId: user } });
 
 test("the Histórico entry carries the Sociedade and the user of the write", async () => {
   const account = await orgWrite(actor(), async ({ tx, orgId, audit }) => {
-    const [row] = await tx.insert(schema.accounts).values({ organizationId: orgId, name: "Banco", kind: "bank" }).returning();
+    const [row] = await tx
+      .insert(schema.accounts)
+      .values({ organizationId: orgId, name: "Banco", kind: "bank" })
+      .returning();
     await audit({ entity: "account", entityId: row!.id, action: "create", after: row });
     return row!;
   });
   const logs = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, account.id));
-  expect(logs).toMatchObject([{ organizationId: org, userId: user, entity: "account", action: "create", before: null }]);
+  expect(logs).toMatchObject([
+    { organizationId: org, userId: user, entity: "account", action: "create", before: null },
+  ]);
 });
 
 test("own refuses an id from another Sociedade and lets this one's (and empty ones) through", async () => {
@@ -32,13 +37,18 @@ test("own refuses an id from another Sociedade and lets this one's (and empty on
   const theirs = await f.person(other, "Pessoa de lá");
   const ours = await f.person(org, "Pessoa daqui");
   expect(await refusalOf(orgWrite(actor(), ({ own }) => own(schema.people, [ours.id, null, undefined])))).toBeNull();
-  expect(await refusalOf(orgWrite(actor(), ({ own }) => own(schema.people, [ours.id, theirs.id])))).toBe("invalid_reference");
+  expect(await refusalOf(orgWrite(actor(), ({ own }) => own(schema.people, [ours.id, theirs.id])))).toBe(
+    "invalid_reference",
+  );
 });
 
 test("an error inside the write undoes the change and its Histórico entry", async () => {
   let id = "";
   const write = orgWrite(actor(), async ({ tx, orgId, audit }) => {
-    const [row] = await tx.insert(schema.accounts).values({ organizationId: orgId, name: "Caixinha", kind: "cash" }).returning();
+    const [row] = await tx
+      .insert(schema.accounts)
+      .values({ organizationId: orgId, name: "Caixinha", kind: "cash" })
+      .returning();
     id = row!.id;
     await audit({ entity: "account", entityId: id, action: "create", after: row });
     throw new Error("recusado");

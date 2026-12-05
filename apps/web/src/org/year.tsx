@@ -1,26 +1,32 @@
 import {
-  formatAmount,
   calculateFederationDues,
+  type FeeModel,
   feeModelLabels,
   feeModels,
+  formatAmount,
   formatBRL,
   formatPercent,
   parseBRL,
   parsePercent,
-  socialYearSchema,
-  type FeeModel,
   type SocialYearInput,
+  socialYearSchema,
 } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { api, ok } from "../app/api";
+import { useOrgYear } from "../app/org-year";
+import { useFeedback } from "../components/Feedback";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
-import { useFeedback } from "../components/Feedback";
-import { useOrgYear } from "../app/org-year";
 
-const empty = { feeModel: "monthly" as FeeModel, monthlyFee: "", minimumWage: "", duesRate: "", openingBalance: "0,00" };
+const empty = {
+  feeModel: "monthly" as FeeModel,
+  monthlyFee: "",
+  minimumWage: "",
+  duesRate: "",
+  openingBalance: "0,00",
+};
 
 const fieldLabels: Record<string, string> = {
   monthlyFee: "Valor da mensalidade",
@@ -94,20 +100,40 @@ export function YearPage() {
 
   const wage = parseBRL(form.minimumWage);
   const rate = parsePercent(form.duesRate);
-  const aci = wage && rate !== null ? calculateFederationDues({ basis: "allActive", activeMembers: 1, contributingMembers: 1, minimumWage: wage, rateBps: rate }) : null;
+  const aci =
+    wage && rate !== null
+      ? calculateFederationDues({
+          basis: "allActive",
+          activeMembers: 1,
+          contributingMembers: 1,
+          minimumWage: wage,
+          rateBps: rate,
+        })
+      : null;
 
-  const set = (key: Exclude<keyof typeof form, "feeModel">) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  const set = (key: Exclude<keyof typeof form, "feeModel">) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [key]: e.target.value });
 
   return (
     <main>
-      <PageHeader title={`Parâmetros de ${year}`} description="Os valores decididos em plenária, que valem para o ano inteiro: contribuição dos sócios, base da ACI e saldo inicial do Caixa." />
+      <PageHeader
+        title={`Parâmetros de ${year}`}
+        description="Os valores decididos em plenária, que valem para o ano inteiro: contribuição dos sócios, base da ACI e saldo inicial do Caixa."
+      />
       <form onSubmit={submit} className="card card-border max-w-4xl bg-base-100">
         <div className="card-body gap-4">
           <fieldset className={fieldsetClass}>
             <legend className="fieldset-legend text-base">Contribuição dos sócios ativos</legend>
             <Field id="feeModel" label="Como os sócios contribuem">
-              <select value={form.feeModel} onChange={(e) => setForm({ ...form, feeModel: e.target.value as FeeModel })}>
-                {feeModels.map((m) => <option key={m} value={m}>{feeModelLabels[m]}</option>)}
+              <select
+                value={form.feeModel}
+                onChange={(e) => setForm({ ...form, feeModel: e.target.value as FeeModel })}
+              >
+                {feeModels.map((m) => (
+                  <option key={m} value={m}>
+                    {feeModelLabels[m]}
+                  </option>
+                ))}
               </select>
             </Field>
             {form.feeModel === "monthly" && (
@@ -122,7 +148,8 @@ export function YearPage() {
                   "preencha o salário mínimo e o % da ACI"
                 ) : (
                   <>
-                    <strong>{formatBRL(aci.perMember)}</strong> ({formatBRL(aci.exactPerMember)} arredondado ao real mais próximo)
+                    <strong>{formatBRL(aci.perMember)}</strong> ({formatBRL(aci.exactPerMember)} arredondado ao real
+                    mais próximo)
                   </>
                 )}{" "}
                 — o mesmo valor por sócio da ACI paga à Federação.
@@ -132,21 +159,35 @@ export function YearPage() {
 
           <fieldset className={fieldsetClass}>
             <legend className="fieldset-legend text-base">ACI e Caixa</legend>
-            <Field id="minimumWage" label={`${fieldLabels.minimumWage} (R$)`} hint="Base do cálculo da ACI. Ex.: 1.621,00">
+            <Field
+              id="minimumWage"
+              label={`${fieldLabels.minimumWage} (R$)`}
+              hint="Base do cálculo da ACI. Ex.: 1.621,00"
+            >
               <input inputMode="decimal" value={form.minimumWage} onChange={set("minimumWage")} />
             </Field>
             <Field id="duesRate" label={fieldLabels.duesRateBps} hint="Percentual do salário mínimo por sócio. Ex.: 2">
               <input inputMode="decimal" value={form.duesRate} onChange={set("duesRate")} />
             </Field>
-            <Field id="openingBalance" label={`${fieldLabels.openingBalance} (R$)`} hint={`Quanto havia em caixa no começo de ${year}.`}>
+            <Field
+              id="openingBalance"
+              label={`${fieldLabels.openingBalance} (R$)`}
+              hint={`Quanto havia em caixa no começo de ${year}.`}
+            >
               <input inputMode="decimal" value={form.openingBalance} onChange={set("openingBalance")} />
             </Field>
           </fieldset>
 
           <FormErrors messages={errors} />
-          {save.isError && <p role="alert" className="alert alert-error alert-soft">{save.error.message}</p>}
+          {save.isError && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {save.error.message}
+            </p>
+          )}
           <div className="card-actions justify-end">
-            <button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : `Salvar parâmetros de ${year}`}</button>
+            <button type="submit" disabled={save.isPending}>
+              {save.isPending ? "Salvando…" : `Salvar parâmetros de ${year}`}
+            </button>
           </div>
         </div>
       </form>

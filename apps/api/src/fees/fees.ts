@@ -1,9 +1,19 @@
 import { schema } from "@sm/db";
-import { feeYear, lastDueMonth, today, payablePeriods, perMemberDues, periodLabel, type FeeEngagement, type FeeModel, type FeePaymentInput } from "@sm/shared";
+import {
+  type FeeEngagement,
+  type FeeModel,
+  type FeePaymentInput,
+  feeYear,
+  lastDueMonth,
+  payablePeriods,
+  periodLabel,
+  perMemberDues,
+  today,
+} from "@sm/shared";
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
-import { db } from "../platform/db";
 import { withEntries } from "../cash/entries";
 import { roll } from "../people/roll";
+import { db } from "../platform/db";
 import type { Actor } from "../platform/org-write";
 import { refuse } from "../platform/refusal";
 
@@ -11,7 +21,10 @@ import { refuse } from "../platform/refusal";
 
 // Sem parâmetros cadastrados para o ano, vale o modelo de mensalidade (o padrão).
 async function yearParams(orgId: string, year: number) {
-  const [row] = await db.select().from(schema.socialYears).where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year)));
+  const [row] = await db
+    .select()
+    .from(schema.socialYears)
+    .where(and(eq(schema.socialYears.organizationId, orgId), eq(schema.socialYears.year, year)));
   const model: FeeModel = row?.feeModel ?? "monthly";
   // Anuidade: o sócio paga o mesmo valor por cabeça da ACI (Anuidade por Contribuição Individual) paga à Federação.
   const annualFee = row ? perMemberDues(row.minimumWage, row.duesRateBps) : null;
@@ -22,7 +35,10 @@ async function yearParams(orgId: string, year: number) {
 
 async function loadYear(orgId: string, year: number) {
   const [people, members, coverages] = await Promise.all([
-    db.select({ id: schema.people.id, fullName: schema.people.fullName }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
+    db
+      .select({ id: schema.people.id, fullName: schema.people.fullName })
+      .from(schema.people)
+      .where(eq(schema.people.organizationId, orgId)),
     roll(orgId),
     db
       .select()
@@ -68,8 +84,16 @@ export async function feeOverview(orgId: string, year: number, cutoff = lastDueM
   const rows = people
     .map((p) => {
       const active = members.activeMonths(p.id, year);
-      const paid: Record<number, string> = Object.fromEntries((coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.entryId]));
-      return { personId: p.id, fullName: p.fullName, activeMonths: active, paid, ...feeYear({ model: params.model, activeMonths: active, paid, cutoffMonth: cutoff }) };
+      const paid: Record<number, string> = Object.fromEntries(
+        (coveragesByPerson.get(p.id) ?? []).map((cv) => [cv.month, cv.entryId]),
+      );
+      return {
+        personId: p.id,
+        fullName: p.fullName,
+        activeMonths: active,
+        paid,
+        ...feeYear({ model: params.model, activeMonths: active, paid, cutoffMonth: cutoff }),
+      };
     })
     // Na grade, quem deve algum Período no ano ou tem pagamento nele.
     .filter((r) => r.periods.some((p) => p.state !== "not_member") || Object.keys(r.paid).length > 0)
@@ -115,7 +139,9 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
     // Só sócio ativo contribui, e só nos períodos do modelo do ano; de cooperador o valor deve ser lançado como doação.
     const notActive = items.flatMap((cv) => {
       const payable = payablePeriods(models.get(cv.year)!, members.activeMonths(cv.personId, cv.year));
-      return cv.months.filter((m) => !payable.includes(m)).map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`);
+      return cv.months
+        .filter((m) => !payable.includes(m))
+        .map((m) => `${nameOf.get(cv.personId)} (${label(m, cv.year)})`);
     });
     if (notActive.length) throw refuse("fee_not_active", 409, { details: notActive });
 
@@ -155,7 +181,17 @@ export async function payFees(actor: Actor, input: FeePaymentInput) {
       async (row) => ({
         coverages: await tx
           .insert(schema.feeCoverages)
-          .values(items.flatMap((cv) => cv.months.map((month) => ({ organizationId: orgId, entryId: row.id, personId: cv.personId, year: cv.year, month }))))
+          .values(
+            items.flatMap((cv) =>
+              cv.months.map((month) => ({
+                organizationId: orgId,
+                entryId: row.id,
+                personId: cv.personId,
+                year: cv.year,
+                month,
+              })),
+            ),
+          )
           .returning(),
       }),
     );
@@ -175,7 +211,14 @@ export async function feePayment(orgId: string, id: string) {
     })
     .from(schema.entries)
     .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entries.accountId))
-    .where(and(eq(schema.entries.organizationId, orgId), eq(schema.entries.id, id), eq(schema.entries.category, "monthly_fee"), isNull(schema.entries.deletedAt)));
+    .where(
+      and(
+        eq(schema.entries.organizationId, orgId),
+        eq(schema.entries.id, id),
+        eq(schema.entries.category, "monthly_fee"),
+        isNull(schema.entries.deletedAt),
+      ),
+    );
   if (!payment) throw refuse("not_found", 404);
   const coverages = await db
     .select({ fullName: schema.people.fullName, year: schema.feeCoverages.year, month: schema.feeCoverages.month })

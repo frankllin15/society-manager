@@ -7,8 +7,12 @@ let otherOrg = "";
 let treasurer = "";
 let outsider = "";
 
-type Page = { rows: { id: string; entity: string; action: string; userEmail: string; after: Record<string, unknown> | null }[]; nextBefore: string | null };
-const history = async (query: string, user = treasurer, o = org) => (await f.request(`/api/orgs/${o}/history?${query}`, user)).json() as Promise<Page>;
+type Page = {
+  rows: { id: string; entity: string; action: string; userEmail: string; after: Record<string, unknown> | null }[];
+  nextBefore: string | null;
+};
+const history = async (query: string, user = treasurer, o = org) =>
+  (await f.request(`/api/orgs/${o}/history?${query}`, user)).json() as Promise<Page>;
 
 beforeAll(async () => {
   org = await f.org("Org");
@@ -31,7 +35,11 @@ afterAll(() => f.cleanup());
 test("newest first, with who did it", async () => {
   const page = await history("limit=50");
   expect(page.rows).toHaveLength(7);
-  expect(page.rows[0]).toMatchObject({ entity: "account", action: "create", after: expect.objectContaining({ name: "Caixinha" }) });
+  expect(page.rows[0]).toMatchObject({
+    entity: "account",
+    action: "create",
+    after: expect.objectContaining({ name: "Caixinha" }),
+  });
   expect(page.rows[0]!.userEmail).toContain("@test.local");
   expect(page.nextBefore).toBeNull();
 });

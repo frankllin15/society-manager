@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cashBook } from "./cash-book";
 import { createFixture } from "../platform/test-fixture";
+import { cashBook } from "./cash-book";
 
 const f = createFixture();
 let org = "";
@@ -41,7 +41,13 @@ test("the Saldo counts every live entry of the year up to the Data de corte, aft
 
 test("transfers and Dinheiro de terceiros move the Saldo but stay out of the Resultado", async () => {
   const { summary } = await cashBook(org, { year: 2024, until: "2024-06-30" });
-  expect(summary).toMatchObject({ income: 10_000, expense: 3_000, result: 7_000, thirdParty: { income: 2_000, expense: 0 }, closing: 59_000 });
+  expect(summary).toMatchObject({
+    income: 10_000,
+    expense: 3_000,
+    result: 7_000,
+    thirdParty: { income: 2_000, expense: 0 },
+    closing: 59_000,
+  });
 });
 
 test("without the Parâmetros do ano the Saldo inicial is zero and flagged as missing", async () => {

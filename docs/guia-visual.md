@@ -38,13 +38,25 @@ Toda tela começa com o mesmo componente:
 <PageHeader
   title="Caixa"
   description="Todas as entradas e saídas de dinheiro, numa tabela que funciona como uma planilha."
-  actions={<Link to="..." className="btn btn-primary"><Plus aria-hidden className="size-4" /> Nova pessoa</Link>}
-/>
+  actions={
+    <Link to="..." className="btn btn-primary">
+      <Plus aria-hidden className="size-4" /> Nova pessoa
+    </Link>
+  }
+/>;
 ```
 
 ```tsx
 // Sketch: título, uma frase, ação principal e ajuda sempre no mesmo lugar.
-export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <header className="mb-6 flex flex-wrap items-start gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1 basis-80">
@@ -70,14 +82,14 @@ Regras:
 
 ### Largura por tipo de tela
 
-| Tipo | Telas | Regra |
-|---|---|---|
-| Planilha / tabela | Caixa, Contribuições, Pessoas, Histórico, Fichas recebidas, Importar (prévia) | Largura toda. Tabela dentro de `overflow-x-auto rounded-box border border-base-300 bg-base-100`. |
-| Lista + cadastro | Contas, Diretoria, Verbas | `grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]`: tabela/lista à esquerda, cartão "Nova conta" à direita. No celular, o cartão vai para baixo. |
-| Formulário | Parâmetros do ano, Nova pessoa, Nova atividade | Cartão `max-w-4xl`, campos em `grid gap-x-4 gap-y-3 md:grid-cols-2`. Campos longos (descrição, endereço, observações) com `md:col-span-2`. Botões no rodapé do cartão. |
-| Detalhe | Pessoa, Atividade, Membro | `grid gap-6 lg:grid-cols-3`: dados editáveis em `lg:col-span-2`, resumo e ações ligadas (pagamentos, lançamentos, presença) na coluna lateral. |
-| Painel | Início | Largura toda; números em `stats`, atalhos em `grid sm:grid-cols-2 xl:grid-cols-4`. |
-| Documento | Relatório anual, ficha pública, login | Coluna de leitura `mx-auto max-w-4xl` (relatório, que vira PDF) ou `max-w-md` (login, ficha pública), em cartão. |
+| Tipo              | Telas                                                                         | Regra                                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planilha / tabela | Caixa, Contribuições, Pessoas, Histórico, Fichas recebidas, Importar (prévia) | Largura toda. Tabela dentro de `overflow-x-auto rounded-box border border-base-300 bg-base-100`.                                                                       |
+| Lista + cadastro  | Contas, Diretoria, Verbas                                                     | `grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]`: tabela/lista à esquerda, cartão "Nova conta" à direita. No celular, o cartão vai para baixo.                          |
+| Formulário        | Parâmetros do ano, Nova pessoa, Nova atividade                                | Cartão `max-w-4xl`, campos em `grid gap-x-4 gap-y-3 md:grid-cols-2`. Campos longos (descrição, endereço, observações) com `md:col-span-2`. Botões no rodapé do cartão. |
+| Detalhe           | Pessoa, Atividade, Membro                                                     | `grid gap-6 lg:grid-cols-3`: dados editáveis em `lg:col-span-2`, resumo e ações ligadas (pagamentos, lançamentos, presença) na coluna lateral.                         |
+| Painel            | Início                                                                        | Largura toda; números em `stats`, atalhos em `grid sm:grid-cols-2 xl:grid-cols-4`.                                                                                     |
+| Documento         | Relatório anual, ficha pública, login                                         | Coluna de leitura `mx-auto max-w-4xl` (relatório, que vira PDF) ou `max-w-md` (login, ficha pública), em cartão.                                                       |
 
 `max-w-prose` só em parágrafos, nunca em contêineres de tabela ou formulário.
 
@@ -91,16 +103,22 @@ Regras:
       <div className="grid gap-1">
         <label htmlFor="minimumWage">Salário mínimo (R$)</label>
         <input id="minimumWage" inputMode="decimal" aria-describedby="minimumWage-hint" />
-        <p id="minimumWage-hint" className="label">Base do cálculo da ACI. Ex.: 1.621,00</p>
+        <p id="minimumWage-hint" className="label">
+          Base do cálculo da ACI. Ex.: 1.621,00
+        </p>
       </div>
       {/* ... */}
     </fieldset>
-    {errors.length > 0 && <div role="alert" className="alert alert-error alert-soft">...</div>}
+    {errors.length > 0 && (
+      <div role="alert" className="alert alert-error alert-soft">
+        ...
+      </div>
+    )}
     <div className="card-actions justify-end">
       <button type="submit">Salvar</button>
     </div>
   </div>
-</form>
+</form>;
 ```
 
 O par rótulo + campo + dica vira um componente pequeno (`Field`) para não repetir `aria-describedby`.
@@ -109,15 +127,15 @@ O par rótulo + campo + dica vira um componente pequeno (`Field`) para não repe
 
 Uma escala só, em múltiplos de 4 px do Tailwind:
 
-| Onde | Classe |
-|---|---|
-| Margem lateral da página | `px-4 lg:px-6` |
-| Entre o cabeçalho da página e o conteúdo | `mb-6` (no `PageHeader`) |
-| Entre seções de uma tela | `gap-6` no contêiner (`grid gap-6`), não `mt-*` solto |
-| Dentro de cartão | `card-body` (padrão) com `gap-4` |
-| Entre campos | `gap-x-4 gap-y-3` |
-| Rótulo → campo → dica | `gap-1` |
-| Botões e controles lado a lado | `gap-2` |
+| Onde                                     | Classe                                                |
+| ---------------------------------------- | ----------------------------------------------------- |
+| Margem lateral da página                 | `px-4 lg:px-6`                                        |
+| Entre o cabeçalho da página e o conteúdo | `mb-6` (no `PageHeader`)                              |
+| Entre seções de uma tela                 | `gap-6` no contêiner (`grid gap-6`), não `mt-*` solto |
+| Dentro de cartão                         | `card-body` (padrão) com `gap-4`                      |
+| Entre campos                             | `gap-x-4 gap-y-3`                                     |
+| Rótulo → campo → dica                    | `gap-1`                                               |
+| Botões e controles lado a lado           | `gap-2`                                               |
 
 O `h2` base tem `mt-6`: dentro de cartão ou de `grid gap-6`, usar `card-title` ou `mt-0`.
 
@@ -167,55 +185,55 @@ Já resolvido em `src/styles.css` (manter):
 - Links com cara de botão hoje precisam de `no-underline hover:no-underline`, porque o `a` base sublinha no hover. Trocar o seletor base para `a:not(.btn, .tab, .menu a)` e apagar essas classes das telas.
 - Todo `radio` vira `radio-primary`. Por isso, componentes feitos de `<input type="radio" class="btn">` (`filter`) precisam ser excluídos do seletor antes de usar.
 
-| Componente | Usar? | Onde | Exemplo |
-|---|---|---|---|
-| `navbar` | Sim | Faixa única do topo (app + sociedade + ano + sair) | `navbar gap-4 border-b border-base-300 bg-base-100` |
-| `tabs` | Sim (já usa) | Assuntos do menu | `tabs tabs-box` com `Link className="tab"` filho direto |
-| `menu` | Sim (já usa) | Telas do assunto; lista de ações no `dropdown` | `menu menu-horizontal`, item ativo `menu-active` |
-| `breadcrumbs` | Sim | Telas de 3º nível: Pessoas › Fulano, Atividades › Nova atividade, Pessoas › Importar | `<div className="breadcrumbs text-sm"><ul><li><Link>Pessoas</Link></li><li>Fulano</li></ul></div>` |
-| `modal` | Sim | Confirmação (já usa), gaveta da ajuda (`modal-end`), formulários de uma linha: Registrar pagamento, Transferir entre contas, Dividir | `<dialog className="modal modal-bottom sm:modal-middle">` |
-| `drawer` | Não por ora | Ver seção 2 | — |
-| `toast` + `alert` | Sim (já usa) | Avisos depois de ação (`toast toast-end`); avisos fixos na página com `alert-soft` | `alert alert-warning alert-soft` |
-| `card` | Sim | Formulários, seções do detalhe, estado vazio, contêiner de tabela | `card card-border bg-base-100` › `card-body` › `card-title` / `card-actions justify-end` |
-| `stats` | Sim | Resumos do Caixa, Contribuições, Início, ACI | `<dl className="stats stats-vertical w-full border border-base-300 bg-base-100 lg:stats-horizontal">` › `div.stat` › `dt.stat-title` + `dd.stat-value` |
-| `table` | Sim | Todas as tabelas | `table table-sm`; Caixa com `table-pin-rows`; Contribuições com `table-pin-rows table-pin-cols` (nome do sócio em `<th>`). Linhas de terceiros com `bg-base-200`; não usar `table-zebra` no Caixa, para não confundir com a cor de terceiros |
-| `list` | Sim | "Precisa de atenção" e "Próximas atividades" no Início; Verbas | `<ul className="list rounded-box bg-base-100">` › `li.list-row` |
-| `badge` | Sim | Situação: Pago, Em aberto, Mês fechado, Sócio ativo, Lembrete/Pendente; contagem no menu ("Fichas recebidas 3") | `badge badge-soft badge-success` |
-| `fieldset` / `label` | Sim | Agrupar campos e dica abaixo do campo | `fieldset` › `legend.fieldset-legend`; dica em `p.label` |
-| `input` / `select` / `textarea` | Sim, via `styles.css` | Trocar o estilo base feito à mão por `@apply input w-full` etc. em `@layer components`, como foi feito com `btn` | `input:not([type=checkbox],[type=radio],[type=file]) { @apply input w-full; }` |
-| `checkbox` | Sim (já usa) | Terceiros, seleção em listas | global em `styles.css` |
-| `toggle` | Sim | Liga/desliga de opção: "Incluir lançamentos detalhados" no Relatório | `<input type="checkbox" className="toggle toggle-primary" />` (excluir `.toggle` do seletor global de checkbox) |
-| `join` | Sim | Lista/Mês em Atividades; ◀ mês ▶; Período + setas no Caixa | `<div className="join"><button className="join-item">Lista</button>...` com `aria-pressed` |
-| `filter` | Não por ora | Conflita com o `radio` global; usar `join` + `aria-pressed` no filtro de Pessoas | — |
-| `steps` | Sim | "Primeiros passos" no Início; Importar pessoas (enviar → conferir → importar) | `<ul className="steps steps-vertical"><li className="step step-primary">` |
-| `dropdown` | Pouco | Só "Mais ações" quando houver mais de duas secundárias | `<details className="dropdown dropdown-end"><summary className="btn">Mais ações</summary><ul className="menu dropdown-content ...">` |
-| `collapse` | Sim | Trocar os 4 `<details>` sem estilo; glossário da ajuda | `<details className="collapse collapse-arrow border border-base-300 bg-base-100"><summary className="collapse-title">` › `div.collapse-content` |
-| `tooltip` | Pouco | Só como reforço em botão só de ícone, que já tem `aria-label`. Nunca para informação necessária: não existe hover no celular | `<div className="tooltip" data-tip="Anexar comprovante">` |
-| `loading` | Sim | Componente `Loading`, botões enviando | `loading loading-spinner loading-sm` |
-| `skeleton` | Opcional | Primeira carga de Caixa e Contribuições | `skeleton h-8 w-full` |
-| `progress` | Sim | Execução da verba (gasto / recebido) em Verbas | `<progress className="progress progress-primary" value={gasto} max={recebido} />` com o número em texto ao lado |
-| `divider` | Pouco | Separar blocos dentro de um cartão longo (Pessoa: dados × vínculo de sócio) | `divider` |
-| `kbd` | Sim | Teclas citadas na ajuda e nas dicas do Caixa | `<kbd className="kbd kbd-sm">Enter</kbd>` |
-| `indicator` | Não | A contagem cabe num `badge` ao lado do texto do menu, que é mais simples | — |
-| `link` | Sim | Links dentro de texto que não herdam o estilo base (ex.: `AttachmentsCell`) | `link link-primary` |
-| `dock` | Não por ora | Menu inferior no celular: são 6 assuntos e o dock comporta 5; reavaliar se o menu no celular continuar ruim depois do passo 3 | — |
-| `megamenu` | Não | Esconde as telas num menu suspenso, contra a premissa de "tudo à vista" | — |
-| `validator` | Opcional | Campos com formato (e-mail, data) na ficha pública | `input validator` + `p.validator-hint` |
-| `floating-label`, `calendar` (cally), `otp`, `swap`, `fab`, `carousel` etc. | Não | Rótulo flutuante some ao digitar; data usa `input type="date"` nativo; o login é por link | — |
+| Componente                                                                  | Usar?                 | Onde                                                                                                                                 | Exemplo                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `navbar`                                                                    | Sim                   | Faixa única do topo (app + sociedade + ano + sair)                                                                                   | `navbar gap-4 border-b border-base-300 bg-base-100`                                                                                                                                                                                          |
+| `tabs`                                                                      | Sim (já usa)          | Assuntos do menu                                                                                                                     | `tabs tabs-box` com `Link className="tab"` filho direto                                                                                                                                                                                      |
+| `menu`                                                                      | Sim (já usa)          | Telas do assunto; lista de ações no `dropdown`                                                                                       | `menu menu-horizontal`, item ativo `menu-active`                                                                                                                                                                                             |
+| `breadcrumbs`                                                               | Sim                   | Telas de 3º nível: Pessoas › Fulano, Atividades › Nova atividade, Pessoas › Importar                                                 | `<div className="breadcrumbs text-sm"><ul><li><Link>Pessoas</Link></li><li>Fulano</li></ul></div>`                                                                                                                                           |
+| `modal`                                                                     | Sim                   | Confirmação (já usa), gaveta da ajuda (`modal-end`), formulários de uma linha: Registrar pagamento, Transferir entre contas, Dividir | `<dialog className="modal modal-bottom sm:modal-middle">`                                                                                                                                                                                    |
+| `drawer`                                                                    | Não por ora           | Ver seção 2                                                                                                                          | —                                                                                                                                                                                                                                            |
+| `toast` + `alert`                                                           | Sim (já usa)          | Avisos depois de ação (`toast toast-end`); avisos fixos na página com `alert-soft`                                                   | `alert alert-warning alert-soft`                                                                                                                                                                                                             |
+| `card`                                                                      | Sim                   | Formulários, seções do detalhe, estado vazio, contêiner de tabela                                                                    | `card card-border bg-base-100` › `card-body` › `card-title` / `card-actions justify-end`                                                                                                                                                     |
+| `stats`                                                                     | Sim                   | Resumos do Caixa, Contribuições, Início, ACI                                                                                         | `<dl className="stats stats-vertical w-full border border-base-300 bg-base-100 lg:stats-horizontal">` › `div.stat` › `dt.stat-title` + `dd.stat-value`                                                                                       |
+| `table`                                                                     | Sim                   | Todas as tabelas                                                                                                                     | `table table-sm`; Caixa com `table-pin-rows`; Contribuições com `table-pin-rows table-pin-cols` (nome do sócio em `<th>`). Linhas de terceiros com `bg-base-200`; não usar `table-zebra` no Caixa, para não confundir com a cor de terceiros |
+| `list`                                                                      | Sim                   | "Precisa de atenção" e "Próximas atividades" no Início; Verbas                                                                       | `<ul className="list rounded-box bg-base-100">` › `li.list-row`                                                                                                                                                                              |
+| `badge`                                                                     | Sim                   | Situação: Pago, Em aberto, Mês fechado, Sócio ativo, Lembrete/Pendente; contagem no menu ("Fichas recebidas 3")                      | `badge badge-soft badge-success`                                                                                                                                                                                                             |
+| `fieldset` / `label`                                                        | Sim                   | Agrupar campos e dica abaixo do campo                                                                                                | `fieldset` › `legend.fieldset-legend`; dica em `p.label`                                                                                                                                                                                     |
+| `input` / `select` / `textarea`                                             | Sim, via `styles.css` | Trocar o estilo base feito à mão por `@apply input w-full` etc. em `@layer components`, como foi feito com `btn`                     | `input:not([type=checkbox],[type=radio],[type=file]) { @apply input w-full; }`                                                                                                                                                               |
+| `checkbox`                                                                  | Sim (já usa)          | Terceiros, seleção em listas                                                                                                         | global em `styles.css`                                                                                                                                                                                                                       |
+| `toggle`                                                                    | Sim                   | Liga/desliga de opção: "Incluir lançamentos detalhados" no Relatório                                                                 | `<input type="checkbox" className="toggle toggle-primary" />` (excluir `.toggle` do seletor global de checkbox)                                                                                                                              |
+| `join`                                                                      | Sim                   | Lista/Mês em Atividades; ◀ mês ▶; Período + setas no Caixa                                                                           | `<div className="join"><button className="join-item">Lista</button>...` com `aria-pressed`                                                                                                                                                   |
+| `filter`                                                                    | Não por ora           | Conflita com o `radio` global; usar `join` + `aria-pressed` no filtro de Pessoas                                                     | —                                                                                                                                                                                                                                            |
+| `steps`                                                                     | Sim                   | "Primeiros passos" no Início; Importar pessoas (enviar → conferir → importar)                                                        | `<ul className="steps steps-vertical"><li className="step step-primary">`                                                                                                                                                                    |
+| `dropdown`                                                                  | Pouco                 | Só "Mais ações" quando houver mais de duas secundárias                                                                               | `<details className="dropdown dropdown-end"><summary className="btn">Mais ações</summary><ul className="menu dropdown-content ...">`                                                                                                         |
+| `collapse`                                                                  | Sim                   | Trocar os 4 `<details>` sem estilo; glossário da ajuda                                                                               | `<details className="collapse collapse-arrow border border-base-300 bg-base-100"><summary className="collapse-title">` › `div.collapse-content`                                                                                              |
+| `tooltip`                                                                   | Pouco                 | Só como reforço em botão só de ícone, que já tem `aria-label`. Nunca para informação necessária: não existe hover no celular         | `<div className="tooltip" data-tip="Anexar comprovante">`                                                                                                                                                                                    |
+| `loading`                                                                   | Sim                   | Componente `Loading`, botões enviando                                                                                                | `loading loading-spinner loading-sm`                                                                                                                                                                                                         |
+| `skeleton`                                                                  | Opcional              | Primeira carga de Caixa e Contribuições                                                                                              | `skeleton h-8 w-full`                                                                                                                                                                                                                        |
+| `progress`                                                                  | Sim                   | Execução da verba (gasto / recebido) em Verbas                                                                                       | `<progress className="progress progress-primary" value={gasto} max={recebido} />` com o número em texto ao lado                                                                                                                              |
+| `divider`                                                                   | Pouco                 | Separar blocos dentro de um cartão longo (Pessoa: dados × vínculo de sócio)                                                          | `divider`                                                                                                                                                                                                                                    |
+| `kbd`                                                                       | Sim                   | Teclas citadas na ajuda e nas dicas do Caixa                                                                                         | `<kbd className="kbd kbd-sm">Enter</kbd>`                                                                                                                                                                                                    |
+| `indicator`                                                                 | Não                   | A contagem cabe num `badge` ao lado do texto do menu, que é mais simples                                                             | —                                                                                                                                                                                                                                            |
+| `link`                                                                      | Sim                   | Links dentro de texto que não herdam o estilo base (ex.: `AttachmentsCell`)                                                          | `link link-primary`                                                                                                                                                                                                                          |
+| `dock`                                                                      | Não por ora           | Menu inferior no celular: são 6 assuntos e o dock comporta 5; reavaliar se o menu no celular continuar ruim depois do passo 3        | —                                                                                                                                                                                                                                            |
+| `megamenu`                                                                  | Não                   | Esconde as telas num menu suspenso, contra a premissa de "tudo à vista"                                                              | —                                                                                                                                                                                                                                            |
+| `validator`                                                                 | Opcional              | Campos com formato (e-mail, data) na ficha pública                                                                                   | `input validator` + `p.validator-hint`                                                                                                                                                                                                       |
+| `floating-label`, `calendar` (cally), `otp`, `swap`, `fab`, `carousel` etc. | Não                   | Rótulo flutuante some ao digitar; data usa `input type="date"` nativo; o login é por link                                            | —                                                                                                                                                                                                                                            |
 
 ## 4. Ícones
 
 O app não tem biblioteca de ícones. Hoje usa caracteres: `✓`, `✕`, `←`, `→`.
 
-| | `lucide-react` | `@iconify/tailwind4` + `@iconify-json/lucide` | `@heroicons/react` |
-|---|---|---|---|
-| Ícones | Mais de 1.500, traço uniforme | Os mesmos do Lucide (ou qualquer conjunto do Iconify) | 316, em 24 contorno, 24 sólido, 20 e 16 |
-| Como entra no código | `import { Plus } from "lucide-react"` → `<Plus className="size-4" />` | Classe CSS: `<span className="icon-[lucide--plus] size-4" />` | `import { PlusIcon } from "@heroicons/react/24/outline"` |
-| Bundle | ESM, só entram os ícones importados (SVG inline, menos de 1 KB cada) | Zero JS; o plugin gera CSS (máscara) só para as classes usadas | ESM, só entram os importados |
-| Cor | `currentColor` | Cor do texto (máscara) | `currentColor` |
-| Acessibilidade | `aria-hidden="true"` por padrão | `<span>` sem semântica; pôr `aria-hidden` à mão | não documenta `aria-hidden`; pôr à mão |
-| Erro de digitação no nome | Erro de compilação (`bun run typecheck`) | Ícone some sem aviso | Erro de compilação |
-| Encaixe com Tailwind 4 / daisyUI | Bom (classes `size-*`) | Ótimo (`@plugin` no CSS) | Bom |
+|                                  | `lucide-react`                                                        | `@iconify/tailwind4` + `@iconify-json/lucide`                  | `@heroicons/react`                                       |
+| -------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------- |
+| Ícones                           | Mais de 1.500, traço uniforme                                         | Os mesmos do Lucide (ou qualquer conjunto do Iconify)          | 316, em 24 contorno, 24 sólido, 20 e 16                  |
+| Como entra no código             | `import { Plus } from "lucide-react"` → `<Plus className="size-4" />` | Classe CSS: `<span className="icon-[lucide--plus] size-4" />`  | `import { PlusIcon } from "@heroicons/react/24/outline"` |
+| Bundle                           | ESM, só entram os ícones importados (SVG inline, menos de 1 KB cada)  | Zero JS; o plugin gera CSS (máscara) só para as classes usadas | ESM, só entram os importados                             |
+| Cor                              | `currentColor`                                                        | Cor do texto (máscara)                                         | `currentColor`                                           |
+| Acessibilidade                   | `aria-hidden="true"` por padrão                                       | `<span>` sem semântica; pôr `aria-hidden` à mão                | não documenta `aria-hidden`; pôr à mão                   |
+| Erro de digitação no nome        | Erro de compilação (`bun run typecheck`)                              | Ícone some sem aviso                                           | Erro de compilação                                       |
+| Encaixe com Tailwind 4 / daisyUI | Bom (classes `size-*`)                                                | Ótimo (`@plugin` no CSS)                                       | Bom                                                      |
 
 **Recomendação: `lucide-react`.** Tem o conjunto mais completo para os assuntos do app (`Wallet`, `HandCoins`, `Receipt`, `Users`, `CalendarDays`, `FileText`, `Settings`, `History`, `Paperclip`, `Lock`/`LockOpen` para mês fechado), esconde o ícone do leitor de tela por padrão e um nome errado quebra o typecheck em vez de sumir na tela. O Iconify é a segunda opção, se um dia quisermos ícones sem JS. O Heroicons tem poucos ícones para finanças e calendário.
 
@@ -229,28 +247,28 @@ Regras de uso:
 - Escrever `aria-hidden` mesmo sendo o padrão do Lucide: deixa a intenção clara e protege se o ícone mudar de biblioteca.
 - Um ícone por assunto, repetido em todo lugar (aba do menu, atalho do Início, título da tela):
 
-| Assunto / ação | Ícone Lucide |
-|---|---|
-| Início | `House` |
-| Dinheiro / Caixa | `Wallet` |
-| Contribuições | `HandCoins` |
-| ACI | `Landmark` |
-| Verbas | `PiggyBank` |
-| Pessoas | `Users` |
-| Fichas recebidas | `Inbox` |
-| Atividades | `CalendarDays` |
-| Relatório anual | `FileText` |
-| Configurações | `Settings` |
-| Histórico | `History` |
-| Ajuda | `CircleQuestionMark` |
-| Nova / adicionar | `Plus` |
-| Editar | `Pencil` |
-| Excluir | `Trash2` |
-| Anexo | `Paperclip` |
-| Mês fechado / reabrir | `Lock` / `LockOpen` |
-| Imprimir | `Printer` |
-| Importar | `Upload` |
-| Feito / fechar | `Check` / `X` |
+| Assunto / ação        | Ícone Lucide         |
+| --------------------- | -------------------- |
+| Início                | `House`              |
+| Dinheiro / Caixa      | `Wallet`             |
+| Contribuições         | `HandCoins`          |
+| ACI                   | `Landmark`           |
+| Verbas                | `PiggyBank`          |
+| Pessoas               | `Users`              |
+| Fichas recebidas      | `Inbox`              |
+| Atividades            | `CalendarDays`       |
+| Relatório anual       | `FileText`           |
+| Configurações         | `Settings`           |
+| Histórico             | `History`            |
+| Ajuda                 | `CircleQuestionMark` |
+| Nova / adicionar      | `Plus`               |
+| Editar                | `Pencil`             |
+| Excluir               | `Trash2`             |
+| Anexo                 | `Paperclip`          |
+| Mês fechado / reabrir | `Lock` / `LockOpen`  |
+| Imprimir              | `Printer`            |
+| Importar              | `Upload`             |
+| Feito / fechar        | `Check` / `X`        |
 
 ## 5. Notas da execução
 

@@ -7,23 +7,42 @@ import {
   duesBases,
   educationLevels,
   electionRules,
+  entryCategoryKeys,
+  entryOrigins,
   feeModels,
   mandateRoles,
   maritalStatuses,
   membershipTypes,
   sexes,
-  entryCategoryKeys,
-  entryOrigins,
 } from "@sm/shared";
 import { sql } from "drizzle-orm";
-import { bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
 export * from "./auth-schema";
 
 // Toda tabela de dados de uma sociedade tem organizationId: é a base do isolamento entre sociedades.
 const id = () => uuid("id").primaryKey().defaultRandom();
-const orgId = () => uuid("organization_id").notNull().references(() => organizations.id);
+const orgId = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id);
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -112,7 +131,9 @@ export const personDonations = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    personId: uuid("person_id").notNull().references(() => people.id),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id),
     year: integer("year").notNull(),
     items: donationKind("items").array().notNull().default([]),
     other: text("other"),
@@ -129,7 +150,9 @@ export const memberships = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    personId: uuid("person_id").notNull().references(() => people.id),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id),
     type: membershipType("type").notNull(),
     enrolledAt: date("enrolled_at").notNull(),
     // Exclusivo: no dia leftAt a pessoa já não tem este vínculo.
@@ -160,7 +183,9 @@ export const entries = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    accountId: uuid("account_id").notNull().references(() => accounts.id),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
     date: date("date").notNull(),
     // Derivada da categoria pela API; guardada para somar sem consultar a tabela de categorias.
     direction: entryDirection("direction").notNull(),
@@ -191,7 +216,9 @@ export const mandates = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    userId: text("user_id").notNull().references(() => authUsers.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id),
     role: mandateRole("role").notNull(),
     year: integer("year").notNull(),
   },
@@ -206,7 +233,9 @@ export const auditLogs = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    userId: text("user_id").notNull().references(() => authUsers.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id),
     entity: text("entity").notNull(),
     entityId: text("entity_id").notNull(),
     action: auditAction("action").notNull(),
@@ -227,8 +256,12 @@ export const feeCoverages = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    entryId: uuid("entry_id").notNull().references(() => entries.id),
-    personId: uuid("person_id").notNull().references(() => people.id),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => entries.id),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id),
     year: integer("year").notNull(),
     month: smallint("month").notNull(),
   },
@@ -248,13 +281,17 @@ export const attachments = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    entryId: uuid("entry_id").notNull().references(() => entries.id),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => entries.id),
     provider: attachmentProvider("provider").notNull(),
     ref: text("ref").notNull(),
     fileName: text("file_name").notNull(),
     contentType: text("content_type"),
     size: integer("size"),
-    createdBy: text("created_by").notNull().references(() => authUsers.id),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => authUsers.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("attachments_entry_idx").on(t.entryId)],
@@ -263,13 +300,17 @@ export const attachments = pgTable(
 // Google Drive ligado à sociedade. Sem linha, os comprovantes vão para o disco da instância.
 // O token fica ligado mesmo com uploadToDrive = false: os comprovantes já enviados ao Drive continuam abrindo.
 export const driveConnections = pgTable("drive_connections", {
-  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id),
+  organizationId: uuid("organization_id")
+    .primaryKey()
+    .references(() => organizations.id),
   // Refresh token cifrado (AES-256-GCM) com a chave derivada de BETTER_AUTH_SECRET.
   refreshToken: text("refresh_token").notNull(),
   folderId: text("folder_id").notNull(),
   accountEmail: text("account_email"),
   uploadToDrive: boolean("upload_to_drive").notNull().default(true),
-  connectedBy: text("connected_by").notNull().references(() => authUsers.id),
+  connectedBy: text("connected_by")
+    .notNull()
+    .references(() => authUsers.id),
   ...timestamps,
 });
 
@@ -299,7 +340,9 @@ export const monthClosings = pgTable(
     organizationId: orgId(),
     year: integer("year").notNull(),
     month: smallint("month").notNull(),
-    closedBy: text("closed_by").notNull().references(() => authUsers.id),
+    closedBy: text("closed_by")
+      .notNull()
+      .references(() => authUsers.id),
     closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.organizationId, t.year, t.month)],
@@ -322,9 +365,13 @@ export const aciPayments = pgTable(
     rateBps: integer("rate_bps").notNull(),
     perMember: bigint("per_member_cents", { mode: "number" }).notNull(),
     total: bigint("total_cents", { mode: "number" }).notNull(),
-    entryId: uuid("entry_id").notNull().references(() => entries.id),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => entries.id),
     status: aciStatus("status").notNull().default("confirmed"),
-    createdBy: text("created_by").notNull().references(() => authUsers.id),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => authUsers.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     undoneBy: text("undone_by").references(() => authUsers.id),
     undoneAt: timestamp("undone_at", { withTimezone: true }),
@@ -361,8 +408,12 @@ export const activityAttendance = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    activityId: uuid("activity_id").notNull().references(() => activities.id),
-    personId: uuid("person_id").notNull().references(() => people.id),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id),
     role: attendanceRole("role").notNull().default("participant"),
   },
   (t) => [unique().on(t.activityId, t.personId)],
@@ -423,7 +474,9 @@ export const electionVoters = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    electionId: uuid("election_id")
+      .notNull()
+      .references(() => elections.id, { onDelete: "cascade" }),
     // Pessoa excluída do cadastro: o eleitor continua na eleição com o nome guardado.
     personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
     // Foto do nome na inclusão: a ata de uma eleição antiga não muda se a pessoa for renomeada.
@@ -441,7 +494,9 @@ export const electionOffices = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    electionId: uuid("election_id")
+      .notNull()
+      .references(() => elections.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     position: integer("position").notNull(),
     rule: electionRule("rule").notNull().default("absolute"),
@@ -466,9 +521,15 @@ export const electionOffices = pgTable(
 export const electionNominations = pgTable(
   "election_nominations",
   {
-    officeId: uuid("office_id").notNull().references(() => electionOffices.id, { onDelete: "cascade" }),
-    nominatorId: uuid("nominator_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
-    nomineeId: uuid("nominee_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    officeId: uuid("office_id")
+      .notNull()
+      .references(() => electionOffices.id, { onDelete: "cascade" }),
+    nominatorId: uuid("nominator_id")
+      .notNull()
+      .references(() => electionVoters.id, { onDelete: "cascade" }),
+    nomineeId: uuid("nominee_id")
+      .notNull()
+      .references(() => electionVoters.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.officeId, t.nominatorId, t.nomineeId] })],
 );
@@ -477,8 +538,12 @@ export const electionNominations = pgTable(
 export const electionCandidacies = pgTable(
   "election_candidacies",
   {
-    officeId: uuid("office_id").notNull().references(() => electionOffices.id, { onDelete: "cascade" }),
-    voterId: uuid("voter_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    officeId: uuid("office_id")
+      .notNull()
+      .references(() => electionOffices.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => electionVoters.id, { onDelete: "cascade" }),
     status: candidacyStatus("status").notNull().default("pending"),
   },
   (t) => [primaryKey({ columns: [t.officeId, t.voterId] })],
@@ -489,8 +554,12 @@ export const electionRounds = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
-    officeId: uuid("office_id").notNull().references(() => electionOffices.id, { onDelete: "cascade" }),
+    electionId: uuid("election_id")
+      .notNull()
+      .references(() => elections.id, { onDelete: "cascade" }),
+    officeId: uuid("office_id")
+      .notNull()
+      .references(() => electionOffices.id, { onDelete: "cascade" }),
     number: smallint("number").notNull(),
     open: boolean("open").notNull().default(true),
   },
@@ -504,8 +573,12 @@ export const electionRounds = pgTable(
 export const electionRoundCandidates = pgTable(
   "election_round_candidates",
   {
-    roundId: uuid("round_id").notNull().references(() => electionRounds.id, { onDelete: "cascade" }),
-    voterId: uuid("voter_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => electionRounds.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => electionVoters.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.roundId, t.voterId] })],
 );
@@ -515,7 +588,9 @@ export const electionVotes = pgTable(
   "election_votes",
   {
     id: id(),
-    roundId: uuid("round_id").notNull().references(() => electionRounds.id, { onDelete: "cascade" }),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => electionRounds.id, { onDelete: "cascade" }),
     // null = branco.
     candidateVoterId: uuid("candidate_voter_id").references(() => electionVoters.id),
   },
@@ -526,8 +601,12 @@ export const electionVotes = pgTable(
 export const electionAttendance = pgTable(
   "election_attendance",
   {
-    roundId: uuid("round_id").notNull().references(() => electionRounds.id, { onDelete: "cascade" }),
-    voterId: uuid("voter_id").notNull().references(() => electionVoters.id, { onDelete: "cascade" }),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => electionRounds.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => electionVoters.id, { onDelete: "cascade" }),
     votedAt: timestamp("voted_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.roundId, t.voterId] })],
@@ -539,7 +618,9 @@ export const electionEvents = pgTable(
   {
     id: id(),
     organizationId: orgId(),
-    electionId: uuid("election_id").notNull().references(() => elections.id, { onDelete: "cascade" }),
+    electionId: uuid("election_id")
+      .notNull()
+      .references(() => elections.id, { onDelete: "cascade" }),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
     kind: electionEventKind("kind").notNull(),
     text: text("text").notNull(),

@@ -3,6 +3,7 @@
 Na votação, mesa, telão e celulares precisam ver a mudança na hora. Toda escrita da eleição chama `pg_notify('election', '<id>:<tipo>')` dentro da própria transação, e o Postgres só entrega o aviso no COMMIT. Cada processo da API mantém um `LISTEN` e repassa o aviso pelas conexões SSE abertas daquela eleição. O aviso não leva dados: quem recebe busca de novo pelos mesmos GETs de sempre. Assim, a regra de acesso e o sigilo (escrutínio aberto sem contagem) continuam num lugar só, e um aviso perdido é corrigido pela próxima busca.
 
 Há dois tipos de aviso:
+
 - `stage` vai para todos e indica uma mudança que o celular mostra.
 - `progress` vai só para a mesa e o telão e indica um voto ou indicação a mais.
 

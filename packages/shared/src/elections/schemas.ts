@@ -6,7 +6,11 @@ import { isoDate } from "../fields";
 
 // ---------- Votação ----------
 const electionName = z.string().trim().min(1, "Informe o nome").max(120, "Até 120 caracteres");
-export const electionCreateSchema = z.object({ name: electionName, referenceDate: isoDate, copyFrom: z.uuid().nullable().optional() });
+export const electionCreateSchema = z.object({
+  name: electionName,
+  referenceDate: isoDate,
+  copyFrom: z.uuid().nullable().optional(),
+});
 export type ElectionCreateInput = z.infer<typeof electionCreateSchema>;
 export const electionUpdateSchema = z.object({ name: electionName.optional(), referenceDate: isoDate.optional() });
 export type ElectionUpdateInput = z.infer<typeof electionUpdateSchema>;
@@ -18,5 +22,8 @@ export const electionOfficeSchema = z.object({
   mandateRole: z.enum(mandateRoles).nullable().optional(),
 });
 export type ElectionOfficeInput = z.infer<typeof electionOfficeSchema>;
-export const electionVoterUpdateSchema = z.object({ present: z.boolean().optional(), canBeElected: z.boolean().optional() });
+export const electionVoterUpdateSchema = z.object({
+  present: z.boolean().optional(),
+  canBeElected: z.boolean().optional(),
+});
 export type ElectionVoterUpdateInput = z.infer<typeof electionVoterUpdateSchema>;

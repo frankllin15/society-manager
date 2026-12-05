@@ -1,10 +1,10 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { authClient } from "../app/auth-client";
 import { authedRoute, rootRoute } from "../app/routes";
+import { homeHelp, loginHelp, passwordHelp } from "./help";
 import { HomePage } from "./home";
 import { LoginPage } from "./login";
 import { PasswordPage } from "./password";
-import { homeHelp, loginHelp, passwordHelp } from "./help";
 
 export const loginRoute = createRoute({
   getParentRoute: () => rootRoute,

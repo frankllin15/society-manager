@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { parseBRL } from "../money";
 import { categoryProblem } from "./entry-policy";
-import { entryCategories, entrySchema, type EntryCategory, type EntryInput } from "./schemas";
+import { type EntryCategory, type EntryInput, entryCategories, entrySchema } from "./schemas";
 
 // O Lançamento manual enquanto é digitado (linha nova do Caixa e Lançamento rápido): o valor ainda é texto
 // e os vínculos vazios são "". As duas telas criam pelo mesmo rascunho.
@@ -40,7 +40,9 @@ export const draftAfterCreate = (d: EntryDraft): EntryDraft => ({ ...d, amount: 
 /** O primeiro problema de um formulário de valor, em texto para a tela. */
 export function entryIssue(error: z.ZodError): string {
   const issue = error.issues[0];
-  return issue?.path[0] === "amount" && issue.code === "invalid_type" ? "Informe o valor (ex.: 25,50)." : (issue?.message ?? "Dados inválidos.");
+  return issue?.path[0] === "amount" && issue.code === "invalid_type"
+    ? "Informe o valor (ex.: 25,50)."
+    : (issue?.message ?? "Dados inválidos.");
 }
 
 export function toEntryInput(d: EntryDraft): { input: EntryInput } | { error: string } {

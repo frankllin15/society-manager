@@ -13,7 +13,14 @@ type Grid = {
   cutoffMonth: number;
   collected: number;
   summary: Record<string, number>;
-  rows: { personId: string; activeMonths: number[]; paid: Record<string, string>; due: number; paidDue: number; engagement: string | null }[];
+  rows: {
+    personId: string;
+    activeMonths: number[];
+    paid: Record<string, string>;
+    due: number;
+    paidDue: number;
+    engagement: string | null;
+  }[];
 };
 
 beforeAll(async () => {
@@ -22,12 +29,17 @@ beforeAll(async () => {
   account = (await f.account(org, { name: "Nubank" })).id;
   israel = (await f.person(org, "Israel Rangel", { membership: { type: "active", since: "2020-01-01" } })).id;
   ingrid = (await f.person(org, "Ingrid Rangel", { membership: { type: "active", since: "2025-03-01" } })).id;
-  cooperator = (await f.person(org, "Cooperador Teste", { membership: { type: "cooperating", since: "2020-01-01" } })).id;
+  cooperator = (await f.person(org, "Cooperador Teste", { membership: { type: "cooperating", since: "2020-01-01" } }))
+    .id;
 });
 afterAll(() => f.cleanup());
 
 const url = () => `/api/orgs/${org}/monthly-fees`;
-const pay = (body: object) => f.request(url(), treasurer, { method: "POST", body: { date: "2025-03-13", accountId: account, year: 2025, ...body } });
+const pay = (body: object) =>
+  f.request(url(), treasurer, {
+    method: "POST",
+    body: { date: "2025-03-13", accountId: account, year: 2025, ...body },
+  });
 const grid = async () => (await (await f.request(`${url()}?year=2025`, treasurer)).json()) as Grid;
 
 test("a couple's payment covers both people and creates one cash entry", async () => {
@@ -81,7 +93,10 @@ test("monthly fees cannot be created or recategorized through the cash book", as
 test("deleting the payment in the cash book frees its months", async () => {
   const res = await pay({ amount: 1_000, coverages: [{ personId: israel, months: [11, 12] }] });
   const { id } = (await res.json()) as { id: string };
-  const patch = await f.request(`/api/orgs/${org}/entries/${id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
+  const patch = await f.request(`/api/orgs/${org}/entries/${id}`, treasurer, {
+    method: "PATCH",
+    body: { category: "donation" },
+  });
   expect(patch.status).toBe(400);
 
   await f.request(`/api/orgs/${org}/entries/${id}`, treasurer, { method: "DELETE" });
@@ -96,8 +111,13 @@ describe("fee models", () => {
       method: "PUT",
       body: { feeModel, monthlyFee: 1_000, minimumWage: 162_100, duesRateBps: 200, openingBalance: 0 },
     });
-  const grid2024 = async () => (await (await f.request(`${url()}?year=2024`, treasurer)).json()) as Grid & { feeModel: string; fee: number };
-  const pay2024 = (body: object) => f.request(url(), treasurer, { method: "POST", body: { date: "2024-04-10", accountId: account, year: 2024, ...body } });
+  const grid2024 = async () =>
+    (await (await f.request(`${url()}?year=2024`, treasurer)).json()) as Grid & { feeModel: string; fee: number };
+  const pay2024 = (body: object) =>
+    f.request(url(), treasurer, {
+      method: "POST",
+      body: { date: "2024-04-10", accountId: account, year: 2024, ...body },
+    });
 
   test("annual: one payment per member per year, suggested at the dues per member", async () => {
     expect((await setModel(2024, "annual")).status).toBe(200);
@@ -109,7 +129,11 @@ describe("fee models", () => {
     expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [4] }] })).status).toBe(409);
     expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [0] }] })).status).toBe(201);
     expect((await pay2024({ amount: 3_200, coverages: [{ personId: israel, months: [0] }] })).status).toBe(409);
-    expect((await grid2024()).rows.find((r) => r.personId === israel)).toMatchObject({ due: 1, paidDue: 1, engagement: "full" });
+    expect((await grid2024()).rows.find((r) => r.personId === israel)).toMatchObject({
+      due: 1,
+      paidDue: 1,
+      engagement: "full",
+    });
   });
 
   test("none: no one owes anything and payments are refused", async () => {
@@ -160,20 +184,34 @@ describe("a payment covering two years", () => {
   });
 
   test("a month already paid in the other year is refused, labeled with its year", async () => {
-    const res = await pay({ date: "2026-01-06", year: 2026, amount: 1_000, coverages: [{ personId: israel, year: 2025, months: [12] }, { personId: israel, months: [2] }] });
+    const res = await pay({
+      date: "2026-01-06",
+      year: 2026,
+      amount: 1_000,
+      coverages: [
+        { personId: israel, year: 2025, months: [12] },
+        { personId: israel, months: [2] },
+      ],
+    });
     expect(res.status).toBe(409);
     expect(((await res.json()) as { details: string[] }).details).toEqual(["Israel Rangel (dez/2025)"]);
   });
 
   test("the payment detail lists every period, and undoing it frees both years", async () => {
-    const detail = (await (await f.request(`${url()}/payments/${paymentId}`, treasurer)).json()) as { amount: number; accountName: string; coverages: unknown[] };
+    const detail = (await (await f.request(`${url()}/payments/${paymentId}`, treasurer)).json()) as {
+      amount: number;
+      accountName: string;
+      coverages: unknown[];
+    };
     expect(detail).toMatchObject({ amount: 2_000, accountName: "Nubank" });
     expect(detail.coverages).toEqual([
       { fullName: "Israel Rangel", year: 2025, month: 12 },
       { fullName: "Israel Rangel", year: 2026, month: 1 },
     ]);
 
-    expect((await f.request(`/api/orgs/${org}/entries/${paymentId}`, treasurer, { method: "DELETE" })).status).toBe(200);
+    expect((await f.request(`/api/orgs/${org}/entries/${paymentId}`, treasurer, { method: "DELETE" })).status).toBe(
+      200,
+    );
     expect((await f.request(`${url()}/payments/${paymentId}`, treasurer)).status).toBe(404);
     expect((await grid()).rows.find((r) => r.personId === israel)!.paid["12"]).toBeUndefined();
     expect((await grid2026()).rows.find((r) => r.personId === israel)!.paid["1"]).toBeUndefined();

@@ -1,15 +1,15 @@
-import { accountKindLabels, accountKinds, accountSchema, type AccountInput } from "@sm/shared";
+import { type AccountInput, accountKindLabels, accountKinds, accountSchema } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
 import { Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
-import { useAccounts } from "../app/queries";
+import { type FormEvent, useEffect, useState } from "react";
 import { api, ok } from "../app/api";
+import { useAccounts } from "../app/queries";
 import { EmptyState } from "../components/EmptyState";
+import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useFeedback } from "../components/Feedback";
 
 export function AccountsPage() {
   const { toast } = useFeedback();
@@ -49,11 +49,18 @@ export function AccountsPage() {
 
   return (
     <main>
-      <PageHeader title="Contas" description="Lugares onde o dinheiro da sociedade fica guardado, como a conta do banco e o dinheiro em espécie. Todo lançamento do Caixa pertence a uma conta." />
+      <PageHeader
+        title="Contas"
+        description="Lugares onde o dinheiro da sociedade fica guardado, como a conta do banco e o dinheiro em espécie. Todo lançamento do Caixa pertence a uma conta."
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label="Contas cadastradas" className="grid content-start gap-3">
           {accounts.isPending && <Loading />}
-          {accounts.isError && <p role="alert" className="alert alert-error alert-soft">{accounts.error.message}</p>}
+          {accounts.isError && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {accounts.error.message}
+            </p>
+          )}
           {accounts.data?.length === 0 && (
             <EmptyState icon={Wallet}>
               <p>Nenhuma conta cadastrada ainda. Cadastre ao lado a conta do banco e o dinheiro em espécie.</p>
@@ -66,7 +73,9 @@ export function AccountsPage() {
                   <tr>
                     <th scope="col">Nome</th>
                     <th scope="col">Tipo</th>
-                    <th scope="col"><span className="sr-only">Ações</span></th>
+                    <th scope="col">
+                      <span className="sr-only">Ações</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -106,22 +115,43 @@ export function AccountsPage() {
               </table>
             </div>
           )}
-          {rename.isError && <p role="alert" className="alert alert-error alert-soft">{rename.error.message}</p>}
+          {rename.isError && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {rename.error.message}
+            </p>
+          )}
         </section>
 
         <form onSubmit={submit} aria-labelledby="account-new-title" className="card card-border self-start bg-base-100">
           <div className="card-body gap-3">
-            <h2 id="account-new-title" className="card-title mt-0">Nova conta</h2>
+            <h2 id="account-new-title" className="card-title mt-0">
+              Nova conta
+            </h2>
             <Field id="account-name" label="Nome" hint="Ex.: Nubank, Dinheiro em espécie">
               <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </Field>
             <Field id="account-kind" label="Tipo">
-              <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as AccountInput["kind"] })}>
-                {accountKinds.map((k) => <option key={k} value={k}>{accountKindLabels[k]}</option>)}
+              <select
+                value={draft.kind}
+                onChange={(e) => setDraft({ ...draft, kind: e.target.value as AccountInput["kind"] })}
+              >
+                {accountKinds.map((k) => (
+                  <option key={k} value={k}>
+                    {accountKindLabels[k]}
+                  </option>
+                ))}
               </select>
             </Field>
-            {formError && <p role="alert" className="alert alert-error alert-soft">{formError}</p>}
-            {create.isError && <p role="alert" className="alert alert-error alert-soft">{create.error.message}</p>}
+            {formError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {formError}
+              </p>
+            )}
+            {create.isError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {create.error.message}
+              </p>
+            )}
             <div className="card-actions justify-end">
               <button type="submit" disabled={create.isPending}>
                 <Plus aria-hidden className="size-4" /> Adicionar conta
@@ -169,7 +199,11 @@ function ReceiptStorage({ orgId }: { orgId: string }) {
       await ok(api.orgs[":orgId"].drive.$patch({ param: { orgId }, json: { uploadToDrive } }));
     },
     onSuccess: (_, uploadToDrive) => {
-      toast(uploadToDrive ? "Os próximos comprovantes vão para o Google Drive." : "Os próximos comprovantes ficam neste computador.");
+      toast(
+        uploadToDrive
+          ? "Os próximos comprovantes vão para o Google Drive."
+          : "Os próximos comprovantes ficam neste computador.",
+      );
     },
   });
 
@@ -183,24 +217,40 @@ function ReceiptStorage({ orgId }: { orgId: string }) {
           <Paperclip aria-hidden className="size-5" /> Onde guardar os comprovantes
         </h2>
         <p className="text-sm text-base-content/70">
-          Fotos e PDFs anexados no Caixa. Trocar o lugar vale só para os próximos: os comprovantes já anexados continuam abrindo de onde foram guardados.
+          Fotos e PDFs anexados no Caixa. Trocar o lugar vale só para os próximos: os comprovantes já anexados continuam
+          abrindo de onde foram guardados.
         </p>
         {drive.isPending && <Loading />}
-        {drive.isError && <p role="alert" className="alert alert-error alert-soft">{drive.error.message}</p>}
-        {result && <p role="alert" className="alert alert-warning alert-soft">{result.message}</p>}
+        {drive.isError && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {drive.error.message}
+          </p>
+        )}
+        {result && (
+          <p role="alert" className="alert alert-warning alert-soft">
+            {result.message}
+          </p>
+        )}
 
         {drive.data && !drive.data.configured && (
           <p>
-            Os comprovantes ficam neste computador, junto com o backup. Para usar o Google Drive, quem cuida da instância precisa primeiro configurar o acesso do Google
-            (<code>GOOGLE_CLIENT_ID</code> e <code>GOOGLE_CLIENT_SECRET</code>, com o endereço de retorno <code className="break-all">{drive.data.redirectUri}</code>).
+            Os comprovantes ficam neste computador, junto com o backup. Para usar o Google Drive, quem cuida da
+            instância precisa primeiro configurar o acesso do Google (<code>GOOGLE_CLIENT_ID</code> e{" "}
+            <code>GOOGLE_CLIENT_SECRET</code>, com o endereço de retorno{" "}
+            <code className="break-all">{drive.data.redirectUri}</code>).
           </p>
         )}
 
         {drive.data?.configured && !connection && (
           <>
-            <p>Hoje os comprovantes ficam neste computador. Com o Google Drive, eles vão para uma pasta "Comprovantes" na conta Google da sociedade.</p>
+            <p>
+              Hoje os comprovantes ficam neste computador. Com o Google Drive, eles vão para uma pasta "Comprovantes" na
+              conta Google da sociedade.
+            </p>
             <div className="card-actions">
-              <a className="btn btn-primary" href={connectHref}>Conectar Google Drive</a>
+              <a className="btn btn-primary" href={connectHref}>
+                Conectar Google Drive
+              </a>
             </div>
           </>
         )}
@@ -208,7 +258,14 @@ function ReceiptStorage({ orgId }: { orgId: string }) {
         {drive.data?.configured && connection && (
           <>
             <p>
-              Google Drive conectado{connection.accountEmail ? <> à conta <strong>{connection.accountEmail}</strong></> : null}.
+              Google Drive conectado
+              {connection.accountEmail ? (
+                <>
+                  {" "}
+                  à conta <strong>{connection.accountEmail}</strong>
+                </>
+              ) : null}
+              .
             </p>
             <fieldset className="fieldset gap-2 text-base" disabled={choose.isPending}>
               <legend className="fieldset-legend">Guardar os próximos comprovantes</legend>
@@ -217,14 +274,28 @@ function ReceiptStorage({ orgId }: { orgId: string }) {
                 { value: false, label: "Neste computador (entra no backup)" },
               ].map((o) => (
                 <label key={String(o.value)} className="mt-0 flex items-center gap-2 font-normal">
-                  <input type="radio" className="radio radio-sm" name="receipt-storage" checked={connection.uploadToDrive === o.value} onChange={() => choose.mutate(o.value)} />
+                  <input
+                    type="radio"
+                    className="radio radio-sm"
+                    name="receipt-storage"
+                    checked={connection.uploadToDrive === o.value}
+                    onChange={() => choose.mutate(o.value)}
+                  />
                   {o.label}
                 </label>
               ))}
             </fieldset>
-            {choose.isError && <p role="alert" className="alert alert-error alert-soft">{choose.error.message}</p>}
+            {choose.isError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {choose.error.message}
+              </p>
+            )}
             <p className="text-sm text-base-content/70">
-              Os arquivos do Drive não entram no backup deste computador. Se o Drive parar de abrir os comprovantes, <a className="link link-primary" href={connectHref}>conecte de novo</a> com a mesma conta Google.
+              Os arquivos do Drive não entram no backup deste computador. Se o Drive parar de abrir os comprovantes,{" "}
+              <a className="link link-primary" href={connectHref}>
+                conecte de novo
+              </a>{" "}
+              com a mesma conta Google.
             </p>
           </>
         )}

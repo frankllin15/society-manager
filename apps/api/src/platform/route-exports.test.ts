@@ -18,6 +18,8 @@ test("route files export only their Hono routes", () => {
 // Consulta, regra e gravação moram no module do assunto (x.routes.ts chama x.ts), nunca na rota.
 test("route files do not touch the database", () => {
   const routeFiles = sourceFiles().filter((f) => f.path.endsWith(".routes.ts"));
-  const touching = routeFiles.filter((f) => /from "(@sm\/db|drizzle-orm[^"]*|[./]*platform\/db)"/.test(f.text)).map((f) => f.path);
+  const touching = routeFiles
+    .filter((f) => /from "(@sm\/db|drizzle-orm[^"]*|[./]*platform\/db)"/.test(f.text))
+    .map((f) => f.path);
   expect(touching).toEqual([]);
 });

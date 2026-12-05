@@ -1,5 +1,10 @@
-import { electionCreateSchema, electionOfficeSchema, electionUpdateSchema, electionVoterUpdateSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import {
+  electionCreateSchema,
+  electionOfficeSchema,
+  electionUpdateSchema,
+  electionVoterUpdateSchema,
+} from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
@@ -44,9 +49,13 @@ export const electionRoutes = new Hono<TenantEnv>()
   // ---------- Eleições ----------
   .get("/", async (c) => c.json(await listElections(c.var.orgId)))
 
-  .post("/", zValidator("json", electionCreateSchema), async (c) => c.json({ id: await createElection(c.var, c.req.valid("json")) }, 201))
+  .post("/", zValidator("json", electionCreateSchema), async (c) =>
+    c.json({ id: await createElection(c.var, c.req.valid("json")) }, 201),
+  )
 
-  .get("/:id", zValidator("param", idParam), async (c) => c.json(await electionDetail(c.var.orgId, c.req.valid("param").id)))
+  .get("/:id", zValidator("param", idParam), async (c) =>
+    c.json(await electionDetail(c.var.orgId, c.req.valid("param").id)),
+  )
 
   .patch("/:id", zValidator("param", idParam), zValidator("json", electionUpdateSchema), async (c) =>
     c.json(await updateElection(c.var, c.req.valid("param").id, c.req.valid("json"))),
@@ -57,26 +66,44 @@ export const electionRoutes = new Hono<TenantEnv>()
     return c.json(done);
   })
 
-  .post("/:id/sync", zValidator("param", idParam), async (c) => c.json(await syncElectionVoters(c.var, c.req.valid("param").id)))
+  .post("/:id/sync", zValidator("param", idParam), async (c) =>
+    c.json(await syncElectionVoters(c.var, c.req.valid("param").id)),
+  )
 
   // Avisos ao vivo para painel, cadastro e telão: etapas e cada voto ou indicação.
-  .get("/:id/stream", zValidator("param", idParam), async (c) => electionStream(c, await electionId(c.var.orgId, c.req.valid("param").id), ["stage", "progress"]))
+  .get("/:id/stream", zValidator("param", idParam), async (c) =>
+    electionStream(c, await electionId(c.var.orgId, c.req.valid("param").id), ["stage", "progress"]),
+  )
 
-  .get("/:id/events", zValidator("param", idParam), async (c) => c.json(await electionEvents(c.var.orgId, c.req.valid("param").id)))
+  .get("/:id/events", zValidator("param", idParam), async (c) =>
+    c.json(await electionEvents(c.var.orgId, c.req.valid("param").id)),
+  )
 
   // ---------- Eleitores ----------
-  .get("/:id/voters", zValidator("param", idParam), async (c) => c.json(await electionVoters(c.var.orgId, c.req.valid("param").id)))
+  .get("/:id/voters", zValidator("param", idParam), async (c) =>
+    c.json(await electionVoters(c.var.orgId, c.req.valid("param").id)),
+  )
 
-  .post("/:id/voters", zValidator("param", idParam), zValidator("json", z.object({ personId: z.uuid() })), async (c) => {
-    await addVoter(c.var, c.req.valid("param").id, c.req.valid("json").personId);
-    return c.json(done, 201);
-  })
+  .post(
+    "/:id/voters",
+    zValidator("param", idParam),
+    zValidator("json", z.object({ personId: z.uuid() })),
+    async (c) => {
+      await addVoter(c.var, c.req.valid("param").id, c.req.valid("json").personId);
+      return c.json(done, 201);
+    },
+  )
 
-  .patch("/:id/voters/:voterId", zValidator("param", voterParam), zValidator("json", electionVoterUpdateSchema), async (c) => {
-    const { id, voterId } = c.req.valid("param");
-    await updateVoter(c.var, id, voterId, c.req.valid("json"));
-    return c.json(done);
-  })
+  .patch(
+    "/:id/voters/:voterId",
+    zValidator("param", voterParam),
+    zValidator("json", electionVoterUpdateSchema),
+    async (c) => {
+      const { id, voterId } = c.req.valid("param");
+      await updateVoter(c.var, id, voterId, c.req.valid("json"));
+      return c.json(done);
+    },
+  )
 
   .delete("/:id/voters/:voterId", zValidator("param", voterParam), async (c) => {
     const { id, voterId } = c.req.valid("param");
@@ -90,11 +117,16 @@ export const electionRoutes = new Hono<TenantEnv>()
     return c.json(done, 201);
   })
 
-  .patch("/:id/offices/:officeId", zValidator("param", officeParam), zValidator("json", electionOfficeSchema), async (c) => {
-    const { id, officeId } = c.req.valid("param");
-    await updateOffice(c.var, id, officeId, c.req.valid("json"));
-    return c.json(done);
-  })
+  .patch(
+    "/:id/offices/:officeId",
+    zValidator("param", officeParam),
+    zValidator("json", electionOfficeSchema),
+    async (c) => {
+      const { id, officeId } = c.req.valid("param");
+      await updateOffice(c.var, id, officeId, c.req.valid("json"));
+      return c.json(done);
+    },
+  )
 
   .delete("/:id/offices/:officeId", zValidator("param", officeParam), async (c) => {
     const { id, officeId } = c.req.valid("param");
@@ -144,11 +176,16 @@ export const electionRoutes = new Hono<TenantEnv>()
     },
   )
 
-  .post("/:id/offices/:officeId/candidates", zValidator("param", officeParam), zValidator("json", voterBody), async (c) => {
-    const { id, officeId } = c.req.valid("param");
-    await includeCandidate(c.var, id, officeId, c.req.valid("json").voterId);
-    return c.json(done);
-  })
+  .post(
+    "/:id/offices/:officeId/candidates",
+    zValidator("param", officeParam),
+    zValidator("json", voterBody),
+    async (c) => {
+      const { id, officeId } = c.req.valid("param");
+      await includeCandidate(c.var, id, officeId, c.req.valid("json").voterId);
+      return c.json(done);
+    },
+  )
 
   .post("/:id/offices/:officeId/reset", zValidator("param", officeParam), async (c) => {
     const { id, officeId } = c.req.valid("param");

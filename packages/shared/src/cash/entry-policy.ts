@@ -14,14 +14,34 @@ export interface EntryPolicy {
   managedBy: EntryBlock | null;
 }
 
-const allFields: readonly EntryField[] = ["date", "description", "category", "amount", "accountId", "personId", "thirdParty", "activityId", "grantId"];
+const allFields: readonly EntryField[] = [
+  "date",
+  "description",
+  "category",
+  "amount",
+  "accountId",
+  "personId",
+  "thirdParty",
+  "activityId",
+  "grantId",
+];
 
 const policies: Record<EntryOrigin, EntryPolicy> = {
   manual: { editable: allFields, canSplit: true, canDelete: true, managedBy: null },
   // As duas pernas mudam juntas; a categoria só muda apagando e lançando de novo.
-  transfer: { editable: ["date", "description", "amount", "accountId", "activityId", "grantId"], canSplit: false, canDelete: true, managedBy: "use_transfer" },
+  transfer: {
+    editable: ["date", "description", "amount", "accountId", "activityId", "grantId"],
+    canSplit: false,
+    canDelete: true,
+    managedBy: "use_transfer",
+  },
   // Os meses pagos ficam ligados ao lançamento: excluir libera os meses, mas não dá para virar outra categoria.
-  monthly_fee: { editable: allFields.filter((f) => f !== "category"), canSplit: false, canDelete: true, managedBy: "use_monthly_fees" },
+  monthly_fee: {
+    editable: allFields.filter((f) => f !== "category"),
+    canSplit: false,
+    canDelete: true,
+    managedBy: "use_monthly_fees",
+  },
   // Os números ficaram gravados na ACI: só as ligações mudam no Caixa; desfazer é na tela da ACI.
   aci: { editable: ["activityId", "grantId"], canSplit: false, canDelete: false, managedBy: "use_aci" },
 };
@@ -31,7 +51,8 @@ export const entryPolicy = (origin: EntryOrigin): EntryPolicy => policies[origin
 
 /** Categoria que um lançamento dessa origem pode ter; null quando pode. */
 export function categoryProblem(origin: EntryOrigin, category: EntryCategory): EntryBlock | null {
-  if (origin === "manual") return category === "monthly_fee" ? "use_monthly_fees" : isTransfer(category) ? "use_transfer" : null;
+  if (origin === "manual")
+    return category === "monthly_fee" ? "use_monthly_fees" : isTransfer(category) ? "use_transfer" : null;
   if (origin === "transfer") return isTransfer(category) ? null : "use_transfer";
   if (origin === "monthly_fee") return category === "monthly_fee" ? null : "use_monthly_fees";
   return category === "federation_dues" ? null : "use_aci";

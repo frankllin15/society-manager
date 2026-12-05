@@ -1,18 +1,26 @@
-import { useAction } from "../app/use-action";
-import { boardMemberSchema, isBoardYear, mandateRoles, roleLabels, today, type BoardMemberInput, type MandateRole } from "@sm/shared";
+import {
+  type BoardMemberInput,
+  boardMemberSchema,
+  isBoardYear,
+  type MandateRole,
+  mandateRoles,
+  roleLabels,
+  today,
+} from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
 import { Trash2, Users } from "lucide-react";
-import { usePeople } from "../app/queries";
+import { type FormEvent, useState } from "react";
 import { api, apiError, ok } from "../app/api";
+import { authClient } from "../app/auth-client";
+import { currentYear, useOrgYear } from "../app/org-year";
+import { usePeople } from "../app/queries";
+import { useAction } from "../app/use-action";
 import { EmptyState } from "../components/EmptyState";
+import { useFeedback } from "../components/Feedback";
 import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useFeedback } from "../components/Feedback";
-import { currentYear, useOrgYear } from "../app/org-year";
-import { authClient } from "../app/auth-client";
 
 export function BoardPage() {
   const { toast } = useFeedback();
@@ -65,11 +73,11 @@ export function BoardPage() {
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
 
-
   function submit(e: FormEvent) {
     e.preventDefault();
     const parsed = boardMemberSchema.safeParse({ ...draft, year });
-    if (!parsed.success) return setMessage({ kind: "error", text: parsed.error.issues[0]?.message ?? "Dados inválidos." });
+    if (!parsed.success)
+      return setMessage({ kind: "error", text: parsed.error.issues[0]?.message ?? "Dados inválidos." });
     add.mutate(parsed.data);
   }
 
@@ -82,7 +90,11 @@ export function BoardPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label={`Diretoria ${year}`} className="grid content-start gap-3">
           {board.isPending && <Loading />}
-          {board.isError && <p role="alert" className="alert alert-error alert-soft">{board.error.message}</p>}
+          {board.isError && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {board.error.message}
+            </p>
+          )}
           {board.data?.length === 0 && (
             <EmptyState icon={Users}>
               <p>Nenhum membro cadastrado para {year}.</p>
@@ -96,7 +108,9 @@ export function BoardPage() {
                     <th scope="col">Cargo</th>
                     <th scope="col">Pessoa</th>
                     <th scope="col">Login</th>
-                    <th scope="col"><span className="sr-only">Ações</span></th>
+                    <th scope="col">
+                      <span className="sr-only">Ações</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -111,9 +125,19 @@ export function BoardPage() {
                               aria-label={`Cargo de ${m.personName ?? m.username ?? m.email}`}
                               value={m.role}
                               disabled={changeRole.isPending}
-                              onChange={(e) => changeRole.mutate({ id: m.id, role: e.target.value as MandateRole, name: m.personName ?? m.username ?? m.email ?? "" })}
+                              onChange={(e) =>
+                                changeRole.mutate({
+                                  id: m.id,
+                                  role: e.target.value as MandateRole,
+                                  name: m.personName ?? m.username ?? m.email ?? "",
+                                })
+                              }
                             >
-                              {mandateRoles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
+                              {mandateRoles.map((r) => (
+                                <option key={r} value={r}>
+                                  {roleLabels[r]}
+                                </option>
+                              ))}
                             </select>
                           ) : (
                             roleLabels[m.role]
@@ -131,7 +155,11 @@ export function BoardPage() {
                                 act.run({
                                   call: () => api.orgs[":orgId"].board[":id"].$delete({ param: { orgId, id: m.id } }),
                                   ok: "Removido(a) da diretoria.",
-                                  confirm: { message: `Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}?`, confirmLabel: "Remover", danger: true },
+                                  confirm: {
+                                    message: `Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}?`,
+                                    confirmLabel: "Remover",
+                                    danger: true,
+                                  },
                                 })
                               }
                             >
@@ -146,7 +174,10 @@ export function BoardPage() {
             </div>
           )}
           {message && (
-            <p role={message.kind === "error" ? "alert" : "status"} className={`alert alert-soft ${message.kind === "error" ? "alert-error" : "alert-success"}`}>
+            <p
+              role={message.kind === "error" ? "alert" : "status"}
+              className={`alert alert-soft ${message.kind === "error" ? "alert-error" : "alert-success"}`}
+            >
               {message.text}
             </p>
           )}
@@ -155,32 +186,58 @@ export function BoardPage() {
         {editable ? (
           <form onSubmit={submit} aria-labelledby="board-add-title" className="card card-border self-start bg-base-100">
             <div className="card-body gap-3">
-              <h2 id="board-add-title" className="card-title mt-0">Incluir na diretoria {year}</h2>
-              <Field id="board-person" label="Pessoa" hint="Aparecem só as pessoas que já têm acesso. Para dar acesso, abra a ficha da pessoa em Pessoas e clique em “Gerar acesso”.">
+              <h2 id="board-add-title" className="card-title mt-0">
+                Incluir na diretoria {year}
+              </h2>
+              <Field
+                id="board-person"
+                label="Pessoa"
+                hint="Aparecem só as pessoas que já têm acesso. Para dar acesso, abra a ficha da pessoa em Pessoas e clique em “Gerar acesso”."
+              >
                 <select value={draft.personId} onChange={(e) => setDraft({ ...draft, personId: e.target.value })}>
                   {selectedValue}
                   <option value="">Escolha a pessoa</option>
-                  {withAccess.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+                  {withAccess.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.fullName}
+                    </option>
+                  ))}
                 </select>
               </Field>
               {people.data && withAccess.length === 0 && (
                 <p role="note" className="alert alert-info alert-soft text-sm">
-                  <span>Ninguém tem acesso ainda. Abra a ficha da pessoa em <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>Pessoas</Link> e clique em "Gerar acesso".</span>
+                  <span>
+                    Ninguém tem acesso ainda. Abra a ficha da pessoa em{" "}
+                    <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>
+                      Pessoas
+                    </Link>{" "}
+                    e clique em "Gerar acesso".
+                  </span>
                 </p>
               )}
               <Field id="board-role" label="Cargo">
-                <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as MandateRole })}>
-                  {mandateRoles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
+                <select
+                  value={draft.role}
+                  onChange={(e) => setDraft({ ...draft, role: e.target.value as MandateRole })}
+                >
+                  {mandateRoles.map((r) => (
+                    <option key={r} value={r}>
+                      {roleLabels[r]}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <div className="card-actions justify-end">
-                <button type="submit" disabled={add.isPending}>{add.isPending ? "Incluindo…" : "Incluir na diretoria"}</button>
+                <button type="submit" disabled={add.isPending}>
+                  {add.isPending ? "Incluindo…" : "Incluir na diretoria"}
+                </button>
               </div>
             </div>
           </form>
         ) : (
           <p role="note" className="alert alert-info alert-soft self-start">
-            A diretoria de {year} fica só para consulta. Para incluir alguém, escolha {currentYear} ou {currentYear + 1} no topo.
+            A diretoria de {year} fica só para consulta. Para incluir alguém, escolha {currentYear} ou {currentYear + 1}{" "}
+            no topo.
           </p>
         )}
       </div>

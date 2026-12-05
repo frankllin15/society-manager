@@ -1,5 +1,15 @@
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 type ToastKind = "success" | "error" | "info";
 export type ConfirmRequest = { title?: string; message: string; confirmLabel?: string; danger?: boolean };
@@ -34,7 +44,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     },
     [dismiss],
   );
-  const confirm = useCallback((r: ConfirmRequest) => new Promise<boolean>((resolve) => setRequest({ ...r, resolve })), []);
+  const confirm = useCallback(
+    (r: ConfirmRequest) => new Promise<boolean>((resolve) => setRequest({ ...r, resolve })),
+    [],
+  );
   const value = useMemo(() => ({ toast, confirm }), [toast, confirm]);
 
   // O <dialog> nativo prende o foco na janela e fecha com Esc.
@@ -53,12 +66,20 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {children}
       <dialog ref={dialog} className="modal" aria-labelledby={titleId} onClose={() => request && answer(false)}>
         <div className="modal-box">
-          <h2 id={titleId} className="mt-0">{request?.title ?? "Confirme, por favor"}</h2>
+          <h2 id={titleId} className="mt-0">
+            {request?.title ?? "Confirme, por favor"}
+          </h2>
           <p>{request?.message}</p>
           <div className="modal-action">
             {/* Cancelar vem com o foco: Enter por engano não executa a ação. */}
-            <button type="button" autoFocus onClick={() => answer(false)}>Cancelar</button>
-            <button type="button" className={request?.danger ? "btn-error" : "btn-primary"} onClick={() => answer(true)}>
+            <button type="button" autoFocus onClick={() => answer(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className={request?.danger ? "btn-error" : "btn-primary"}
+              onClick={() => answer(true)}
+            >
               {request?.confirmLabel ?? "Confirmar"}
             </button>
           </div>
@@ -68,7 +89,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div key={t.id} className={`alert ${alertClass[t.kind]} max-w-sm shadow`}>
             <span>{t.text}</span>
-            <button type="button" className="btn-ghost btn-xs min-h-0 text-current" aria-label="Fechar aviso" onClick={() => dismiss(t.id)}><X aria-hidden className="size-4" /></button>
+            <button
+              type="button"
+              className="btn-ghost btn-xs min-h-0 text-current"
+              aria-label="Fechar aviso"
+              onClick={() => dismiss(t.id)}
+            >
+              <X aria-hidden className="size-4" />
+            </button>
           </div>
         ))}
       </div>

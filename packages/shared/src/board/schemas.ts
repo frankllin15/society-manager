@@ -2,7 +2,13 @@ import { z } from "zod";
 
 // Formato da entrada: valida o formulário no front e a requisição na API.
 
-export const mandateRoles = ["president", "vice_president", "first_secretary", "second_secretary", "treasurer"] as const;
+export const mandateRoles = [
+  "president",
+  "vice_president",
+  "first_secretary",
+  "second_secretary",
+  "treasurer",
+] as const;
 export type MandateRole = (typeof mandateRoles)[number];
 
 export const roleLabels: Record<MandateRole, string> = {

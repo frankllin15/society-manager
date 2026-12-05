@@ -1,6 +1,5 @@
-import { entryCategories, accountKindLabels } from "../cash/schemas";
 import { roleLabels } from "../board/schemas";
-import { feeModelLabels } from "./schemas";
+import { accountKindLabels, entryCategories } from "../cash/schemas";
 import { formatDate } from "../format";
 import { formatBRL, formatPercent } from "../money";
 import {
@@ -12,6 +11,7 @@ import {
   membershipTypeLabels,
   sexLabels,
 } from "../people/schemas";
+import { feeModelLabels } from "./schemas";
 
 // Leitura do histórico de alterações: o que mudou entre o antes e o depois de um registro.
 
@@ -153,7 +153,15 @@ export const auditFieldLabels: Record<string, string> = {
   rateBps: "% da ACI",
 };
 
-const money = new Set(["amount", "monthlyFee", "minimumWage", "openingBalance", "approvedAmount", "total", "perMember"]);
+const money = new Set([
+  "amount",
+  "monthlyFee",
+  "minimumWage",
+  "openingBalance",
+  "approvedAmount",
+  "total",
+  "perMember",
+]);
 const enums: Record<string, Record<string, string>> = {
   category: Object.fromEntries(Object.entries(entryCategories).map(([k, v]) => [k, v.label])),
   sex: sexLabels,
@@ -179,7 +187,8 @@ export function describeAuditValue(field: string, value: unknown, names: Record<
     return String(value);
   }
   if (Array.isArray(value)) {
-    if (enums[field]) return value.length ? value.map((v) => enums[field]![String(v)] ?? String(v)).join(", ") : "nenhuma";
+    if (enums[field])
+      return value.length ? value.map((v) => enums[field]![String(v)] ?? String(v)).join(", ") : "nenhuma";
     return `${value.length} ${value.length === 1 ? "item" : "itens"}`;
   }
   if (typeof value === "object") return "detalhes";

@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { and, eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -19,21 +19,33 @@ beforeAll(async () => {
 afterAll(() => f.cleanup());
 
 const auditFor = (entityId: string) =>
-  db.select().from(schema.auditLogs).where(and(eq(schema.auditLogs.organizationId, org), eq(schema.auditLogs.entityId, entityId)));
+  db
+    .select()
+    .from(schema.auditLogs)
+    .where(and(eq(schema.auditLogs.organizationId, org), eq(schema.auditLogs.entityId, entityId)));
 
 test("any board member creates and renames an account, with audit", async () => {
-  const created = await f.request(`/api/orgs/${org}/accounts`, secretary, { method: "POST", body: { name: "Nubank", kind: "bank" } });
+  const created = await f.request(`/api/orgs/${org}/accounts`, secretary, {
+    method: "POST",
+    body: { name: "Nubank", kind: "bank" },
+  });
   expect(created.status).toBe(201);
   const { id } = (await created.json()) as { id: string };
 
-  const renamed = await f.request(`/api/orgs/${org}/accounts/${id}`, secretary, { method: "PATCH", body: { name: "Nubank UMP" } });
+  const renamed = await f.request(`/api/orgs/${org}/accounts/${id}`, secretary, {
+    method: "PATCH",
+    body: { name: "Nubank UMP" },
+  });
   expect(((await renamed.json()) as { name: string }).name).toBe("Nubank UMP");
   expect((await auditFor(id)).length).toBe(2);
 });
 
 test("cannot edit an account of another organization through its own org route", async () => {
   const foreign = await f.account(otherOrg, { name: "Alheia", kind: "cash" });
-  const res = await f.request(`/api/orgs/${org}/accounts/${foreign.id}`, president, { method: "PATCH", body: { name: "x" } });
+  const res = await f.request(`/api/orgs/${org}/accounts/${foreign.id}`, president, {
+    method: "PATCH",
+    body: { name: "x" },
+  });
   expect(res.status).toBe(404);
   const [still] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, foreign.id));
   expect(still!.name).toBe("Alheia");

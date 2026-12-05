@@ -25,7 +25,13 @@ org ??= (await db.insert(schema.organizations).values({ name: orgName }).returni
 const existing = await db
   .select()
   .from(schema.mandates)
-  .where(and(eq(schema.mandates.organizationId, org.id), eq(schema.mandates.userId, user.id), eq(schema.mandates.year, year)));
+  .where(
+    and(
+      eq(schema.mandates.organizationId, org.id),
+      eq(schema.mandates.userId, user.id),
+      eq(schema.mandates.year, year),
+    ),
+  );
 if (existing.length === 0) {
   await db.insert(schema.mandates).values({
     organizationId: org.id,

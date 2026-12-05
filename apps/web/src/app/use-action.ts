@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useFeedback, type ConfirmRequest } from "../components/Feedback";
+import { type ConfirmRequest, useFeedback } from "../components/Feedback";
 import { ok, type Reply } from "./api";
 
 export type Action = { call: () => Promise<Reply>; ok: string; confirm?: ConfirmRequest };

@@ -4,22 +4,41 @@ import { api, ok } from "./api";
 // Consultas que várias telas da Sociedade usam: a chave fica num lugar só (como useElection em elections/layout.tsx).
 
 export const usePeople = (orgId: string) =>
-  useQuery({ queryKey: ["orgs", orgId, "people"], queryFn: () => ok(api.orgs[":orgId"].people.$get({ param: { orgId } })) });
+  useQuery({
+    queryKey: ["orgs", orgId, "people"],
+    queryFn: () => ok(api.orgs[":orgId"].people.$get({ param: { orgId } })),
+  });
 
 export const useAccounts = (orgId: string) =>
-  useQuery({ queryKey: ["orgs", orgId, "accounts"], queryFn: () => ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } })) });
+  useQuery({
+    queryKey: ["orgs", orgId, "accounts"],
+    queryFn: () => ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } })),
+  });
 
 const byYear = (year: number) => ({ query: { year: String(year) } });
 
 /** O Caixa do ano inteiro, cada linha com o Saldo depois dela. */
 export const useEntries = (orgId: string, year: number, enabled = true) =>
-  useQuery({ queryKey: ["orgs", orgId, "entries", year], enabled, queryFn: () => ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, ...byYear(year) })) });
+  useQuery({
+    queryKey: ["orgs", orgId, "entries", year],
+    enabled,
+    queryFn: () => ok(api.orgs[":orgId"].entries.$get({ param: { orgId }, ...byYear(year) })),
+  });
 
 export const useClosings = (orgId: string, year: number) =>
-  useQuery({ queryKey: ["orgs", orgId, "closings", year], queryFn: () => ok(api.orgs[":orgId"].closings.$get({ param: { orgId }, ...byYear(year) })) });
+  useQuery({
+    queryKey: ["orgs", orgId, "closings", year],
+    queryFn: () => ok(api.orgs[":orgId"].closings.$get({ param: { orgId }, ...byYear(year) })),
+  });
 
 export const useActivities = (orgId: string, year: number) =>
-  useQuery({ queryKey: ["orgs", orgId, "activities", year], queryFn: () => ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, ...byYear(year) })) });
+  useQuery({
+    queryKey: ["orgs", orgId, "activities", year],
+    queryFn: () => ok(api.orgs[":orgId"].activities.$get({ param: { orgId }, ...byYear(year) })),
+  });
 
 export const useGrants = (orgId: string, year: number) =>
-  useQuery({ queryKey: ["orgs", orgId, "grants", year], queryFn: () => ok(api.orgs[":orgId"].grants.$get({ param: { orgId }, ...byYear(year) })) });
+  useQuery({
+    queryKey: ["orgs", orgId, "grants", year],
+    queryFn: () => ok(api.orgs[":orgId"].grants.$get({ param: { orgId }, ...byYear(year) })),
+  });

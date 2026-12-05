@@ -9,10 +9,14 @@ import { createDb } from "../packages/db/src/index";
 
 const url = process.argv[2] ?? process.env.DATABASE_URL ?? "postgres://sm:sm@localhost:5432/society_manager";
 const migrations = join(import.meta.dir, "..", "packages", "db", "migrations");
-const journal = JSON.parse(readFileSync(join(migrations, "meta", "_journal.json"), "utf8")) as { entries: { tag: string; when: number }[] };
+const journal = JSON.parse(readFileSync(join(migrations, "meta", "_journal.json"), "utf8")) as {
+  entries: { tag: string; when: number }[];
+};
 if (journal.entries.length !== 1) throw new Error("Este script espera só a migração 0000_init.");
 const init = journal.entries[0]!;
-const hash = createHash("sha256").update(readFileSync(join(migrations, `${init.tag}.sql`), "utf8")).digest("hex");
+const hash = createHash("sha256")
+  .update(readFileSync(join(migrations, `${init.tag}.sql`), "utf8"))
+  .digest("hex");
 
 // fee_coverages_transaction_id_transactions_id_fk → fee_coverages_entry_id_entries_id_fk
 const renamed = (name: string) => name.replaceAll("transactions", "entries").replaceAll("transaction", "entry");
@@ -24,7 +28,8 @@ try {
     console.log("Banco já convertido; nada a fazer.");
     process.exit(0);
   }
-  if (!state!.old || state!.new) throw new Error("Banco em estado inesperado: precisa ter transactions e não ter entries.");
+  if (!state!.old || state!.new)
+    throw new Error("Banco em estado inesperado: precisa ter transactions e não ter entries.");
 
   await sql.begin(async (tx) => {
     await tx`alter table transactions rename to entries`;

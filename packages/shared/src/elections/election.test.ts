@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
 import { csvLine } from "../csv";
-import { absoluteMajority, boardDecides, electionPhase, finalists, normalizeVoterCode, tally, voterCodePattern, voterCodesMessage } from "./election";
+import {
+  absoluteMajority,
+  boardDecides,
+  electionPhase,
+  finalists,
+  normalizeVoterCode,
+  tally,
+  voterCodePattern,
+  voterCodesMessage,
+} from "./election";
 
 const c = [
   { id: "1", name: "Ana" },
@@ -14,7 +23,9 @@ test("absolute majority counts blank votes in the total", () => {
 });
 
 test("3rd round is simple majority and a tie elects nobody", () => {
-  expect(tally({ votes: ["1", "2", "2", null, null, null], candidates: c, rule: "absolute", round: 3 }).elected).toBe("2");
+  expect(tally({ votes: ["1", "2", "2", null, null, null], candidates: c, rule: "absolute", round: 3 }).elected).toBe(
+    "2",
+  );
   expect(tally({ votes: ["1", "2"], candidates: c, rule: "absolute", round: 3 }).elected).toBeNull();
 });
 
@@ -34,7 +45,10 @@ test("ties in the ranking are broken by name and unknown ids are ignored", () =>
 test("finalists include ties for 2nd place", () => {
   const { lines } = tally({ votes: ["1", "1", "2", "3"], candidates: c, rule: "absolute", round: 2 });
   expect(finalists(lines).sort()).toEqual(["1", "2", "3"]);
-  expect(finalists(tally({ votes: ["1", "1", "2"], candidates: c, rule: "absolute", round: 2 }).lines)).toEqual(["1", "2"]);
+  expect(finalists(tally({ votes: ["1", "1", "2"], candidates: c, rule: "absolute", round: 2 }).lines)).toEqual([
+    "1",
+    "2",
+  ]);
 });
 
 test("absolute majority and when the board decides", () => {
@@ -53,7 +67,14 @@ test("voter codes are normalized and skip ambiguous characters", () => {
 });
 
 test("WhatsApp message lists voters by name with the code unspaced", () => {
-  const t = voterCodesMessage({ election: "Eleição 2027", link: "https://x.test/votar", voters: [{ name: "Caio", code: "CCC333" }, { name: "Ana", code: "AAA222" }] });
+  const t = voterCodesMessage({
+    election: "Eleição 2027",
+    link: "https://x.test/votar",
+    voters: [
+      { name: "Caio", code: "CCC333" },
+      { name: "Ana", code: "AAA222" },
+    ],
+  });
   expect(t.startsWith("*Votação — Eleição 2027*\nPara votar, acesse https://x.test/votar")).toBe(true);
   expect(t).toContain("• Ana: *AAA222*\n• Caio: *CCC333*");
 });

@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { activeMonths, ANNUAL_PERIOD, duePeriods, feeEngagement, feeYear, payablePeriods, periodLabel, suggestedFee } from "./contributions";
+import {
+  ANNUAL_PERIOD,
+  activeMonths,
+  duePeriods,
+  feeEngagement,
+  feeYear,
+  payablePeriods,
+  periodLabel,
+  suggestedFee,
+} from "./contributions";
 
 test("active months include a partial month and exclude cooperating periods", () => {
   const history = [
@@ -37,16 +46,31 @@ test("payable and due periods follow the year's fee model", () => {
 
 test("each month of the Mensalidade is paid, not owed, overdue from its first day, or upcoming", () => {
   // Ativa de março a agosto; pagou março e outubro (pagamento fora dos meses devidos continua aparecendo como pago).
-  const y = feeYear({ model: "monthly", activeMonths: [3, 4, 5, 6, 7, 8], paid: { 3: "e1", 10: "e2" }, cutoffMonth: 5 });
+  const y = feeYear({
+    model: "monthly",
+    activeMonths: [3, 4, 5, 6, 7, 8],
+    paid: { 3: "e1", 10: "e2" },
+    cutoffMonth: 5,
+  });
   const states = Object.fromEntries(y.periods.map((p) => [p.period, p.state]));
-  expect(states).toMatchObject({ 1: "not_member", 3: "paid", 4: "overdue", 5: "overdue", 6: "upcoming", 9: "not_member", 10: "paid" });
+  expect(states).toMatchObject({
+    1: "not_member",
+    3: "paid",
+    4: "overdue",
+    5: "overdue",
+    6: "upcoming",
+    9: "not_member",
+    10: "paid",
+  });
   expect(y.periods.find((p) => p.period === 3)!.entryId).toBe("e1");
   expect(y.open).toEqual([4, 5, 6, 7, 8]);
   expect(y).toMatchObject({ due: 3, paidDue: 1, engagement: "partial" });
 });
 
 test("the Anuidade is one Período, overdue from the first active month", () => {
-  expect(feeYear({ model: "annual", activeMonths: [6, 7], paid: {}, cutoffMonth: 5 }).periods).toEqual([{ period: ANNUAL_PERIOD, state: "upcoming", entryId: null }]);
+  expect(feeYear({ model: "annual", activeMonths: [6, 7], paid: {}, cutoffMonth: 5 }).periods).toEqual([
+    { period: ANNUAL_PERIOD, state: "upcoming", entryId: null },
+  ]);
   const late = feeYear({ model: "annual", activeMonths: [6, 7], paid: {}, cutoffMonth: 6 });
   expect(late.periods[0]!.state).toBe("overdue");
   expect(late).toMatchObject({ open: [ANNUAL_PERIOD], due: 1, paidDue: 0, engagement: "none" });

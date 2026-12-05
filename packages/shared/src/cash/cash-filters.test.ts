@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchesFilters, noFilters, NONE } from "./cash-filters";
+import { matchesFilters, NONE, noFilters } from "./cash-filters";
 
 const t = (over: object = {}) => ({
   description: "Lanche da reunião",

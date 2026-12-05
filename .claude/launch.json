@@ -4,29 +4,23 @@
     {
       "name": "dev",
       "runtimeExecutable": "bun",
-      "runtimeArgs": [
-        "run",
-        "dev"
-      ],
+      "runtimeArgs": ["run", "dev"],
       "port": 5173
     },
     {
       "name": "web-preview",
       "runtimeExecutable": "bunx",
-      "runtimeArgs": [
-        "vite",
-        "preview",
-        "--port",
-        "4173",
-        "--strictPort"
-      ],
+      "runtimeArgs": ["vite", "preview", "--port", "4173", "--strictPort"],
       "cwd": "apps/web",
       "port": 4173
     },
     {
       "name": "alt-api",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set API_PORT=3100&& set WEB_URL=http://[::1]:5180&& bun --env-file=.env apps/api/src/index.ts"],
+      "runtimeArgs": [
+        "/c",
+        "set API_PORT=3100&& set WEB_URL=http://[::1]:5180&& bun --env-file=.env apps/api/src/index.ts"
+      ],
       "port": 3100
     },
     {

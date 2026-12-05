@@ -9,38 +9,63 @@ import { db } from "../platform/db";
 export async function dashboard(orgId: string, year: number) {
   const now = today();
 
-  const [yearRows, [accounts], [people], book, withReceipt, closings, [registrations], [aci], activities, fees] = await Promise.all([
-    db
-      .select({ year: schema.socialYears.year, openingBalance: schema.socialYears.openingBalance })
-      .from(schema.socialYears)
-      .where(and(eq(schema.socialYears.organizationId, orgId), or(eq(schema.socialYears.year, year), eq(schema.socialYears.year, year + 1)))),
-    db.select({ n: count() }).from(schema.accounts).where(eq(schema.accounts.organizationId, orgId)),
-    db.select({ n: count() }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
-    cashBook(orgId, { year }),
-    db.selectDistinct({ id: schema.attachments.entryId }).from(schema.attachments).where(eq(schema.attachments.organizationId, orgId)),
-    db.select({ month: schema.monthClosings.month }).from(schema.monthClosings).where(and(eq(schema.monthClosings.organizationId, orgId), eq(schema.monthClosings.year, year))),
-    db
-      .select({ n: count() })
-      .from(schema.registrationRequests)
-      .where(and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.status, "pending"))),
-    db
-      .select({ id: schema.aciPayments.id })
-      .from(schema.aciPayments)
-      .where(and(eq(schema.aciPayments.organizationId, orgId), eq(schema.aciPayments.year, year), isNull(schema.aciPayments.undoneAt))),
-    db
-      .select({
-        id: schema.activities.id,
-        title: schema.activities.title,
-        startDate: schema.activities.startDate,
-        endDate: schema.activities.endDate,
-        location: schema.activities.location,
-      })
-      .from(schema.activities)
-      .where(and(eq(schema.activities.organizationId, orgId), or(gte(schema.activities.startDate, now), gte(schema.activities.endDate, now))))
-      .orderBy(asc(schema.activities.startDate))
-      .limit(3),
-    feeOverview(orgId, year),
-  ]);
+  const [yearRows, [accounts], [people], book, withReceipt, closings, [registrations], [aci], activities, fees] =
+    await Promise.all([
+      db
+        .select({ year: schema.socialYears.year, openingBalance: schema.socialYears.openingBalance })
+        .from(schema.socialYears)
+        .where(
+          and(
+            eq(schema.socialYears.organizationId, orgId),
+            or(eq(schema.socialYears.year, year), eq(schema.socialYears.year, year + 1)),
+          ),
+        ),
+      db.select({ n: count() }).from(schema.accounts).where(eq(schema.accounts.organizationId, orgId)),
+      db.select({ n: count() }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
+      cashBook(orgId, { year }),
+      db
+        .selectDistinct({ id: schema.attachments.entryId })
+        .from(schema.attachments)
+        .where(eq(schema.attachments.organizationId, orgId)),
+      db
+        .select({ month: schema.monthClosings.month })
+        .from(schema.monthClosings)
+        .where(and(eq(schema.monthClosings.organizationId, orgId), eq(schema.monthClosings.year, year))),
+      db
+        .select({ n: count() })
+        .from(schema.registrationRequests)
+        .where(
+          and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.status, "pending")),
+        ),
+      db
+        .select({ id: schema.aciPayments.id })
+        .from(schema.aciPayments)
+        .where(
+          and(
+            eq(schema.aciPayments.organizationId, orgId),
+            eq(schema.aciPayments.year, year),
+            isNull(schema.aciPayments.undoneAt),
+          ),
+        ),
+      db
+        .select({
+          id: schema.activities.id,
+          title: schema.activities.title,
+          startDate: schema.activities.startDate,
+          endDate: schema.activities.endDate,
+          location: schema.activities.location,
+        })
+        .from(schema.activities)
+        .where(
+          and(
+            eq(schema.activities.organizationId, orgId),
+            or(gte(schema.activities.startDate, now), gte(schema.activities.endDate, now)),
+          ),
+        )
+        .orderBy(asc(schema.activities.startDate))
+        .limit(3),
+      feeOverview(orgId, year),
+    ]);
 
   const params = yearRows.find((r) => r.year === year);
   const closed = new Set(closings.map((cl) => cl.month));
@@ -49,7 +74,10 @@ export async function dashboard(orgId: string, year: number) {
   const entries = book.rows;
   const { income, expense } = book.summary;
   // Primeiro passo de sociedade nova: além de quem criou, mais alguém na diretoria do ano.
-  const [board] = await db.select({ n: count() }).from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, Number(now.slice(0, 4)))));
+  const [board] = await db
+    .select({ n: count() })
+    .from(schema.mandates)
+    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, Number(now.slice(0, 4)))));
 
   return {
     year,
@@ -66,12 +94,17 @@ export async function dashboard(orgId: string, year: number) {
       pendingRegistrations: registrations!.n,
       overdueMembers: fees.rows.filter((r) => r.due > r.paidDue).length,
       // Só meses com lançamento: uma sociedade que começou a usar em outubro não é cobrada pelos meses anteriores.
-      openMonths: finishedMonths(year, now).filter((m) => !closed.has(m) && entries.some((t) => Number(t.date.slice(5, 7)) === m)),
-      expensesWithoutReceipt: entries.filter((t) => t.direction === "out" && !isTransfer(t.category) && !hasReceipt.has(t.id)).length,
+      openMonths: finishedMonths(year, now).filter(
+        (m) => !closed.has(m) && entries.some((t) => Number(t.date.slice(5, 7)) === m),
+      ),
+      expensesWithoutReceipt: entries.filter(
+        (t) => t.direction === "out" && !isTransfer(t.category) && !hasReceipt.has(t.id),
+      ).length,
       aciConfirmed: !!aci,
       // Lembrete do próximo ano só no último trimestre do ano atual.
       // A partir de outubro (eleição), lembra de cadastrar o ano seguinte.
-      nextYearParamsMissing: year === Number(now.slice(0, 4)) && Number(now.slice(5, 7)) >= 10 && !yearRows.some((r) => r.year === year + 1),
+      nextYearParamsMissing:
+        year === Number(now.slice(0, 4)) && Number(now.slice(5, 7)) >= 10 && !yearRows.some((r) => r.year === year + 1),
     },
     upcomingActivities: activities,
   };

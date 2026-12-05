@@ -71,15 +71,32 @@ export const educationBand: Record<EducationLevel, EducationBand> = {
 
 // Oficiais da igreja (IPB): presbíteros e diáconos.
 export const churchOfficers = ["elder", "deacon"] as const;
-export const churchOfficerLabels: Record<(typeof churchOfficers)[number], string> = { elder: "Presbítero", deacon: "Diácono" };
+export const churchOfficerLabels: Record<(typeof churchOfficers)[number], string> = {
+  elder: "Presbítero",
+  deacon: "Diácono",
+};
 
 /** "Cadastrado como doador" da ficha: fica no cadastro, não muda a cada ano. */
 export const donorRegistries = ["blood", "marrow", "organs"] as const;
 export type DonorRegistry = (typeof donorRegistries)[number];
-export const donorRegistryLabels: Record<(typeof donorRegistries)[number], string> = { blood: "Sangue", marrow: "Medula", organs: "Órgãos" };
+export const donorRegistryLabels: Record<(typeof donorRegistries)[number], string> = {
+  blood: "Sangue",
+  marrow: "Medula",
+  organs: "Órgãos",
+};
 
 /** Doações feitas no ano (seção "Doações" da ficha da estatística anual). */
-export const donationKinds = ["blood", "marrow", "platelets", "clothes", "food", "hygiene", "literature", "hair", "money"] as const;
+export const donationKinds = [
+  "blood",
+  "marrow",
+  "platelets",
+  "clothes",
+  "food",
+  "hygiene",
+  "literature",
+  "hair",
+  "money",
+] as const;
 export type DonationKind = (typeof donationKinds)[number];
 export const donationKindLabels: Record<(typeof donationKinds)[number], string> = {
   blood: "Sangue",
@@ -102,14 +119,24 @@ export const membershipTypeLabels: Record<MembershipType, string> = {
 
 export const personSchema = z.object({
   fullName: z.string().trim().min(3, "Informe o nome completo").max(120),
-  email: z.email("E-mail inválido").nullable().optional().or(z.literal("").transform(() => null)),
+  email: z
+    .email("E-mail inválido")
+    .nullable()
+    .optional()
+    .or(z.literal("").transform(() => null)),
   phone: optionalText(30),
   birthDate: isoDate.nullable().optional(),
   sex: z.enum(sexes).nullable().optional(),
   maritalStatus: z.enum(maritalStatuses).nullable().optional(),
   education: z.enum(educationLevels).nullable().optional(),
   hasChildren: z.boolean().nullable().optional(),
-  childrenCount: z.number().int().min(0, "Quantidade de filhos inválida").max(30, "Quantidade de filhos inválida").nullable().optional(),
+  childrenCount: z
+    .number()
+    .int()
+    .min(0, "Quantidade de filhos inválida")
+    .max(30, "Quantidade de filhos inválida")
+    .nullable()
+    .optional(),
   /** Dado sensível (LGPD): visível só para a diretoria. */
   disability: optionalText(200),
   address: optionalText(300),

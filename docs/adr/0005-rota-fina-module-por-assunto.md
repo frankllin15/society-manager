@@ -1,6 +1,7 @@
 # A rota só traduz HTTP; cada assunto tem um module que lê, decide e grava
 
 Na API, cada assunto se divide em três partes:
+
 - **Rota** (`x.routes.ts`): valida a entrada, chama o module e responde. Não importa banco nem drizzle, e um teste confere isso.
 - **Module do assunto** (`x.ts`): abre a transação, trava, consulta e grava com drizzle, registra no Histórico e recusa o pedido.
   - Leitura: `fn(orgId, ...)`.

@@ -19,5 +19,12 @@ export function grantExecution(approved: Cents, entries: GrantEntry[]) {
     else if (e.category === "council_refund") returned += e.amount;
     else spent += e.amount;
   }
-  return { approved, received, spent, returned, toReceive: Math.max(approved - received, 0), balance: received - spent - returned };
+  return {
+    approved,
+    received,
+    spent,
+    returned,
+    toReceive: Math.max(approved - received, 0),
+    balance: received - spent - returned,
+  };
 }

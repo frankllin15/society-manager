@@ -1,6 +1,7 @@
 // Rol de sócios: quem é Sócio, e de que tipo, numa data. Recebe os Vínculos da Sociedade e responde em memória.
-import { membershipOn, type MembershipPeriod } from "./membership";
+
 import { activeMonths } from "../fees/contributions";
+import { type MembershipPeriod, membershipOn } from "./membership";
 import type { MembershipType } from "./schemas";
 export interface RollMembership extends MembershipPeriod {
   personId: string;
@@ -21,10 +22,16 @@ export function membershipRoll(memberships: RollMembership[]) {
   };
   return {
     /** Tipo do Vínculo da pessoa na data; null quando ela não é Sócio nela. */
-    typeOn: (personId: string, date: string): MembershipType | null => membershipOn(history(personId), date)?.type ?? null,
+    typeOn: (personId: string, date: string): MembershipType | null =>
+      membershipOn(history(personId), date)?.type ?? null,
     typesOn,
     /** Sócios ativos na data. */
-    activeOn: (date: string) => new Set(Object.entries(typesOn(date)).filter(([, t]) => t === "active").map(([id]) => id)),
+    activeOn: (date: string) =>
+      new Set(
+        Object.entries(typesOn(date))
+          .filter(([, t]) => t === "active")
+          .map(([id]) => id),
+      ),
     /** Meses (1 a 12) do ano em que a pessoa foi Sócio ativo em algum dia. */
     activeMonths: (personId: string, year: number) => activeMonths(history(personId), year),
   };

@@ -1,7 +1,7 @@
 import { registrationSchema } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { api, apiError } from "../app/api";
 import { FormErrors } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
@@ -39,52 +39,90 @@ export function PublicFormPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const parsed = registrationSchema.safeParse({ ...(toInput(form) as object), consent: consent || undefined, website: website || undefined });
-    if (!parsed.success) return setErrors(parsed.error.issues.map((i) => (i.path[0] === "consent" ? "Marque a autorização de uso dos dados." : i.message)));
+    const parsed = registrationSchema.safeParse({
+      ...(toInput(form) as object),
+      consent: consent || undefined,
+      website: website || undefined,
+    });
+    if (!parsed.success)
+      return setErrors(
+        parsed.error.issues.map((i) =>
+          i.path[0] === "consent" ? "Marque a autorização de uso dos dados." : i.message,
+        ),
+      );
     setErrors([]);
     send.mutate(parsed.data);
   }
 
-  if (info.isPending) return <main><Loading /></main>;
+  if (info.isPending)
+    return (
+      <main>
+        <Loading />
+      </main>
+    );
 
   return (
     <main className="card card-border mx-auto max-w-2xl bg-base-100">
       <div className="card-body gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h1 className="mb-0">
-            {info.isError ? "Ficha cadastral" : send.isSuccess ? "Ficha enviada" : `Ficha cadastral · ${info.data.organizationName}`}
+            {info.isError
+              ? "Ficha cadastral"
+              : send.isSuccess
+                ? "Ficha enviada"
+                : `Ficha cadastral · ${info.data.organizationName}`}
           </h1>
           <HelpButton />
         </div>
         {info.isError ? (
-          <p role="alert" className="alert alert-error alert-soft">{info.error.message}</p>
+          <p role="alert" className="alert alert-error alert-soft">
+            {info.error.message}
+          </p>
         ) : send.isSuccess ? (
           <p>Obrigado! A diretoria da {info.data.organizationName} vai conferir seus dados e atualizar o cadastro.</p>
         ) : (
           <form onSubmit={submit} className="grid gap-4">
             <p className="text-base-content/70">
-              Preencha seus dados para o cadastro de sócios. Só o nome é obrigatório, mas quanto mais completo, melhor para a estatística anual da sociedade.
+              Preencha seus dados para o cadastro de sócios. Só o nome é obrigatório, mas quanto mais completo, melhor
+              para a estatística anual da sociedade.
             </p>
             <PersonFields form={form} setForm={setForm} />
 
             {/* Campo isca para robôs: invisível e fora da ordem de tabulação. */}
             <div aria-hidden="true" className="absolute -left-[9999px]">
               <label htmlFor="website">Site</label>
-              <input id="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+              <input
+                id="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
             </div>
 
             <label className="mt-0 flex items-start gap-2 font-normal">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
               <span>
-                Autorizo a diretoria da {info.data.organizationName} a usar estes dados para o cadastro de sócios e para a estatística anual. Os dados ficam
-                visíveis só para a diretoria.
+                Autorizo a diretoria da {info.data.organizationName} a usar estes dados para o cadastro de sócios e para
+                a estatística anual. Os dados ficam visíveis só para a diretoria.
               </span>
             </label>
 
             <FormErrors messages={errors} />
-            {send.isError && <p role="alert" className="alert alert-error alert-soft">{send.error.message}</p>}
+            {send.isError && (
+              <p role="alert" className="alert alert-error alert-soft">
+                {send.error.message}
+              </p>
+            )}
             <div className="card-actions justify-end">
-              <button type="submit" disabled={send.isPending}>{send.isPending ? "Enviando…" : "Enviar ficha"}</button>
+              <button type="submit" disabled={send.isPending}>
+                {send.isPending ? "Enviando…" : "Enviar ficha"}
+              </button>
             </div>
           </form>
         )}

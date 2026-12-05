@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { dateRange, formatDate, monthNames, plural } from "./format";
 import { periodLabel } from "./fees/contributions";
+import { dateRange, formatDate, monthNames, plural } from "./format";
 
 test("formatDate reads the date part of a date or a timestamp", () => {
   expect(formatDate("2026-03-05")).toBe("05/03/2026");
@@ -21,5 +21,18 @@ test("plural keeps the number and picks the word", () => {
 
 test("months are named once, and the fee periods abbreviate them", () => {
   expect(monthNames).toHaveLength(12);
-  expect(monthNames.map((_, i) => periodLabel(i + 1))).toEqual(["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]);
+  expect(monthNames.map((_, i) => periodLabel(i + 1))).toEqual([
+    "jan",
+    "fev",
+    "mar",
+    "abr",
+    "mai",
+    "jun",
+    "jul",
+    "ago",
+    "set",
+    "out",
+    "nov",
+    "dez",
+  ]);
 });

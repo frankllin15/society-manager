@@ -26,10 +26,25 @@ test("statistics group members on the cut-off date and count missing data", () =
 test("education is counted in the Federation bands by the level completed", () => {
   const base = { type: "active" as const, birthDate: null, sex: null, maritalStatus: null, hasChildren: null };
   const s = memberStatistics(
-    ["elementary_incomplete", "high_school_incomplete", "high_school", "undergraduate_incomplete", "technical", "undergraduate", "masters", "postdoc", null].map(
-      (education) => ({ ...base, education }),
-    ),
+    [
+      "elementary_incomplete",
+      "high_school_incomplete",
+      "high_school",
+      "undergraduate_incomplete",
+      "technical",
+      "undergraduate",
+      "masters",
+      "postdoc",
+      null,
+    ].map((education) => ({ ...base, education })),
     "2026-10-15",
   );
-  expect(s.byEducation).toEqual({ elementary: 2, high_school: 2, technical: 1, undergraduate: 1, postgraduate: 2, unknown: 1 });
+  expect(s.byEducation).toEqual({
+    elementary: 2,
+    high_school: 2,
+    technical: 1,
+    undergraduate: 1,
+    postgraduate: 2,
+    unknown: 1,
+  });
 });

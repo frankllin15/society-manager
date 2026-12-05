@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -12,12 +12,27 @@ let outsider = "";
 let account = "";
 let grant = "";
 
-type Grant = { id: string; purpose: string; entries: { id: string }[]; execution: { approved: number; received: number; spent: number; returned: number; toReceive: number; balance: number } };
+type Grant = {
+  id: string;
+  purpose: string;
+  entries: { id: string }[];
+  execution: {
+    approved: number;
+    received: number;
+    spent: number;
+    returned: number;
+    toReceive: number;
+    balance: number;
+  };
+};
 
 const url = (path = "") => `/api/orgs/${org}/grants${path}`;
 const list = async () => (await (await f.request(url("?year=2026"), treasurer)).json()) as Grant[];
 const entry = (body: object) =>
-  f.request(`/api/orgs/${org}/entries`, treasurer, { method: "POST", body: { date: "2026-04-10", accountId: account, ...body } });
+  f.request(`/api/orgs/${org}/entries`, treasurer, {
+    method: "POST",
+    body: { date: "2026-04-10", accountId: account, ...body },
+  });
 
 beforeAll(async () => {
   org = await f.org("Org");
@@ -25,7 +40,10 @@ beforeAll(async () => {
   treasurer = await f.user(org, "treasurer");
   outsider = await f.user(otherOrg, "president");
   account = (await f.account(org, { name: "Nubank" })).id;
-  const res = await f.request(url(), treasurer, { method: "POST", body: { year: 2026, purpose: "Acampamento com a UPA", approvedAmount: 500_000, approvedOn: "2026-03-15" } });
+  const res = await f.request(url(), treasurer, {
+    method: "POST",
+    body: { year: 2026, purpose: "Acampamento com a UPA", approvedAmount: 500_000, approvedOn: "2026-03-15" },
+  });
   expect(res.status).toBe(201);
   grant = ((await res.json()) as { id: string }).id;
 });
@@ -39,7 +57,14 @@ test("execution comes from the linked cash entries", async () => {
   await entry({ description: "Outra compra, sem verba", category: "purchase", amount: 9_999 });
 
   const [g] = await list();
-  expect(g!.execution).toEqual({ approved: 500_000, received: 447_302, spent: 440_000, returned: 7_302, toReceive: 52_698, balance: 0 });
+  expect(g!.execution).toEqual({
+    approved: 500_000,
+    received: 447_302,
+    spent: 440_000,
+    returned: 7_302,
+    toReceive: 52_698,
+    balance: 0,
+  });
   expect(g!.entries).toHaveLength(4);
 });
 
@@ -51,9 +76,15 @@ test("deleted cash entries no longer count", async () => {
 });
 
 test("a grant from another society cannot be linked or changed", async () => {
-  const [foreign] = await db.insert(schema.councilGrants).values({ organizationId: otherOrg, year: 2026, purpose: "Alheia", approvedAmount: 1_000 }).returning();
+  const [foreign] = await db
+    .insert(schema.councilGrants)
+    .values({ organizationId: otherOrg, year: 2026, purpose: "Alheia", approvedAmount: 1_000 })
+    .returning();
   expect((await entry({ description: "x", category: "purchase", amount: 100, grantId: foreign!.id })).status).toBe(400);
-  const res = await f.request(`/api/orgs/${otherOrg}/grants/${grant}`, outsider, { method: "PATCH", body: { year: 2026, purpose: "Hack", approvedAmount: 1 } });
+  const res = await f.request(`/api/orgs/${otherOrg}/grants/${grant}`, outsider, {
+    method: "PATCH",
+    body: { year: 2026, purpose: "Hack", approvedAmount: 1 },
+  });
   expect(res.status).toBe(404);
 });
 

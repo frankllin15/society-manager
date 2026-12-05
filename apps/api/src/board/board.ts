@@ -1,8 +1,8 @@
 import { schema } from "@sm/db";
-import { isBoardYear, today, type BoardMemberInput, type MandateRole } from "@sm/shared";
+import { type BoardMemberInput, isBoardYear, type MandateRole, today } from "@sm/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "../platform/db";
-import { lockOrganization, orgWrite, type Actor, type OrgWrite } from "../platform/org-write";
+import { type Actor, lockOrganization, type OrgWrite, orgWrite } from "../platform/org-write";
 import { isNoEmail } from "../platform/passwords";
 import { refuse } from "../platform/refusal";
 
@@ -26,7 +26,13 @@ export async function boardOfYear(orgId: string, year: number) {
     })
     .from(schema.mandates)
     .innerJoin(schema.authUsers, eq(schema.authUsers.id, schema.mandates.userId))
-    .leftJoin(schema.people, and(eq(schema.people.userId, schema.mandates.userId), eq(schema.people.organizationId, schema.mandates.organizationId)))
+    .leftJoin(
+      schema.people,
+      and(
+        eq(schema.people.userId, schema.mandates.userId),
+        eq(schema.people.organizationId, schema.mandates.organizationId),
+      ),
+    )
     .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)))
     .orderBy(asc(schema.mandates.role));
   return rows.map((r) => ({ ...r, email: isNoEmail(r.email) ? null : r.email }));
@@ -40,7 +46,10 @@ export async function addToBoard(actor: Actor, { personId, email, role, year }: 
     let user: typeof schema.authUsers.$inferSelect | undefined;
     if (personId) {
       // Pessoa do cadastro: precisa ter o acesso gerado na ficha dela.
-      const [person] = await tx.select().from(schema.people).where(and(eq(schema.people.organizationId, orgId), eq(schema.people.id, personId)));
+      const [person] = await tx
+        .select()
+        .from(schema.people)
+        .where(and(eq(schema.people.organizationId, orgId), eq(schema.people.id, personId)));
       if (!person) throw refuse("not_found", 404);
       if (!person.userId) throw refuse("person_without_access", 409);
       [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.id, person.userId));
@@ -48,12 +57,17 @@ export async function addToBoard(actor: Actor, { personId, email, role, year }: 
       // Quem ainda não entrou no sistema ganha o usuário agora; o login por link encontra pelo e-mail.
       // O e-mail chega em minúsculas; a conta pode ter sido criada com maiúsculas.
       [user] = await tx.select().from(schema.authUsers).where(sql`lower(${schema.authUsers.email}) = ${email!}`);
-      user ??= (await tx.insert(schema.authUsers).values({ id: crypto.randomUUID(), name: email!, email: email! }).returning())[0]!;
+      user ??= (
+        await tx.insert(schema.authUsers).values({ id: crypto.randomUUID(), name: email!, email: email! }).returning()
+      )[0]!;
     }
     if (!user) throw refuse("not_found", 404);
 
     const mandate = await addMandate(w, { user, role, year });
-    const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId));
+    const [org] = await tx
+      .select({ name: schema.organizations.name })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, orgId));
     return { mandate, orgName: org!.name };
   });
 }
@@ -65,10 +79,16 @@ export async function addMandate(
 ) {
   // Trava a Diretoria: dois cliques ao mesmo tempo não criam dois presidentes.
   await lockOrganization(tx, orgId);
-  const board = await tx.select().from(schema.mandates).where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)));
+  const board = await tx
+    .select()
+    .from(schema.mandates)
+    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)));
   if (board.some((m) => m.userId === user.id)) throw refuse("already_in_board", 409);
   if (board.some((m) => m.role === role)) throw refuse("role_taken", 409);
-  const [created] = await tx.insert(schema.mandates).values({ organizationId: orgId, userId: user.id, role, year }).returning();
+  const [created] = await tx
+    .insert(schema.mandates)
+    .values({ organizationId: orgId, userId: user.id, role, year })
+    .returning();
   await audit({ entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
   return created!;
 }
@@ -98,7 +118,13 @@ export async function changeRole(actor: Actor, id: string, role: MandateRole) {
     const [holder] = await tx
       .select()
       .from(schema.mandates)
-      .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, before.year), eq(schema.mandates.role, role)));
+      .where(
+        and(
+          eq(schema.mandates.organizationId, orgId),
+          eq(schema.mandates.year, before.year),
+          eq(schema.mandates.role, role),
+        ),
+      );
     if (holder && holder.id !== id) throw refuse("role_taken", 409);
     const [after] = await tx.update(schema.mandates).set({ role }).where(where).returning();
     await audit({ entity: "mandate", entityId: id, action: "update", before, after });

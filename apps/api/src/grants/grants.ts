@@ -1,9 +1,9 @@
 import { schema } from "@sm/db";
-import { grantExecution, type GrantInput } from "@sm/shared";
+import { type GrantInput, grantExecution } from "@sm/shared";
 import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { withEntries } from "../cash/entries";
 import { db } from "../platform/db";
-import { orgWrite, type Actor } from "../platform/org-write";
+import { type Actor, orgWrite } from "../platform/org-write";
 import { refuse } from "../platform/refusal";
 
 // Verbas do Conselho: o valor aprovado e a execução pelos Lançamentos ligados a cada uma.
@@ -23,21 +23,32 @@ export async function grantsOfYear(orgId: string, year: number, until?: string) 
           and(
             eq(schema.entries.organizationId, orgId),
             isNull(schema.entries.deletedAt),
-            inArray(schema.entries.grantId, grants.map((g) => g.id)),
+            inArray(
+              schema.entries.grantId,
+              grants.map((g) => g.id),
+            ),
             until ? lte(schema.entries.date, until) : undefined,
           ),
         )
         .orderBy(asc(schema.entries.date))
     : [];
   const byGrant = Map.groupBy(entries, (e) => e.grantId!);
-  return grants.map((g) => ({ ...g, entries: byGrant.get(g.id) ?? [], execution: grantExecution(g.approvedAmount, byGrant.get(g.id) ?? []) }));
+  return grants.map((g) => ({
+    ...g,
+    entries: byGrant.get(g.id) ?? [],
+    execution: grantExecution(g.approvedAmount, byGrant.get(g.id) ?? []),
+  }));
 }
 
-const grantWhere = (orgId: string, id: string) => and(eq(schema.councilGrants.organizationId, orgId), eq(schema.councilGrants.id, id));
+const grantWhere = (orgId: string, id: string) =>
+  and(eq(schema.councilGrants.organizationId, orgId), eq(schema.councilGrants.id, id));
 
 export async function createGrant(actor: Actor, input: GrantInput) {
   return orgWrite(actor, async ({ tx, orgId, audit }) => {
-    const [row] = await tx.insert(schema.councilGrants).values({ ...input, organizationId: orgId }).returning();
+    const [row] = await tx
+      .insert(schema.councilGrants)
+      .values({ ...input, organizationId: orgId })
+      .returning();
     await audit({ entity: "council_grant", entityId: row!.id, action: "create", after: row });
     return row!;
   });
@@ -48,7 +59,11 @@ export async function updateGrant(actor: Actor, id: string, input: GrantInput) {
     const where = grantWhere(orgId, id);
     const [before] = await tx.select().from(schema.councilGrants).where(where);
     if (!before) throw refuse("not_found", 404);
-    const [row] = await tx.update(schema.councilGrants).set({ ...input, updatedAt: new Date() }).where(where).returning();
+    const [row] = await tx
+      .update(schema.councilGrants)
+      .set({ ...input, updatedAt: new Date() })
+      .where(where)
+      .returning();
     await audit({ entity: "council_grant", entityId: row!.id, action: "update", before, after: row });
     return row!;
   });

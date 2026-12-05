@@ -7,7 +7,10 @@ import { db } from "../platform/db";
 // O Histórico da Sociedade, página a página, do mais novo para o mais antigo.
 
 /** Página do Histórico. before é o cursor "instante|id" da página anterior. */
-export async function historyPage(orgId: string, { entity, entityId, before, limit }: { entity?: string; entityId?: string; before?: string; limit: number }) {
+export async function historyPage(
+  orgId: string,
+  { entity, entityId, before, limit }: { entity?: string; entityId?: string; before?: string; limit: number },
+) {
   const [cursorAt, cursorId] = before ? before.split("|") : [];
   const createdAtText = sql<string>`${schema.auditLogs.createdAt}::text`;
   const rows = await db
@@ -42,7 +45,12 @@ export async function historyPage(orgId: string, { entity, entityId, before, lim
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return {
-    rows: page.map(({ cursorAt: _c, ...r }) => ({ ...r, entity: r.entity as AuditEntity, before: r.before as Record<string, unknown> | null, after: r.after as Record<string, unknown> | null })),
+    rows: page.map(({ cursorAt: _c, ...r }) => ({
+      ...r,
+      entity: r.entity as AuditEntity,
+      before: r.before as Record<string, unknown> | null,
+      after: r.after as Record<string, unknown> | null,
+    })),
     nextBefore: rows.length > limit && last ? `${last.cursorAt}|${last.id}` : null,
     names: await referenceNames(orgId, page),
   };

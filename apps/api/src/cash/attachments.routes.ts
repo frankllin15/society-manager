@@ -1,5 +1,5 @@
-import { attachmentLinkSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { attachmentLinkSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import { refuse } from "../platform/refusal";
@@ -17,7 +17,9 @@ export const attachmentRoutes = new Hono<TenantEnv>()
     return c.json(await uploadAttachment(c.var, entryId, file), 201);
   })
 
-  .post("/link", zValidator("json", attachmentLinkSchema), async (c) => c.json(await linkAttachment(c.var, c.req.valid("json")), 201))
+  .post("/link", zValidator("json", attachmentLinkSchema), async (c) =>
+    c.json(await linkAttachment(c.var, c.req.valid("json")), 201),
+  )
 
   .get("/:id", zValidator("param", idParam), async (c) => {
     const found = await openAttachment(c.var.orgId, c.req.valid("param").id);

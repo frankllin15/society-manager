@@ -2,11 +2,21 @@ import { expect, test } from "bun:test";
 import { calculateFederationDues, perMemberDues } from "./aci";
 
 const dues = (minimumWage: number, rateBps: number, members = 1) =>
-  calculateFederationDues({ basis: "allActive", activeMembers: members, contributingMembers: members, minimumWage, rateBps });
+  calculateFederationDues({
+    basis: "allActive",
+    activeMembers: members,
+    contributingMembers: members,
+    minimumWage,
+    rateBps,
+  });
 
 test("2026: 2% of R$ 1.621 = R$ 32,42, rounded to R$ 32 per member before multiplying", () => {
   const r = calculateFederationDues({
-    basis: "contributors", activeMembers: 29, contributingMembers: 22, minimumWage: 162_100, rateBps: 200,
+    basis: "contributors",
+    activeMembers: 29,
+    contributingMembers: 22,
+    minimumWage: 162_100,
+    rateBps: 200,
   });
   expect(r).toEqual({ memberCount: 22, exactPerMember: 3_242, perMember: 3_200, total: 70_400 });
 });

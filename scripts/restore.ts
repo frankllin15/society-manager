@@ -7,7 +7,13 @@ import { backup, counts, recreateDatabase, replaceStorage, restoreDatabase } fro
 
 const [dirArg, ...flags] = process.argv.slice(2);
 const dir = dirArg ? resolve(dirArg) : "";
-if (!dir || !(await stat(`${dir}/db.dump`).then(() => true, () => false))) {
+if (
+  !dir ||
+  !(await stat(`${dir}/db.dump`).then(
+    () => true,
+    () => false,
+  ))
+) {
   console.error("Informe a pasta de um backup (com db.dump). Ex.: bun run restore backups/20261112_160000 --test");
   process.exit(1);
 }

@@ -1,19 +1,33 @@
 // Campos da ficha da pessoa: a mesma ficha no cadastro, no Portal do sócio e na ficha pública.
 import {
   churchOfficerLabels,
+  type DonorRegistry,
   donorRegistries,
   donorRegistryLabels,
   educationLabels,
   maritalStatusLabels,
   sexLabels,
-  type DonorRegistry,
 } from "@sm/shared";
 import { Field, fieldsetClass } from "../components/Field";
 
 // Valores do formulário como texto; "" significa "não informado".
 type TextKey =
-  | "fullName" | "email" | "phone" | "address" | "birthDate" | "sex" | "maritalStatus" | "education" | "profession"
-  | "hasChildren" | "childrenCount" | "disability" | "church" | "churchRole" | "umpRole" | "churchOfficer";
+  | "fullName"
+  | "email"
+  | "phone"
+  | "address"
+  | "birthDate"
+  | "sex"
+  | "maritalStatus"
+  | "education"
+  | "profession"
+  | "hasChildren"
+  | "childrenCount"
+  | "disability"
+  | "church"
+  | "churchRole"
+  | "umpRole"
+  | "churchOfficer";
 export type FormState = Record<TextKey, string> & { registeredDonor: DonorRegistry[] };
 
 export const emptyForm: FormState = {
@@ -99,11 +113,20 @@ export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: 
     onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
   });
   const options = (labels: Record<string, string>, empty = "Não informado") => [
-    <option key="" value="">{empty}</option>,
-    ...Object.entries(labels).map(([v, l]) => <option key={v} value={v}>{l}</option>),
+    <option key="" value="">
+      {empty}
+    </option>,
+    ...Object.entries(labels).map(([v, l]) => (
+      <option key={v} value={v}>
+        {l}
+      </option>
+    )),
   ];
   const toggleDonor = (d: DonorRegistry, on: boolean) =>
-    setForm({ ...form, registeredDonor: on ? [...form.registeredDonor, d] : form.registeredDonor.filter((x) => x !== d) });
+    setForm({
+      ...form,
+      registeredDonor: on ? [...form.registeredDonor, d] : form.registeredDonor.filter((x) => x !== d),
+    });
 
   return (
     <>
@@ -150,7 +173,12 @@ export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: 
             </Field>
           )}
         </div>
-        <Field id="person-disability" label="Deficiência (dado sensível)" hint="Qual? Visível só para a diretoria. Deixe em branco se não houver." className="md:col-span-2">
+        <Field
+          id="person-disability"
+          label="Deficiência (dado sensível)"
+          hint="Qual? Visível só para a diretoria. Deixe em branco se não houver."
+          className="md:col-span-2"
+        >
           <input {...bind("disability")} />
         </Field>
         <fieldset className="md:col-span-2">
@@ -158,7 +186,11 @@ export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: 
           <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
             {donorRegistries.map((d) => (
               <label key={d} className="mt-0 flex items-center gap-2 font-normal">
-                <input type="checkbox" checked={form.registeredDonor.includes(d)} onChange={(e) => toggleDonor(d, e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={form.registeredDonor.includes(d)}
+                  onChange={(e) => toggleDonor(d, e.target.checked)}
+                />
                 {donorRegistryLabels[d]}
               </label>
             ))}

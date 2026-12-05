@@ -7,7 +7,14 @@ test("2025 report: R$ 3.000 approved, R$ 1.000 received, R$ 1.018,61 spent", () 
     { direction: "out", category: "event_expense", amount: 38_900 },
     { direction: "out", category: "purchase", amount: 62_961 },
   ]);
-  expect(g).toEqual({ approved: 300_000, received: 100_000, spent: 101_861, returned: 0, toReceive: 200_000, balance: -1_861 });
+  expect(g).toEqual({
+    approved: 300_000,
+    received: 100_000,
+    spent: 101_861,
+    returned: 0,
+    toReceive: 200_000,
+    balance: -1_861,
+  });
 });
 
 test("money returned to the council is not counted as spent", () => {

@@ -1,9 +1,9 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "../platform/db";
-import { storage } from "./storage";
 import { createFixture } from "../platform/test-fixture";
+import { storage } from "./storage";
 
 const f = createFixture();
 let org = "";
@@ -20,7 +20,14 @@ beforeAll(async () => {
   otherOrg = await f.org("Other");
   treasurer = await f.user(org, "treasurer");
   outsider = await f.user(otherOrg, "treasurer");
-  entryId = (await f.entry(org, { date: "2025-06-28", category: "purchase", amount: 43_345, description: "Churrasco aniversário" })).id;
+  entryId = (
+    await f.entry(org, {
+      date: "2025-06-28",
+      category: "purchase",
+      amount: 43_345,
+      description: "Churrasco aniversário",
+    })
+  ).id;
 });
 afterAll(async () => {
   // Remove do disco o que algum teste deixou para trás.
@@ -43,7 +50,9 @@ test("uploads a receipt, lists it with the entry and serves the same bytes safel
   const a = (await res.json()) as Attachment;
   expect(a.fileName).toBe(".._.._nota fiscal.pdf");
 
-  const book = (await (await f.request(`/api/orgs/${org}/entries?year=2025`, treasurer)).json()) as { rows: { attachments: { id: string }[] }[] };
+  const book = (await (await f.request(`/api/orgs/${org}/entries?year=2025`, treasurer)).json()) as {
+    rows: { attachments: { id: string }[] }[];
+  };
   expect(book.rows[0]!.attachments.map((x) => x.id)).toEqual([a.id]);
 
   const file = await f.request(`/api/orgs/${org}/attachments/${a.id}`, treasurer);
@@ -54,8 +63,13 @@ test("uploads a receipt, lists it with the entry and serves the same bytes safel
 });
 
 test("rejects other file types and files that are too large", async () => {
-  expect((await upload(treasurer, new File(["<script>alert(1)</script>"], "x.html", { type: "text/html" }))).status).toBe(400);
-  expect((await upload(treasurer, new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.pdf", { type: "application/pdf" }))).status).toBe(400);
+  expect(
+    (await upload(treasurer, new File(["<script>alert(1)</script>"], "x.html", { type: "text/html" }))).status,
+  ).toBe(400);
+  expect(
+    (await upload(treasurer, new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.pdf", { type: "application/pdf" })))
+      .status,
+  ).toBe(400);
 });
 
 test("another organization can neither attach to nor read these receipts", async () => {
@@ -81,8 +95,12 @@ test("an external link redirects, and deleting a file removes it from storage", 
   });
   expect(http.status).toBe(400);
 
-  const uploaded = (await (await upload(treasurer, new File([pdf], "y.pdf", { type: "application/pdf" }))).json()) as Attachment;
+  const uploaded = (await (
+    await upload(treasurer, new File([pdf], "y.pdf", { type: "application/pdf" }))
+  ).json()) as Attachment;
   expect(await storage.get(uploaded.ref)).not.toBeNull();
-  expect((await f.request(`/api/orgs/${org}/attachments/${uploaded.id}`, treasurer, { method: "DELETE" })).status).toBe(200);
+  expect((await f.request(`/api/orgs/${org}/attachments/${uploaded.id}`, treasurer, { method: "DELETE" })).status).toBe(
+    200,
+  );
   expect(await storage.get(uploaded.ref)).toBeNull();
 });

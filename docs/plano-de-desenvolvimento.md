@@ -28,15 +28,15 @@ Cada ano usou um formato diferente: formulário com planilha em 2023, documento 
 
 ## Regras de negócio
 
-| Tema | Regra |
-|---|---|
-| Contribuição dos sócios | Escolhida por ano, nos Parâmetros: **mensalidade** (valor fixo por mês; um pagamento pode cobrir vários meses), **anuidade** (um pagamento por ano, igual ao valor da ACI por sócio) ou **sem cobrança**. Só o sócio ativo contribui. |
-| Cooperador | Não paga mensalidade. Se pagar, o valor é lançado como doação. |
+| Tema                                       | Regra                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contribuição dos sócios                    | Escolhida por ano, nos Parâmetros: **mensalidade** (valor fixo por mês; um pagamento pode cobrir vários meses), **anuidade** (um pagamento por ano, igual ao valor da ACI por sócio) ou **sem cobrança**. Só o sócio ativo contribui.                                                                     |
+| Cooperador                                 | Não paga mensalidade. Se pagar, o valor é lançado como doação.                                                                                                                                                                                                                                            |
 | ACI (Anuidade por Contribuição Individual) | Valor pago à Federação: percentual do salário mínimo por sócio, arredondado ao real mais próximo (R$ 32,42 → R$ 32,00) antes de multiplicar, definido a cada ano (3% em 2023, 2% em 2026). A diretoria escolhe a base: só os ativos que contribuíram, ou todos os ativos. Pode haver auxílio do Conselho. |
-| Confirmação da ACI | Simulado → confirmado (grava base, quantidade, % e salário mínimo e gera o lançamento de saída) → desfeito (o lançamento sai do Caixa; serve para confirmação feita por engano). Os sócios contados são os ativos na data de referência; "contribuíram" = pagaram algum período no ano. |
-| Contas | Somente conta bancária ou dinheiro em espécie. |
-| Dinheiro de terceiros | É marcado no lançamento e fica fora do resultado. |
-| Relatórios | São gerados com uma data de corte, porque o relatório é apresentado na 3ª Plenária, antes do fim do ano. |
+| Confirmação da ACI                         | Simulado → confirmado (grava base, quantidade, % e salário mínimo e gera o lançamento de saída) → desfeito (o lançamento sai do Caixa; serve para confirmação feita por engano). Os sócios contados são os ativos na data de referência; "contribuíram" = pagaram algum período no ano.                   |
+| Contas                                     | Somente conta bancária ou dinheiro em espécie.                                                                                                                                                                                                                                                            |
+| Dinheiro de terceiros                      | É marcado no lançamento e fica fora do resultado.                                                                                                                                                                                                                                                         |
+| Relatórios                                 | São gerados com uma data de corte, porque o relatório é apresentado na 3ª Plenária, antes do fim do ano.                                                                                                                                                                                                  |
 
 ## Stack
 
@@ -52,26 +52,26 @@ Cada ano usou um formato diferente: formulário com planilha em 2023, documento 
 
 ## Módulos
 
-| Módulo | Resumo |
-|---|---|
-| Cadastro | A ficha é preenchida por link pelo próprio sócio e aprovada pela diretoria. Dados sensíveis só são vistos pela diretoria. |
-| Caixa | Visualização em tabela, estilo planilha, com edição na célula. Contas, transferências, comprovantes, filtros, totais e saldo acumulado. |
-| Mensalidades | Pagamento ligado aos meses que cobre e painel de adimplência. |
-| Verbas | Verba do Conselho com valor aprovado, recebido, gasto e devolvido. |
-| ACI | Simulação das duas bases, confirmação e desfazer. |
-| Atividades | Calendário, registro do que aconteceu, presença (sócios e não sócios), quem ministrou e gastos ligados. |
-| Relatórios | Relatório de atividades, relatório financeiro e estatística, exportados em PDF e DOCX. |
-| Área do sócio | O sócio vê as próprias mensalidades, o calendário e atualiza o cadastro. Notificações ficam para o futuro. |
+| Módulo        | Resumo                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Cadastro      | A ficha é preenchida por link pelo próprio sócio e aprovada pela diretoria. Dados sensíveis só são vistos pela diretoria.               |
+| Caixa         | Visualização em tabela, estilo planilha, com edição na célula. Contas, transferências, comprovantes, filtros, totais e saldo acumulado. |
+| Mensalidades  | Pagamento ligado aos meses que cobre e painel de adimplência.                                                                           |
+| Verbas        | Verba do Conselho com valor aprovado, recebido, gasto e devolvido.                                                                      |
+| ACI           | Simulação das duas bases, confirmação e desfazer.                                                                                       |
+| Atividades    | Calendário, registro do que aconteceu, presença (sócios e não sócios), quem ministrou e gastos ligados.                                 |
+| Relatórios    | Relatório de atividades, relatório financeiro e estatística, exportados em PDF e DOCX.                                                  |
+| Área do sócio | O sócio vê as próprias mensalidades, o calendário e atualiza o cadastro. Notificações ficam para o futuro.                              |
 
 ## Fases
 
-| Fase | Entrega | Meta |
-|---|---|---|
-| 0. Esqueleto | Monorepo, banco, API, web e padrão de ajuda | Concluída |
-| 1. MVP | Login e mandatos, isolamento por sociedade, pessoas e sócios, ficha por link, caixa em tabela com comprovantes, mensalidades, parâmetros do ano, histórico de alterações, importação do rol de 2026 | Diretoria de 2027 usando a partir de janeiro |
-| 2. Gestão completa | Atividades, verbas, ACI e os três relatórios | Relatório de 2027 gerado pela plataforma na 3ª Plenária |
-| 3. Área do sócio | Acesso do sócio e calendário | Sócios acompanham a própria situação |
-| 4. Outras sociedades | Cadastro de novas sociedades, notificações, visão da Federação | Oferecer a outras diretorias |
+| Fase                 | Entrega                                                                                                                                                                                             | Meta                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 0. Esqueleto         | Monorepo, banco, API, web e padrão de ajuda                                                                                                                                                         | Concluída                                               |
+| 1. MVP               | Login e mandatos, isolamento por sociedade, pessoas e sócios, ficha por link, caixa em tabela com comprovantes, mensalidades, parâmetros do ano, histórico de alterações, importação do rol de 2026 | Diretoria de 2027 usando a partir de janeiro            |
+| 2. Gestão completa   | Atividades, verbas, ACI e os três relatórios                                                                                                                                                        | Relatório de 2027 gerado pela plataforma na 3ª Plenária |
+| 3. Área do sócio     | Acesso do sócio e calendário                                                                                                                                                                        | Sócios acompanham a própria situação                    |
+| 4. Outras sociedades | Cadastro de novas sociedades, notificações, visão da Federação                                                                                                                                      | Oferecer a outras diretorias                            |
 
 ## Riscos e pendências
 

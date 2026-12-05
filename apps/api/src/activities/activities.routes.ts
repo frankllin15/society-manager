@@ -1,9 +1,16 @@
-import { activitySchema, attendanceSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { activitySchema, attendanceSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
-import { activitiesOfYear, activityDetail, createActivity, removeActivity, setAttendance, updateActivity } from "./activities";
+import {
+  activitiesOfYear,
+  activityDetail,
+  createActivity,
+  removeActivity,
+  setAttendance,
+  updateActivity,
+} from "./activities";
 
 const idParam = z.object({ id: z.uuid() });
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
@@ -15,11 +22,17 @@ export const activityRoutes = new Hono<TenantEnv>()
     return c.json(await activitiesOfYear(c.var.orgId, year, personId));
   })
 
-  .get("/:id", zValidator("param", idParam), async (c) => c.json(await activityDetail(c.var.orgId, c.req.valid("param").id)))
+  .get("/:id", zValidator("param", idParam), async (c) =>
+    c.json(await activityDetail(c.var.orgId, c.req.valid("param").id)),
+  )
 
-  .post("/", zValidator("json", activitySchema), async (c) => c.json(await createActivity(c.var, c.req.valid("json")), 201))
+  .post("/", zValidator("json", activitySchema), async (c) =>
+    c.json(await createActivity(c.var, c.req.valid("json")), 201),
+  )
 
-  .patch("/:id", zValidator("param", idParam), zValidator("json", activitySchema), async (c) => c.json(await updateActivity(c.var, c.req.valid("param").id, c.req.valid("json"))))
+  .patch("/:id", zValidator("param", idParam), zValidator("json", activitySchema), async (c) =>
+    c.json(await updateActivity(c.var, c.req.valid("param").id, c.req.valid("json"))),
+  )
 
   .put("/:id/attendance", zValidator("param", idParam), zValidator("json", attendanceSchema), async (c) => {
     await setAttendance(c.var, c.req.valid("param").id, c.req.valid("json"));

@@ -1,10 +1,13 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 
 export const currentYear = new Date().getFullYear();
 /** Anos que dá para escolher no topo: o eleito, o atual e dois anteriores. */
 export const yearOptions = [currentYear + 1, currentYear, currentYear - 1, currentYear - 2];
 
-const OrgYearContext = createContext<{ year: number; setYear: (year: number) => void }>({ year: currentYear, setYear: () => {} });
+const OrgYearContext = createContext<{ year: number; setYear: (year: number) => void }>({
+  year: currentYear,
+  setYear: () => {},
+});
 
 /** Ano escolhido no topo, que vale para todas as telas da sociedade. */
 export const useOrgYear = () => useContext(OrgYearContext);

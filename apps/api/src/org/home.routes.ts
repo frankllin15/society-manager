@@ -6,4 +6,6 @@ import { dashboard } from "./home";
 
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
-export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query", yearQuery), async (c) => c.json(await dashboard(c.var.orgId, c.req.valid("query").year)));
+export const dashboardRoutes = new Hono<TenantEnv>().get("/", zValidator("query", yearQuery), async (c) =>
+  c.json(await dashboard(c.var.orgId, c.req.valid("query").year)),
+);

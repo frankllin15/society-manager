@@ -26,7 +26,12 @@ export function ElectionEventsPage() {
   const events = useEvents(orgId, electionId);
   const [kind, setKind] = useState<Kind | "">("");
   if (events.isPending) return <Loading />;
-  if (events.isError) return <p role="alert" className="alert alert-error alert-soft">{events.error.message}</p>;
+  if (events.isError)
+    return (
+      <p role="alert" className="alert alert-error alert-soft">
+        {events.error.message}
+      </p>
+    );
   const shown = events.data.filter((e) => !kind || e.kind === kind);
   return (
     <section className="grid gap-3">
@@ -34,7 +39,11 @@ export function ElectionEventsPage() {
         Mostrar
         <select value={kind} onChange={(e) => setKind(e.target.value as Kind | "")}>
           <option value="">Tudo</option>
-          {(Object.keys(kindLabels) as Kind[]).map((k) => <option key={k} value={k}>{kindLabels[k]}</option>)}
+          {(Object.keys(kindLabels) as Kind[]).map((k) => (
+            <option key={k} value={k}>
+              {kindLabels[k]}
+            </option>
+          ))}
         </select>
       </label>
       <ol className="grid gap-2">
@@ -67,7 +76,12 @@ export function ElectionReportPage() {
   const [annex, setAnnex] = useState(false);
 
   if (election.isPending || voters.isPending) return <Loading />;
-  if (election.isError || voters.isError) return <p role="alert" className="alert alert-error alert-soft">{(election.error ?? voters.error)?.message}</p>;
+  if (election.isError || voters.isError)
+    return (
+      <p role="alert" className="alert alert-error alert-soft">
+        {(election.error ?? voters.error)?.message}
+      </p>
+    );
   const s = election.data;
   const list = voters.data.voters;
   const present = list.filter((v) => v.present);
@@ -75,16 +89,28 @@ export function ElectionReportPage() {
   return (
     <article className="grid gap-6 print:text-sm">
       <div className="flex flex-wrap items-end gap-3 print:hidden">
-        <label className="grid gap-1">Local<input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Ex.: Templo da IPB" /></label>
-        <label className="grid gap-1">Data<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-        <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} /> Anexar o registro</label>
-        <button type="button" className="btn-primary" onClick={() => window.print()}><Printer aria-hidden className="size-4" /> Imprimir</button>
+        <label className="grid gap-1">
+          Local
+          <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Ex.: Templo da IPB" />
+        </label>
+        <label className="grid gap-1">
+          Data
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label className="flex items-center gap-2 font-normal">
+          <input type="checkbox" checked={annex} onChange={(e) => setAnnex(e.target.checked)} /> Anexar o registro
+        </label>
+        <button type="button" className="btn-primary" onClick={() => window.print()}>
+          <Printer aria-hidden className="size-4" /> Imprimir
+        </button>
       </div>
 
       <header>
         <h1 className="mb-1">{s.election.name}</h1>
         <p>{[place, date && formatDate(date)].filter(Boolean).join(" · ")}</p>
-        <p className="text-sm text-base-content/70">Documento de apoio gerado pelo sistema. Não substitui a ata oficial.</p>
+        <p className="text-sm text-base-content/70">
+          Documento de apoio gerado pelo sistema. Não substitui a ata oficial.
+        </p>
       </header>
 
       <section>
@@ -108,7 +134,10 @@ export function ElectionReportPage() {
           <section key={o.id} className="break-inside-avoid">
             <h2>{o.name}</h2>
             {o.elected && final && votes !== undefined && (
-              <p>Eleito(a): <strong>{o.elected.name}</strong>, com {plural(votes, "voto", "votos")} ({pct(votes, final.total)}%).</p>
+              <p>
+                Eleito(a): <strong>{o.elected.name}</strong>, com {plural(votes, "voto", "votos")} (
+                {pct(votes, final.total)}%).
+              </p>
             )}
             {o.maxNominations > 0 && o.candidacies.length > 0 && (
               <table className="table table-sm">
@@ -117,34 +146,41 @@ export function ElectionReportPage() {
                   {o.candidacies.map((k) => (
                     <tr key={k.voterId}>
                       <td>{k.name}</td>
-                      <td className="tabular-nums">{k.nominations ? plural(k.nominations, "indicação", "indicações") : "incluído pela mesa"}</td>
+                      <td className="tabular-nums">
+                        {k.nominations ? plural(k.nominations, "indicação", "indicações") : "incluído pela mesa"}
+                      </td>
                       <td>{{ pending: "sem resposta", accepted: "aceitou", declined: "declinou" }[k.status]}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-            {o.rounds.filter((r) => r.result).map((r) => {
-              const res = r.result!;
-              const majority = res.threshold;
-              return (
-                <table key={r.id} className="table table-sm">
-                  <caption className="text-left">
-                    {r.number}º escrutínio · {plural(res.total, "voto", "votos")} · {plural(res.blank, "branco", "brancos")}
-                    {majority ? ` · maioria absoluta: ${majority} (${res.elected ? "atingida" : "não atingida"})` : ` · ${res.elected ? "vencedor definido" : "sem vencedor pela regra"}`}
-                  </caption>
-                  <tbody>
-                    {res.lines.map((l) => (
-                      <tr key={l.id}>
-                        <td>{l.name}</td>
-                        <td className="text-right tabular-nums">{l.votes}</td>
-                        <td className="text-right tabular-nums">{pct(l.votes, res.total)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              );
-            })}
+            {o.rounds
+              .filter((r) => r.result)
+              .map((r) => {
+                const res = r.result!;
+                const majority = res.threshold;
+                return (
+                  <table key={r.id} className="table table-sm">
+                    <caption className="text-left">
+                      {r.number}º escrutínio · {plural(res.total, "voto", "votos")} ·{" "}
+                      {plural(res.blank, "branco", "brancos")}
+                      {majority
+                        ? ` · maioria absoluta: ${majority} (${res.elected ? "atingida" : "não atingida"})`
+                        : ` · ${res.elected ? "vencedor definido" : "sem vencedor pela regra"}`}
+                    </caption>
+                    <tbody>
+                      {res.lines.map((l) => (
+                        <tr key={l.id}>
+                          <td>{l.name}</td>
+                          <td className="text-right tabular-nums">{l.votes}</td>
+                          <td className="text-right tabular-nums">{pct(l.votes, res.total)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })}
             {!o.rounds.length && <p className="text-base-content/70">Sem escrutínios.</p>}
           </section>
         );
@@ -152,7 +188,9 @@ export function ElectionReportPage() {
 
       <section className="break-inside-avoid">
         <h2>Eleitores</h2>
-        <p>{plural(list.length, "eleitor", "eleitores")} na lista, {plural(present.length, "presente", "presentes")}.</p>
+        <p>
+          {plural(list.length, "eleitor", "eleitores")} na lista, {plural(present.length, "presente", "presentes")}.
+        </p>
         <p className="text-sm">Presentes: {present.map((v) => v.name).join(", ") || "nenhum"}.</p>
       </section>
 
@@ -160,7 +198,11 @@ export function ElectionReportPage() {
         <section>
           <h2>Anexo: registro</h2>
           <ol className="text-sm">
-            {[...events.data].reverse().map((e) => <li key={e.id}>{dateTime(e.at)} — {e.text}</li>)}
+            {[...events.data].reverse().map((e) => (
+              <li key={e.id}>
+                {dateTime(e.at)} — {e.text}
+              </li>
+            ))}
           </ol>
         </section>
       )}

@@ -26,7 +26,13 @@ test("summary leaves third-party money out of income, expense and result", () =>
 });
 
 test("financial summary: categories and months without transfers, third-party money apart, closing with everything", () => {
-  const e = (date: string, direction: "in" | "out", amount: number, category: string, thirdParty = false) => ({ date, direction, amount, category, thirdParty });
+  const e = (date: string, direction: "in" | "out", amount: number, category: string, thirdParty = false) => ({
+    date,
+    direction,
+    amount,
+    category,
+    thirdParty,
+  });
   const s = financialSummary(19_640, [
     e("2026-02-10", "in", 16_520, "monthly_fee"),
     e("2026-02-28", "out", 40_000, "event_expense"),
@@ -36,7 +42,13 @@ test("financial summary: categories and months without transfers, third-party mo
     e("2026-09-14", "in", 20_000, "donation", true),
     e("2026-09-27", "out", 20_000, "third_party_payout", true),
   ]);
-  expect(s).toMatchObject({ opening: 19_640, income: 463_822, expense: 40_000, result: 423_822, thirdParty: { income: 20_000, expense: 20_000 } });
+  expect(s).toMatchObject({
+    opening: 19_640,
+    income: 463_822,
+    expense: 40_000,
+    result: 423_822,
+    thirdParty: { income: 20_000, expense: 20_000 },
+  });
   expect(s.closing).toBe(19_640 + 463_822 - 40_000);
   expect(s.byCategory.map((c) => [c.direction, c.category, c.total])).toEqual([
     ["in", "council_grant", 447_302],
@@ -47,8 +59,21 @@ test("financial summary: categories and months without transfers, third-party mo
 });
 
 describe("cashPeriod", () => {
-  const row = (date: string, direction: "in" | "out", amount: number, balance: number) => ({ date, direction, amount, thirdParty: false, balance });
-  const book = { openingBalance: 10_000, rows: [row("2026-01-10", "in", 5_000, 15_000), row("2026-03-02", "out", 2_000, 13_000), row("2026-03-20", "in", 1_000, 14_000)] };
+  const row = (date: string, direction: "in" | "out", amount: number, balance: number) => ({
+    date,
+    direction,
+    amount,
+    thirdParty: false,
+    balance,
+  });
+  const book = {
+    openingBalance: 10_000,
+    rows: [
+      row("2026-01-10", "in", 5_000, 15_000),
+      row("2026-03-02", "out", 2_000, 13_000),
+      row("2026-03-20", "in", 1_000, 14_000),
+    ],
+  };
   const none = new Set<number>();
 
   test("o Saldo anterior do mês é o da última linha antes dele; o final, o da última linha do mês", () => {
@@ -67,7 +92,9 @@ describe("cashPeriod", () => {
   test("ano todo parte do Saldo inicial; sem ele cadastrado, de zero", () => {
     const year = cashPeriod(book, none, { year: 2026, month: null }, "2026-12-04");
     expect([year.rows.length, year.opening, year.closing]).toEqual([3, 10_000, 14_000]);
-    expect(cashPeriod({ ...book, openingBalance: null }, none, { year: 2026, month: null }, "2026-12-04").opening).toBe(0);
+    expect(cashPeriod({ ...book, openingBalance: null }, none, { year: 2026, month: null }, "2026-12-04").opening).toBe(
+      0,
+    );
   });
 
   test("mês fechado: as linhas dele travam e nada se lança nele", () => {

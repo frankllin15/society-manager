@@ -1,11 +1,11 @@
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "../platform/db";
-import { orgWrite, type Actor } from "../platform/org-write";
+import { type Actor, orgWrite } from "../platform/org-write";
 import { refuse } from "../platform/refusal";
 import { currentMandate } from "../platform/tenancy";
-import { storage, type StorageProvider } from "./storage";
+import { type StorageProvider, storage } from "./storage";
 
 // Comprovantes no Google Drive da sociedade. Escopo drive.file: o sistema só enxerga os arquivos que ele mesmo criou.
 // Só APIs do Node aqui, como em storage.ts (o front checa os tipos da API).
@@ -46,7 +46,9 @@ type State = { orgId: string; userId: string; exp: number };
 const sign = (payload: string) => createHmac("sha256", `drive-state:${secret()}`).update(payload).digest("base64url");
 
 export function signState(orgId: string, userId: string, now = Date.now()) {
-  const payload = Buffer.from(JSON.stringify({ orgId, userId, exp: now + 10 * 60_000 } satisfies State)).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ orgId, userId, exp: now + 10 * 60_000 } satisfies State)).toString(
+    "base64url",
+  );
   return `${payload}.${sign(payload)}`;
 }
 
@@ -79,7 +81,9 @@ const unavailable = () => refuse("drive_unavailable", 502);
 async function google(url: string, init: RequestInit) {
   const res = await fetch(url, init);
   if (!res.ok && res.status !== 404) {
-    console.error(`[drive] ${init.method ?? "GET"} ${url.split("?")[0]}: ${res.status} ${await res.text().catch(() => "")}`);
+    console.error(
+      `[drive] ${init.method ?? "GET"} ${url.split("?")[0]}: ${res.status} ${await res.text().catch(() => "")}`,
+    );
     throw unavailable();
   }
   return res;
@@ -89,8 +93,14 @@ const tokenRequest = (body: Record<string, string>) =>
   google(tokenUrl, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID ?? "", client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "", ...body }),
-  }).then((r) => r.json() as Promise<{ access_token: string; expires_in: number; refresh_token?: string; id_token?: string }>);
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+      client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      ...body,
+    }),
+  }).then(
+    (r) => r.json() as Promise<{ access_token: string; expires_in: number; refresh_token?: string; id_token?: string }>,
+  );
 
 /** Troca o código do retorno do Google por tokens e cria a pasta dos comprovantes. */
 export async function connectDrive(code: string, folderName: string) {
@@ -105,7 +115,10 @@ export async function connectDrive(code: string, folderName: string) {
     })
   ).json()) as { id: string };
   // O id_token veio direto do Google nesta resposta: só o e-mail, para mostrar qual conta está ligada.
-  const email = tokens.id_token ? (JSON.parse(Buffer.from(tokens.id_token.split(".")[1] ?? "", "base64url").toString("utf8")) as { email?: string }).email : undefined;
+  const email = tokens.id_token
+    ? (JSON.parse(Buffer.from(tokens.id_token.split(".")[1] ?? "", "base64url").toString("utf8")) as { email?: string })
+        .email
+    : undefined;
   return { refreshToken: tokens.refresh_token, folderId: folder.id, accountEmail: email ?? null };
 }
 
@@ -125,14 +138,25 @@ type Connection = typeof schema.driveConnections.$inferSelect;
 
 /** Pasta da sociedade no Drive. A referência guardada no comprovante é o id do arquivo no Drive. */
 export function driveStorage(connection: Connection): StorageProvider {
-  const auth = async () => ({ authorization: `Bearer ${await accessToken(connection.organizationId, connection.refreshToken)}` });
+  const auth = async () => ({
+    authorization: `Bearer ${await accessToken(connection.organizationId, connection.refreshToken)}`,
+  });
   return {
     name: "drive",
     async put(_key, data, fileName) {
       const form = new FormData();
-      form.set("metadata", new Blob([JSON.stringify({ name: fileName ?? _key, parents: [connection.folderId] })], { type: "application/json" }));
+      form.set(
+        "metadata",
+        new Blob([JSON.stringify({ name: fileName ?? _key, parents: [connection.folderId] })], {
+          type: "application/json",
+        }),
+      );
       form.set("file", data);
-      const res = await google(`${uploadUrl}?uploadType=multipart&fields=id`, { method: "POST", headers: await auth(), body: form });
+      const res = await google(`${uploadUrl}?uploadType=multipart&fields=id`, {
+        method: "POST",
+        headers: await auth(),
+        body: form,
+      });
       if (res.status === 404) throw unavailable(); // pasta apagada no Drive
       return ((await res.json()) as { id: string }).id;
     },
@@ -166,7 +190,10 @@ export async function storageOf(orgId: string, provider: string) {
 // ---------- Conexão da Sociedade com o Drive ----------
 
 // O histórico nunca guarda o token nem o id da pasta.
-const shown = (row: { accountEmail: string | null; uploadToDrive: boolean }) => ({ accountEmail: row.accountEmail, uploadToDrive: row.uploadToDrive });
+const shown = (row: { accountEmail: string | null; uploadToDrive: boolean }) => ({
+  accountEmail: row.accountEmail,
+  uploadToDrive: row.uploadToDrive,
+});
 
 /** Onde a sociedade guarda os comprovantes: este computador ou o Google Drive. */
 export async function driveStatus(orgId: string) {
@@ -174,7 +201,9 @@ export async function driveStatus(orgId: string) {
   return {
     configured: driveConfigured(),
     redirectUri: driveRedirectUri(),
-    connection: row ? { accountEmail: row.accountEmail, uploadToDrive: row.uploadToDrive, connectedAt: row.updatedAt } : null,
+    connection: row
+      ? { accountEmail: row.accountEmail, uploadToDrive: row.uploadToDrive, connectedAt: row.updatedAt }
+      : null,
   };
 }
 
@@ -183,8 +212,18 @@ export async function setUploadToDrive(actor: Actor, uploadToDrive: boolean) {
     const where = eq(schema.driveConnections.organizationId, orgId);
     const [before] = await tx.select().from(schema.driveConnections).where(where);
     if (!before) throw refuse("not_found", 404);
-    const [after] = await tx.update(schema.driveConnections).set({ uploadToDrive, updatedAt: new Date() }).where(where).returning();
-    await audit({ entity: "drive_connection", entityId: orgId, action: "update", before: shown(before), after: shown(after!) });
+    const [after] = await tx
+      .update(schema.driveConnections)
+      .set({ uploadToDrive, updatedAt: new Date() })
+      .where(where)
+      .returning();
+    await audit({
+      entity: "drive_connection",
+      entityId: orgId,
+      action: "update",
+      before: shown(before),
+      after: shown(after!),
+    });
     return after!;
   });
   return shown(after);
@@ -197,7 +236,10 @@ export async function finishDriveConnection(stateText: string, userId: string | 
   if (!state || state.userId !== userId || !(await currentMandate(state.orgId, userId))) throw refuse("forbidden", 403);
   const orgId = state.orgId;
   if (!code) return { orgId, result: "cancelado" as const };
-  const [org] = await db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId));
+  const [org] = await db
+    .select({ name: schema.organizations.name })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
   let connected: Awaited<ReturnType<typeof connectDrive>>;
   try {
     connected = await connectDrive(code, `Comprovantes - ${org!.name}`);
@@ -208,14 +250,29 @@ export async function finishDriveConnection(stateText: string, userId: string | 
 
   // Fora do /orgs, quem escreve vem do state assinado.
   await orgWrite({ orgId, mandate: { userId } }, async ({ tx, audit }) => {
-    const [before] = await tx.select().from(schema.driveConnections).where(eq(schema.driveConnections.organizationId, orgId));
-    const values = { ...connected, refreshToken: encryptToken(connected.refreshToken), uploadToDrive: true, connectedBy: userId, updatedAt: new Date() };
+    const [before] = await tx
+      .select()
+      .from(schema.driveConnections)
+      .where(eq(schema.driveConnections.organizationId, orgId));
+    const values = {
+      ...connected,
+      refreshToken: encryptToken(connected.refreshToken),
+      uploadToDrive: true,
+      connectedBy: userId,
+      updatedAt: new Date(),
+    };
     const [after] = await tx
       .insert(schema.driveConnections)
       .values({ organizationId: orgId, ...values })
       .onConflictDoUpdate({ target: schema.driveConnections.organizationId, set: values })
       .returning();
-    await audit({ entity: "drive_connection", entityId: orgId, action: before ? "update" : "create", before: before ? shown(before) : undefined, after: shown(after!) });
+    await audit({
+      entity: "drive_connection",
+      entityId: orgId,
+      action: before ? "update" : "create",
+      before: before ? shown(before) : undefined,
+      after: shown(after!),
+    });
   });
   forgetAccessToken(orgId);
   return { orgId, result: "conectado" as const };

@@ -9,10 +9,15 @@ const serviceWorker: Plugin = {
   name: "service-worker",
   apply: "build",
   generateBundle(_, bundle) {
-    const files = Object.keys(bundle).sort().filter((f) => f.startsWith("assets/"));
+    const files = Object.keys(bundle)
+      .sort()
+      .filter((f) => f.startsWith("assets/"));
     const template = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
     // Os nomes já têm hash do conteúdo: build igual gera versão igual e não dispara aviso de atualização à toa.
-    const version = createHash("sha256").update(template + files.join()).digest("hex").slice(0, 12);
+    const version = createHash("sha256")
+      .update(template + files.join())
+      .digest("hex")
+      .slice(0, 12);
     const source = template
       .replace("__VERSION__", version)
       .replace("__PRECACHE__", JSON.stringify(["/index.html", ...files.map((f) => `/${f}`)]));

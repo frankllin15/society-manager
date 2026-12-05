@@ -18,7 +18,13 @@ export async function currentMandate(orgId: string, userId: string): Promise<Man
   const [mandate] = await db
     .select()
     .from(schema.mandates)
-    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, userId), eq(schema.mandates.year, new Date().getFullYear())));
+    .where(
+      and(
+        eq(schema.mandates.organizationId, orgId),
+        eq(schema.mandates.userId, userId),
+        eq(schema.mandates.year, new Date().getFullYear()),
+      ),
+    );
   return mandate;
 }
 

@@ -1,15 +1,29 @@
 // Cenário do k6, chamado por run.ts (que cria as contas e passa USERS_FILE). Não rode direto.
 // Cada usuário virtual imita a diretoria: abre o início, navega por uma tela e às vezes grava algo.
-import http from "k6/http";
+
 import { check, group, sleep } from "k6";
+import http from "k6/http";
 
 const { year, users } = JSON.parse(open(__ENV.USERS_FILE));
 const BASE = `${__ENV.BASE_URL}/api`;
 
 const endpoints = [
-  "GET me/mandates", "GET org", "GET dashboard", "GET entries", "GET accounts", "GET people", "GET person",
-  "GET monthly-fees", "GET activities", "GET activity", "GET report", "GET history",
-  "POST entries", "DELETE entries", "PATCH person", "POST person",
+  "GET me/mandates",
+  "GET org",
+  "GET dashboard",
+  "GET entries",
+  "GET accounts",
+  "GET people",
+  "GET person",
+  "GET monthly-fees",
+  "GET activities",
+  "GET activity",
+  "GET report",
+  "GET history",
+  "POST entries",
+  "DELETE entries",
+  "PATCH person",
+  "POST person",
 ];
 
 export const options = {
@@ -70,10 +84,15 @@ export default function () {
       if (Math.random() < 0.4 && accounts.length) {
         think();
         const res = call("POST", `${org}/entries`, "POST entries", {
-          date: today, description: "Carga k6", category: "donation", amount: 1000 + Math.floor(Math.random() * 5000), accountId: pick(accounts).id,
+          date: today,
+          description: "Carga k6",
+          category: "donation",
+          amount: 1000 + Math.floor(Math.random() * 5000),
+          accountId: pick(accounts).id,
         });
         // Às vezes desfaz o lançamento, como quem errou o valor.
-        if (res.status === 201 && Math.random() < 0.3) call("DELETE", `${org}/entries/${res.json().id}`, "DELETE entries");
+        if (res.status === 201 && Math.random() < 0.3)
+          call("DELETE", `${org}/entries/${res.json().id}`, "DELETE entries");
       }
     });
   } else if (page < 0.55) {
@@ -84,9 +103,15 @@ export default function () {
       think();
       call("GET", `${org}/people/${person.id}`, "GET person");
       const write = Math.random();
-      if (write < 0.25) call("PATCH", `${org}/people/${person.id}`, "PATCH person", { phone: `(11) 9${Math.floor(Math.random() * 1e8)}` });
+      if (write < 0.25)
+        call("PATCH", `${org}/people/${person.id}`, "PATCH person", {
+          phone: `(11) 9${Math.floor(Math.random() * 1e8)}`,
+        });
       else if (write < 0.35) {
-        call("POST", `${org}/people`, "POST person", { fullName: `Pessoa k6 ${__VU}-${__ITER}`, membership: { type: "active", date: today } });
+        call("POST", `${org}/people`, "POST person", {
+          fullName: `Pessoa k6 ${__VU}-${__ITER}`,
+          membership: { type: "active", date: today },
+        });
       }
     });
   } else if (page < 0.7) {

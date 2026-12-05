@@ -1,17 +1,22 @@
 import { orgSetupSchema } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
+import { PasswordInput } from "../account/PasswordInput";
 import { apiError } from "../app/api";
 import { authClient } from "../app/auth-client";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
 import { Loading } from "../components/Loading";
-import { PasswordInput } from "../account/PasswordInput";
 
 // Mesma sugestão de login da API: primeiro e último nome, sem acento.
 const suggestLogin = (name: string) => {
-  const parts = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+  const parts = name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, " ")
+    .split(/\s+/)
     .filter((p) => p && !["da", "de", "do", "das", "dos", "e"].includes(p));
   return parts.length > 1 ? `${parts[0]}.${parts.at(-1)}` : (parts[0] ?? "");
 };
@@ -20,7 +25,14 @@ const suggestLogin = (name: string) => {
 export function OrgSetupPage() {
   const { token } = useParams({ from: "/criar-sociedade/$token" });
   const navigate = useNavigate();
-  const [form, setForm] = useState({ organizationName: "", fullName: "", username: "", email: "", password: "", repeat: "" });
+  const [form, setForm] = useState({
+    organizationName: "",
+    fullName: "",
+    username: "",
+    email: "",
+    password: "",
+    repeat: "",
+  });
   const [loginTouched, setLoginTouched] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
@@ -43,7 +55,11 @@ export function OrgSetupPage() {
     if (!parsed.success) return setErrors(parsed.error.issues.map((i) => i.message));
     setErrors([]);
     setSending(true);
-    const res = await fetch(`/api/public/org-setup/${token}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+    const res = await fetch(`/api/public/org-setup/${token}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(parsed.data),
+    });
     if (!res.ok) {
       setSending(false);
       return setErrors([(await apiError(res)).message]);
@@ -54,7 +70,12 @@ export function OrgSetupPage() {
     await navigate({ to: "/sociedades/$orgId", params: { orgId: created.organizationId } });
   }
 
-  if (invite.isPending) return <main className="mx-auto max-w-2xl"><Loading /></main>;
+  if (invite.isPending)
+    return (
+      <main className="mx-auto max-w-2xl">
+        <Loading />
+      </main>
+    );
   if (!invite.data) {
     return (
       <main className="card card-border mx-auto max-w-md bg-base-100">
@@ -73,10 +94,17 @@ export function OrgSetupPage() {
           <h1 className="mb-0">Criar a sociedade</h1>
           <HelpButton />
         </div>
-        <p className="text-base-content/70">Cadastre a sociedade e o seu acesso. Você entra como presidente; depois dá acesso ao restante da diretoria.</p>
+        <p className="text-base-content/70">
+          Cadastre a sociedade e o seu acesso. Você entra como presidente; depois dá acesso ao restante da diretoria.
+        </p>
         <fieldset className={fieldsetClass}>
           <legend className="fieldset-legend text-base">Sociedade</legend>
-          <Field id="org-name" label="Nome da sociedade" hint="Ex.: UMP da Igreja Presbiteriana de Natal" className="md:col-span-2">
+          <Field
+            id="org-name"
+            label="Nome da sociedade"
+            hint="Ex.: UMP da Igreja Presbiteriana de Natal"
+            className="md:col-span-2"
+          >
             <input value={form.organizationName} onChange={(e) => set("organizationName")(e.target.value)} />
           </Field>
         </fieldset>
@@ -85,7 +113,13 @@ export function OrgSetupPage() {
           <Field id="setup-name" label="Seu nome completo" className="md:col-span-2">
             <input
               value={form.fullName}
-              onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value, username: loginTouched ? f.username : suggestLogin(e.target.value) }))}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  fullName: e.target.value,
+                  username: loginTouched ? f.username : suggestLogin(e.target.value),
+                }))
+              }
             />
           </Field>
           <Field id="setup-login" label="Login" hint="É o que você vai digitar para entrar. Ex.: ana.souza">
@@ -99,15 +133,39 @@ export function OrgSetupPage() {
               }}
             />
           </Field>
-          <Field id="setup-email" label="E-mail (opcional)" hint="Com e-mail, dá para entrar pelo link se esquecer a senha.">
-            <input type="email" autoComplete="email" value={form.email} onChange={(e) => set("email")(e.target.value)} />
+          <Field
+            id="setup-email"
+            label="E-mail (opcional)"
+            hint="Com e-mail, dá para entrar pelo link se esquecer a senha."
+          >
+            <input
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={(e) => set("email")(e.target.value)}
+            />
           </Field>
-          <PasswordInput id="setup-password" label="Senha" hint="Pelo menos 8 caracteres." value={form.password} onChange={set("password")} autoComplete="new-password" />
-          <PasswordInput id="setup-repeat" label="Repita a senha" value={form.repeat} onChange={set("repeat")} autoComplete="new-password" />
+          <PasswordInput
+            id="setup-password"
+            label="Senha"
+            hint="Pelo menos 8 caracteres."
+            value={form.password}
+            onChange={set("password")}
+            autoComplete="new-password"
+          />
+          <PasswordInput
+            id="setup-repeat"
+            label="Repita a senha"
+            value={form.repeat}
+            onChange={set("repeat")}
+            autoComplete="new-password"
+          />
         </fieldset>
         <FormErrors messages={errors} />
         <div className="card-actions justify-end">
-          <button type="submit" disabled={sending}>{sending ? "Criando…" : "Criar sociedade"}</button>
+          <button type="submit" disabled={sending}>
+            {sending ? "Criando…" : "Criar sociedade"}
+          </button>
         </div>
       </form>
     </main>

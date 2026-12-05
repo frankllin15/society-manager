@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -38,7 +38,13 @@ beforeAll(async () => {
 
   const res = await f.request(url(), secretary, {
     method: "POST",
-    body: { title: "1ª Plenária e churrasco", startDate: "2026-02-28", location: "Casa de um sócio", emphasis: "Relacionamentos", description: "" },
+    body: {
+      title: "1ª Plenária e churrasco",
+      startDate: "2026-02-28",
+      location: "Casa de um sócio",
+      emphasis: "Relacionamentos",
+      description: "",
+    },
   });
   expect(res.status).toBe(201);
   plenaria = ((await res.json()) as { id: string }).id;
@@ -46,7 +52,10 @@ beforeAll(async () => {
 afterAll(() => f.cleanup());
 
 test("an end date before the start is refused", async () => {
-  const res = await f.request(url(), secretary, { method: "POST", body: { title: "Acampamento", startDate: "2026-05-03", endDate: "2026-04-30" } });
+  const res = await f.request(url(), secretary, {
+    method: "POST",
+    body: { title: "Acampamento", startDate: "2026-05-03", endDate: "2026-04-30" },
+  });
   expect(res.status).toBe(400);
 });
 
@@ -68,17 +77,26 @@ test("attendance records members and non-members, with role and status on the da
     ["speaker", "active"],
     ["participant", null],
   ]);
-  const list = (await (await f.request(url("?year=2026"), secretary)).json()) as { id: string; attendeesCount: number }[];
+  const list = (await (await f.request(url("?year=2026"), secretary)).json()) as {
+    id: string;
+    attendeesCount: number;
+  }[];
   expect(list.find((a) => a.id === plenaria)?.attendeesCount).toBe(5);
-  const ofMember = (await (await f.request(url(`?year=2026&personId=${member}`), secretary)).json()) as { id: string }[];
+  const ofMember = (await (await f.request(url(`?year=2026&personId=${member}`), secretary)).json()) as {
+    id: string;
+  }[];
   expect(ofMember.map((a) => a.id)).toEqual([plenaria]);
-  const ofStranger = (await (await f.request(url(`?year=2026&personId=${foreignPerson}`), secretary)).json()) as { id: string }[];
+  const ofStranger = (await (await f.request(url(`?year=2026&personId=${foreignPerson}`), secretary)).json()) as {
+    id: string;
+  }[];
   expect(ofStranger).toEqual([]);
 });
 
 test("the Rol on the activity day marks who was a Sócio then, not who is one now", async () => {
   await f.person(org, "Sócio Novo", { membership: { type: "cooperating", since: "2026-03-10" } });
-  const { memberTypes } = (await (await f.request(url(`/${plenaria}`), secretary)).json()) as { memberTypes: Record<string, string> };
+  const { memberTypes } = (await (await f.request(url(`/${plenaria}`), secretary)).json()) as {
+    memberTypes: Record<string, string>;
+  };
   expect(memberTypes).toEqual({ [member]: "active" });
 });
 
@@ -91,14 +109,39 @@ test("attendance refuses people from another society", async () => {
 });
 
 test("cash entries linked to the activity show up with its result; foreign activity ids are refused", async () => {
-  const entry = { date: "2026-02-28", description: "Carnes", category: "event_expense", amount: 43_345, accountId: account };
-  expect((await f.request(`/api/orgs/${org}/entries`, secretary, { method: "POST", body: { ...entry, activityId: plenaria } })).status).toBe(201);
-  const income = { ...entry, description: "Contribuição do churrasco", category: "registration", amount: 20_000, activityId: plenaria };
+  const entry = {
+    date: "2026-02-28",
+    description: "Carnes",
+    category: "event_expense",
+    amount: 43_345,
+    accountId: account,
+  };
+  expect(
+    (
+      await f.request(`/api/orgs/${org}/entries`, secretary, {
+        method: "POST",
+        body: { ...entry, activityId: plenaria },
+      })
+    ).status,
+  ).toBe(201);
+  const income = {
+    ...entry,
+    description: "Contribuição do churrasco",
+    category: "registration",
+    amount: 20_000,
+    activityId: plenaria,
+  };
   await f.request(`/api/orgs/${org}/entries`, secretary, { method: "POST", body: income });
   expect((await detail()).totals).toEqual({ income: 20_000, expense: 43_345, result: -23_345 });
 
-  const [foreignActivity] = await db.insert(schema.activities).values({ organizationId: otherOrg, title: "Alheia", startDate: "2026-01-01" }).returning();
-  const res = await f.request(`/api/orgs/${org}/entries`, secretary, { method: "POST", body: { ...entry, activityId: foreignActivity!.id } });
+  const [foreignActivity] = await db
+    .insert(schema.activities)
+    .values({ organizationId: otherOrg, title: "Alheia", startDate: "2026-01-01" })
+    .returning();
+  const res = await f.request(`/api/orgs/${org}/entries`, secretary, {
+    method: "POST",
+    body: { ...entry, activityId: foreignActivity!.id },
+  });
   expect(res.status).toBe(400);
 });
 

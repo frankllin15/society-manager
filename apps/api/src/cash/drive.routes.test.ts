@@ -1,10 +1,10 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "../platform/db";
+import { createFixture } from "../platform/test-fixture";
 import { decryptToken, encryptToken, readState, signState } from "./drive";
 import { storage } from "./storage";
-import { createFixture } from "../platform/test-fixture";
 
 // O Google é simulado: cada chamada fica registrada e responde como a API do Drive.
 const f = createFixture();
@@ -30,7 +30,11 @@ beforeAll(async () => {
     if (url.startsWith("https://oauth2.googleapis.com/token")) {
       const body = new URLSearchParams(String(init?.body));
       const idToken = `x.${Buffer.from(JSON.stringify({ email: "tesouraria@gmail.com" })).toString("base64url")}.y`;
-      return Response.json(body.get("grant_type") === "authorization_code" ? { access_token: "a1", expires_in: 3600, refresh_token: "refresh-1", id_token: idToken } : { access_token: "a2", expires_in: 3600 });
+      return Response.json(
+        body.get("grant_type") === "authorization_code"
+          ? { access_token: "a1", expires_in: 3600, refresh_token: "refresh-1", id_token: idToken }
+          : { access_token: "a2", expires_in: 3600 },
+      );
     }
     if (url.startsWith("https://www.googleapis.com/upload/drive/v3/files")) {
       const id = `drive-${driveFiles.size + 1}`;
@@ -66,7 +70,11 @@ const upload = () => {
   const form = new FormData();
   form.set("entryId", entryId);
   form.set("file", new File([pdf], "nota.pdf", { type: "application/pdf" }));
-  return f.app.request(`/api/orgs/${org}/attachments`, { method: "POST", body: form, headers: { "x-test-user": treasurer } });
+  return f.app.request(`/api/orgs/${org}/attachments`, {
+    method: "POST",
+    body: form,
+    headers: { "x-test-user": treasurer },
+  });
 };
 
 test("the token is sealed and the OAuth state is signed, short-lived and tied to who asked", () => {
@@ -81,7 +89,11 @@ test("the token is sealed and the OAuth state is signed, short-lived and tied to
   expect(readState(state, 1000)).toMatchObject({ orgId: org, userId: treasurer });
   expect(readState(state, 11 * 60_000)).toBeNull();
   const [payload] = state.split(".");
-  expect(readState(`${Buffer.from(JSON.stringify({ orgId: otherOrg, userId: treasurer, exp: Date.now() + 60_000 })).toString("base64url")}.${state.split(".")[1]}`)).toBeNull();
+  expect(
+    readState(
+      `${Buffer.from(JSON.stringify({ orgId: otherOrg, userId: treasurer, exp: Date.now() + 60_000 })).toString("base64url")}.${state.split(".")[1]}`,
+    ),
+  ).toBeNull();
   expect(readState(`${payload}.forged`)).toBeNull();
 });
 
@@ -113,14 +125,20 @@ test("connecting goes to Google, and only the same user's callback saves the con
 test("receipts go to Drive while it is chosen, and older ones keep opening from where they were saved", async () => {
   const toDrive = (await (await upload()).json()) as { id: string; provider: string; ref: string };
   expect(toDrive).toMatchObject({ provider: "drive", ref: "drive-1" });
-  expect(new Uint8Array(await (await f.request(`/api/orgs/${org}/attachments/${toDrive.id}`, treasurer)).arrayBuffer())).toEqual(pdf);
+  expect(
+    new Uint8Array(await (await f.request(`/api/orgs/${org}/attachments/${toDrive.id}`, treasurer)).arrayBuffer()),
+  ).toEqual(pdf);
 
-  expect((await f.request(`/api/orgs/${org}/drive`, treasurer, { method: "PATCH", body: { uploadToDrive: false } })).status).toBe(200);
+  expect(
+    (await f.request(`/api/orgs/${org}/drive`, treasurer, { method: "PATCH", body: { uploadToDrive: false } })).status,
+  ).toBe(200);
   const local = (await (await upload()).json()) as { provider: string };
   expect(local.provider).toBe("local");
   expect((await f.request(`/api/orgs/${org}/attachments/${toDrive.id}`, treasurer)).status).toBe(200);
 
-  expect((await f.request(`/api/orgs/${org}/attachments/${toDrive.id}`, treasurer, { method: "DELETE" })).status).toBe(200);
+  expect((await f.request(`/api/orgs/${org}/attachments/${toDrive.id}`, treasurer, { method: "DELETE" })).status).toBe(
+    200,
+  );
   expect(driveFiles.has("drive-1")).toBe(false);
   expect(calls).toContain("DELETE https://www.googleapis.com/drive/v3/files/drive-1");
 });
@@ -130,11 +148,17 @@ test("a Drive failure is reported instead of losing the upload silently", async 
   const fake = globalThis.fetch;
   globalThis.fetch = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
   try {
-    const [before] = await db.select({ n: schema.attachments.id }).from(schema.attachments).where(eq(schema.attachments.organizationId, org));
+    const [before] = await db
+      .select({ n: schema.attachments.id })
+      .from(schema.attachments)
+      .where(eq(schema.attachments.organizationId, org));
     const res = await upload();
     expect(res.status).toBe(502);
     expect(((await res.json()) as { error: string }).error).toBe("drive_unavailable");
-    const after = await db.select({ n: schema.attachments.id }).from(schema.attachments).where(eq(schema.attachments.organizationId, org));
+    const after = await db
+      .select({ n: schema.attachments.id })
+      .from(schema.attachments)
+      .where(eq(schema.attachments.organizationId, org));
     expect(after.map((a) => a.n)).toContain(before!.n);
     expect(after).toHaveLength(1);
   } finally {

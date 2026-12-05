@@ -8,7 +8,9 @@ export const api = hc<AppType>("/").api;
 export type Reply = { ok: boolean; json(): Promise<unknown> };
 
 /** Resposta da API já conferida: recusa vira Error com a mensagem da tela (apiError); sucesso devolve o JSON tipado. */
-export async function ok<R extends Reply>(reply: Promise<R>): Promise<Awaited<ReturnType<Exclude<R, { ok: false }>["json"]>>> {
+export async function ok<R extends Reply>(
+  reply: Promise<R>,
+): Promise<Awaited<ReturnType<Exclude<R, { ok: false }>["json"]>>> {
   const res = await reply;
   if (!res.ok) throw await apiError(res as unknown as Response);
   return res.json() as never;
@@ -16,8 +18,13 @@ export async function ok<R extends Reply>(reply: Promise<R>): Promise<Awaited<Re
 
 /** A recusa da API como Error com o texto da tela (@sm/shared refusals) e o código em `code`.
  *  fallback: o texto quando a resposta não é uma recusa conhecida (ex.: entrada inválida). */
-export async function apiError(res: Response, fallback = "Não foi possível concluir. Confira os dados e tente novamente."): Promise<Error & { code?: string }> {
+export async function apiError(
+  res: Response,
+  fallback = "Não foi possível concluir. Confira os dados e tente novamente.",
+): Promise<Error & { code?: string }> {
   const body: unknown = await res.json().catch(() => ({}));
   const code = (body as { error?: unknown } | null)?.error;
-  return Object.assign(new Error(refusalMessage(body) ?? fallback), { code: typeof code === "string" ? code : undefined });
+  return Object.assign(new Error(refusalMessage(body) ?? fallback), {
+    code: typeof code === "string" ? code : undefined,
+  });
 }

@@ -76,7 +76,9 @@ export function financialSummary(opening: Cents, entries: ReportEntry[]) {
     result: income - expense,
     thirdParty,
     closing: opening + movement,
-    byCategory: [...byCategory.values()].sort((a, b) => (a.direction === b.direction ? b.total - a.total : a.direction === "in" ? -1 : 1)),
+    byCategory: [...byCategory.values()].sort((a, b) =>
+      a.direction === b.direction ? b.total - a.total : a.direction === "in" ? -1 : 1,
+    ),
     byMonth: byMonth.map((m) => ({ ...m, result: m.income - m.expense })),
   };
 }

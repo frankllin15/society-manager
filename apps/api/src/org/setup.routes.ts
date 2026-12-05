@@ -1,5 +1,5 @@
-import { orgSetupSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { orgSetupSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import { assertInviteOpen, createOrganization } from "./setup";

@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -21,7 +21,8 @@ type Simulation = {
 };
 
 const url = (path = "") => `/api/orgs/${org}/aci${path}`;
-const simulate = async (date = "2025-10-15") => (await (await f.request(url(`?year=2025&date=${date}`), secretary)).json()) as Simulation;
+const simulate = async (date = "2025-10-15") =>
+  (await (await f.request(url(`?year=2025&date=${date}`), secretary)).json()) as Simulation;
 const confirm = (basis: string, date = "2025-10-15") =>
   f.request(url("/confirm"), secretary, { method: "POST", body: { year: 2025, date, basis, accountId: account } });
 
@@ -34,16 +35,25 @@ beforeAll(async () => {
   await f.yearParams(org, 2025, { minimumWage: 162_100, openingBalance: 100_000 });
 
   // 3 ativos (2 pagaram algo no ano), 1 cooperador que pagou por engano não conta, 1 desligado antes da data.
-  const member = async (name: string, membership: { type: "active" | "cooperating"; since: string; leftAt?: string }) => (await f.person(org, name, { membership })).id;
+  const member = async (name: string, membership: { type: "active" | "cooperating"; since: string; leftAt?: string }) =>
+    (await f.person(org, name, { membership })).id;
   const a = await member("Ativo Pagou A", { type: "active", since: "2020-01-01" });
   const b = await member("Ativo Pagou B", { type: "active", since: "2020-01-01" });
   await member("Ativo Sem Pagar", { type: "active", since: "2025-03-01" });
   const coop = await member("Cooperador", { type: "cooperating", since: "2020-01-01" });
   const gone = await member("Desligado", { type: "active", since: "2020-01-01", leftAt: "2025-08-01" });
-  const fee = await f.entry(org, { accountId: account, date: "2025-03-10", category: "monthly_fee", amount: 3_000, description: "Mensalidades" });
-  await db.insert(schema.feeCoverages).values(
-    [a, b, coop, gone].map((personId) => ({ organizationId: org, entryId: fee.id, personId, year: 2025, month: 3 })),
-  );
+  const fee = await f.entry(org, {
+    accountId: account,
+    date: "2025-03-10",
+    category: "monthly_fee",
+    amount: 3_000,
+    description: "Mensalidades",
+  });
+  await db
+    .insert(schema.feeCoverages)
+    .values(
+      [a, b, coop, gone].map((personId) => ({ organizationId: org, entryId: fee.id, personId, year: 2025, month: 3 })),
+    );
 });
 afterAll(() => f.cleanup());
 
@@ -76,14 +86,19 @@ test("the ACI entry cannot be changed or deleted through the cash book", async (
   const tx = `/api/orgs/${org}/entries/${payment!.entryId}`;
   expect((await f.request(tx, secretary, { method: "PATCH", body: { amount: 1 } })).status).toBe(400);
   // Ligar a uma verba do Conselho (auxílio para a ACI) continua permitido.
-  const [grant] = await db.insert(schema.councilGrants).values({ organizationId: org, year: 2025, purpose: "Auxílio ACI", approvedAmount: 5_000 }).returning();
+  const [grant] = await db
+    .insert(schema.councilGrants)
+    .values({ organizationId: org, year: 2025, purpose: "Auxílio ACI", approvedAmount: 5_000 })
+    .returning();
   expect((await f.request(tx, secretary, { method: "PATCH", body: { grantId: grant!.id } })).status).toBe(200);
   expect((await f.request(tx, secretary, { method: "DELETE" })).status).toBe(400);
 });
 
 test("undo removes the cash entry and allows confirming again with the other basis", async () => {
   const [payment] = (await simulate()).payments;
-  expect((await f.request(`/api/orgs/${otherOrg}/aci/${payment!.id}/undo`, outsider, { method: "POST" })).status).toBe(404);
+  expect((await f.request(`/api/orgs/${otherOrg}/aci/${payment!.id}/undo`, outsider, { method: "POST" })).status).toBe(
+    404,
+  );
   expect((await f.request(url(`/${payment!.id}/undo`), secretary, { method: "POST" })).status).toBe(200);
   expect((await simulate()).balance).toBe(103_000);
 
@@ -105,7 +120,9 @@ test("a date outside the year or in a closed month is refused", async () => {
 
 test("an informed total is paid and recorded next to the calculated numbers", async () => {
   const body = { year: 2025, date: "2025-10-15", basis: "allActive", accountId: account };
-  expect((await f.request(url("/confirm"), secretary, { method: "POST", body: { ...body, informedTotal: 0 } })).status).toBe(400);
+  expect(
+    (await f.request(url("/confirm"), secretary, { method: "POST", body: { ...body, informedTotal: 0 } })).status,
+  ).toBe(400);
 
   const res = await f.request(url("/confirm"), secretary, { method: "POST", body: { ...body, informedTotal: 9_700 } });
   expect(res.status).toBe(201);

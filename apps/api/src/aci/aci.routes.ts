@@ -1,5 +1,5 @@
-import { duesBases } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { duesBases } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
@@ -22,6 +22,8 @@ export const aciRoutes = new Hono<TenantEnv>()
     return c.json(await aciOverview(c.var.orgId, year, date));
   })
 
-  .post("/confirm", zValidator("json", confirmSchema), async (c) => c.json(await confirmAci(c.var, c.req.valid("json")), 201))
+  .post("/confirm", zValidator("json", confirmSchema), async (c) =>
+    c.json(await confirmAci(c.var, c.req.valid("json")), 201),
+  )
 
   .post("/:id/undo", zValidator("param", idParam), async (c) => c.json(await undoAci(c.var, c.req.valid("param").id)));

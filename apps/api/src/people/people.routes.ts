@@ -1,5 +1,5 @@
-import { membershipChangeSchema, membershipLeaveSchema, personDonationSchema, personSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { membershipChangeSchema, membershipLeaveSchema, personDonationSchema, personSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
@@ -22,11 +22,15 @@ const importSchema = z.object({ people: z.array(createSchema).min(1).max(500) })
 const donationParam = idParam.extend({ year: z.coerce.number().int().min(2000).max(2100) });
 
 export const peopleRoutes = new Hono<TenantEnv>()
-  .post("/import", zValidator("json", importSchema), async (c) => c.json(await importPeople(c.var, c.req.valid("json").people), 201))
+  .post("/import", zValidator("json", importSchema), async (c) =>
+    c.json(await importPeople(c.var, c.req.valid("json").people), 201),
+  )
 
   .get("/", async (c) => c.json(await listPeople(c.var.orgId)))
 
-  .get("/:id", zValidator("param", idParam), async (c) => c.json(await personDetail(c.var.orgId, c.req.valid("param").id)))
+  .get("/:id", zValidator("param", idParam), async (c) =>
+    c.json(await personDetail(c.var.orgId, c.req.valid("param").id)),
+  )
 
   .delete("/:id", zValidator("param", idParam), async (c) => {
     await removePerson(c.var, c.req.valid("param").id);
@@ -52,7 +56,12 @@ export const peopleRoutes = new Hono<TenantEnv>()
     return c.json(await donationsOf(c.var.orgId, id, year));
   })
 
-  .put("/:id/donations/:year", zValidator("param", donationParam), zValidator("json", personDonationSchema), async (c) => {
-    const { id, year } = c.req.valid("param");
-    return c.json(await saveDonations(c.var, id, year, c.req.valid("json")));
-  });
+  .put(
+    "/:id/donations/:year",
+    zValidator("param", donationParam),
+    zValidator("json", personDonationSchema),
+    async (c) => {
+      const { id, year } = c.req.valid("param");
+      return c.json(await saveDonations(c.var, id, year, c.req.valid("json")));
+    },
+  );

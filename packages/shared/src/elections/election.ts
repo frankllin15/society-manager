@@ -1,7 +1,10 @@
 // Regras de apuração do módulo de votação (portadas do SisVoto), sem acesso a banco.
 export const electionRules = ["absolute", "simple"] as const;
 export type ElectionRule = (typeof electionRules)[number];
-export const electionRuleLabels: Record<ElectionRule, string> = { absolute: "Maioria absoluta", simple: "Maioria simples" };
+export const electionRuleLabels: Record<ElectionRule, string> = {
+  absolute: "Maioria absoluta",
+  simple: "Maioria simples",
+};
 
 export const pct = (v: number, t: number) => (t ? Math.round((v / t) * 100) : 0);
 // Votos necessários para maioria absoluta: mais da metade dos votos apurados, brancos incluídos.
@@ -28,7 +31,12 @@ export const boardDecides = (r: Pick<TallyResult, "elected">, rule: ElectionRule
 // votes: id do candidato de cada voto (null = branco).
 // "absolute": no 1º e 2º escrutínio vence quem tiver mais da metade dos votos apurados (brancos contam).
 // No 3º escrutínio, ou com "simple", vence o mais votado se não houver empate.
-export function tally(input: { votes: (string | null)[]; candidates: { id: string; name: string }[]; rule: ElectionRule; round: number }): TallyResult {
+export function tally(input: {
+  votes: (string | null)[];
+  candidates: { id: string; name: string }[];
+  rule: ElectionRule;
+  round: number;
+}): TallyResult {
   const count = new Map(input.candidates.map((c) => [c.id, 0]));
   let blank = 0;
   for (const v of input.votes) {
@@ -55,7 +63,6 @@ export function finalists(lines: TallyLine[]) {
   return lines.filter((l, i) => i < 2 || l.votes === cut).map((l) => l.id);
 }
 
-
 // Código do eleitor: 6 caracteres sem 0/O e 1/I, para ditar e digitar sem confusão.
 export const voterCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const voterCodePattern = /^[A-HJ-NP-Z2-9]{6}$/;
@@ -64,7 +71,9 @@ export const formatVoterCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 
 // Mensagem pronta para colar no WhatsApp (*negrito* e _itálico_). O código vai sem espaço para colar direto no campo.
 export function voterCodesMessage(input: { election: string; link: string; voters: { name: string; code: string }[] }) {
-  const lines = [...input.voters].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((v) => `• ${v.name}: *${v.code}*`);
+  const lines = [...input.voters]
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+    .map((v) => `• ${v.name}: *${v.code}*`);
   return [
     `*Votação — ${input.election}*`,
     `Para votar, acesse ${input.link} e digite o seu código.`,

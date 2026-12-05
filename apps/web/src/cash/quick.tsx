@@ -3,29 +3,29 @@ import {
   defaultCategory,
   defaultEntryDate,
   draftAfterCreate,
+  type EntryDraft,
+  type EntryInput,
   formatBRL,
   formatDate,
   manualCategories,
   parseBRL,
-  toEntryInput,
   today,
-  type EntryDraft,
-  type EntryInput,
+  toEntryInput,
 } from "@sm/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Wallet } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { useEntries } from "../app/queries";
-import { useCashLookups } from "./lookups";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { api, ok } from "../app/api";
-import { AttachmentsCell } from "./AttachmentsCell";
+import { useOrgYear } from "../app/org-year";
+import { useEntries } from "../app/queries";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 import { EmptyState } from "../components/EmptyState";
 import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
-import { useOrgYear } from "../app/org-year";
-import { Breadcrumbs } from "../components/Breadcrumbs";
+import { AttachmentsCell } from "./AttachmentsCell";
+import { useCashLookups } from "./lookups";
 
 type Direction = "in" | "out";
 const categoriesOf = (direction: Direction) => manualCategories.filter((c) => c.direction === direction);
@@ -41,11 +41,23 @@ export function QuickCashPage() {
   const [direction, setDirection] = useState<Direction>("out");
   // Sem mês escolhido: a data padrão é a do ano todo.
   const [form, setForm] = useState<EntryDraft>(() =>
-    blankDraft({ date: defaultEntryDate({ year, month: null }, today()), accountId: "", category: defaultCategory.out, activityId: search.atividade ?? "" }),
+    blankDraft({
+      date: defaultEntryDate({ year, month: null }, today()),
+      accountId: "",
+      category: defaultCategory.out,
+      activityId: search.atividade ?? "",
+    }),
   );
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ id: string; description: string; amount: number; direction: Direction; date: string } | null>(null);
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  const [created, setCreated] = useState<{
+    id: string;
+    description: string;
+    amount: number;
+    direction: Direction;
+    date: string;
+  } | null>(null);
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [key]: e.target.value });
   const accountId = form.accountId || accounts.data?.[0]?.id || "";
 
   const create = useMutation({
@@ -53,7 +65,14 @@ export function QuickCashPage() {
       return ok(api.orgs[":orgId"].entries.$post({ param: { orgId }, json }));
     },
     onSuccess: async (row) => {
-      if ("id" in row) setCreated({ id: row.id, description: form.description, amount: parseBRL(form.amount) ?? 0, direction, date: form.date });
+      if ("id" in row)
+        setCreated({
+          id: row.id,
+          description: form.description,
+          amount: parseBRL(form.amount) ?? 0,
+          direction,
+          date: form.date,
+        });
     },
     onError: (e: Error) => setError(e.message),
   });
@@ -86,19 +105,35 @@ export function QuickCashPage() {
   );
   const shell = (content: ReactNode) => (
     <main className="mx-auto w-full max-w-md">
-      <Breadcrumbs parent={<Link to="/sociedades/$orgId/caixa" params={{ orgId }}>Caixa</Link>} current="Lançamento rápido" />
+      <Breadcrumbs
+        parent={
+          <Link to="/sociedades/$orgId/caixa" params={{ orgId }}>
+            Caixa
+          </Link>
+        }
+        current="Lançamento rápido"
+      />
       {header}
       {content}
     </main>
   );
 
   if (accounts.isPending) return shell(<Loading />);
-  if (accounts.isError) return shell(<p role="alert" className="alert alert-error alert-soft">{accounts.error.message}</p>);
+  if (accounts.isError)
+    return shell(
+      <p role="alert" className="alert alert-error alert-soft">
+        {accounts.error.message}
+      </p>,
+    );
   if (accounts.data.length === 0) {
     return shell(
       <EmptyState
         icon={Wallet}
-        action={<Link to="/sociedades/$orgId/contas" params={{ orgId }} className="btn btn-primary"><Plus aria-hidden className="size-4" /> Cadastrar conta</Link>}
+        action={
+          <Link to="/sociedades/$orgId/contas" params={{ orgId }} className="btn btn-primary">
+            <Plus aria-hidden className="size-4" /> Cadastrar conta
+          </Link>
+        }
       >
         <p>Antes de lançar, cadastre pelo menos uma conta (por exemplo, a conta do banco e o dinheiro em espécie).</p>
       </EmptyState>,
@@ -112,7 +147,8 @@ export function QuickCashPage() {
         <div className="card-body items-center gap-4 text-center">
           <Check aria-hidden className={`size-10 ${created.direction === "in" ? "text-success" : "text-error"}`} />
           <p className="text-base-content">
-            {created.direction === "in" ? "Entrada" : "Saída"} de <strong>{formatBRL(created.amount)}</strong> lançada no Caixa em {formatDate(created.date)}.
+            {created.direction === "in" ? "Entrada" : "Saída"} de <strong>{formatBRL(created.amount)}</strong> lançada
+            no Caixa em {formatDate(created.date)}.
             <span className="block text-sm text-base-content/70">{created.description}</span>
           </p>
           <div className="w-full">
@@ -125,11 +161,17 @@ export function QuickCashPage() {
               prominent
             />
           </div>
-          {error && <p role="alert" className="alert alert-error alert-soft w-full">{error}</p>}
+          {error && (
+            <p role="alert" className="alert alert-error alert-soft w-full">
+              {error}
+            </p>
+          )}
           <button type="button" className="btn-primary btn-lg btn-block" onClick={another}>
             <Plus aria-hidden className="size-5" /> Lançar outro
           </button>
-          <Link to="/sociedades/$orgId/caixa" params={{ orgId }} className="btn btn-ghost btn-block">Ver no Caixa</Link>
+          <Link to="/sociedades/$orgId/caixa" params={{ orgId }} className="btn btn-ghost btn-block">
+            Ver no Caixa
+          </Link>
         </div>
       </section>,
     );
@@ -140,23 +182,47 @@ export function QuickCashPage() {
       <div className="card-body gap-4">
         {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões de alternância; fieldset mudaria o layout. */}
         <div role="group" aria-label="Tipo de lançamento" className="grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={direction === "in"} className={`btn-lg ${direction === "in" ? "btn-success" : "bg-base-100"}`} onClick={() => choose("in")}>
+          <button
+            type="button"
+            aria-pressed={direction === "in"}
+            className={`btn-lg ${direction === "in" ? "btn-success" : "bg-base-100"}`}
+            onClick={() => choose("in")}
+          >
             <ArrowDownLeft aria-hidden className="size-5" /> Entrada
           </button>
-          <button type="button" aria-pressed={direction === "out"} className={`btn-lg ${direction === "out" ? "btn-error" : "bg-base-100"}`} onClick={() => choose("out")}>
+          <button
+            type="button"
+            aria-pressed={direction === "out"}
+            className={`btn-lg ${direction === "out" ? "btn-error" : "bg-base-100"}`}
+            onClick={() => choose("out")}
+          >
             <ArrowUpRight aria-hidden className="size-5" /> Saída
           </button>
         </div>
 
         <Field id="quick-amount" label="Valor (R$)" hint="Use vírgula para os centavos. Ex.: 25,50">
-          <input inputMode="decimal" autoComplete="off" className="input-lg text-right text-2xl tabular-nums" value={form.amount} onChange={set("amount")} />
+          <input
+            inputMode="decimal"
+            autoComplete="off"
+            className="input-lg text-right text-2xl tabular-nums"
+            value={form.amount}
+            onChange={set("amount")}
+          />
         </Field>
-        <Field id="quick-description" label="Descrição" hint={direction === "in" ? "Ex.: Oferta do culto" : "Ex.: Lanche da reunião"}>
+        <Field
+          id="quick-description"
+          label="Descrição"
+          hint={direction === "in" ? "Ex.: Oferta do culto" : "Ex.: Lanche da reunião"}
+        >
           <input autoComplete="off" value={form.description} onChange={set("description")} />
         </Field>
         <Field id="quick-category" label="Categoria">
           <select value={form.category} onChange={set("category")}>
-            {categoriesOf(direction).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            {categoriesOf(direction).map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
           </select>
         </Field>
         <div className="grid grid-cols-2 gap-3">
@@ -165,37 +231,69 @@ export function QuickCashPage() {
           </Field>
           <Field id="quick-account" label="Conta">
             <select value={accountId} onChange={set("accountId")}>
-              {accounts.data.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {accounts.data.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
             </select>
           </Field>
         </div>
 
         {/* Abre quando há atividade ou verba escolhida, para nada ser lançado com um vínculo fora de vista. */}
-        <details className="collapse collapse-arrow border border-base-300" open={!!(form.activityId || form.grantId) || undefined}>
+        <details
+          className="collapse collapse-arrow border border-base-300"
+          open={!!(form.activityId || form.grantId) || undefined}
+        >
           <summary className="collapse-title font-semibold">Mais detalhes (opcional)</summary>
           <div className="collapse-content grid gap-3">
             <Field id="quick-person" label="Pessoa">
-              <select value={form.personId} onChange={set("personId")}>{selectedValue}
+              <select value={form.personId} onChange={set("personId")}>
+                {selectedValue}
                 <option value="">Nenhuma</option>
-                {personOptions.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {personOptions
+                  .filter((o) => o.value)
+                  .map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field id="quick-activity" label="Atividade">
-              <select value={form.activityId} onChange={set("activityId")}>{selectedValue}
+              <select value={form.activityId} onChange={set("activityId")}>
+                {selectedValue}
                 <option value="">Nenhuma</option>
-                {activityOptions.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {activityOptions
+                  .filter((o) => o.value)
+                  .map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field id="quick-grant" label="Verba do Conselho">
-              <select value={form.grantId} onChange={set("grantId")}>{selectedValue}
+              <select value={form.grantId} onChange={set("grantId")}>
+                {selectedValue}
                 <option value="">Nenhuma</option>
-                {grantOptions.filter((o) => o.value).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {grantOptions
+                  .filter((o) => o.value)
+                  .map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
               </select>
             </Field>
           </div>
         </details>
 
-        {error && <p role="alert" className="alert alert-error alert-soft">{error}</p>}
+        {error && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {error}
+          </p>
+        )}
         <button type="submit" className="btn-lg btn-block" disabled={create.isPending}>
           {create.isPending ? "Lançando…" : direction === "in" ? "Lançar entrada" : "Lançar saída"}
         </button>

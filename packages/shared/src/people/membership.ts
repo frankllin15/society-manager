@@ -13,9 +13,16 @@ export function membershipOn<T extends MembershipPeriod>(memberships: T[], date:
 
 /** A situação da pessoa na data, pela mesma regra do Rol de sócios: o tipo do Vínculo que vale nela, de quando a quando;
  *  sem Vínculo na data, "former" se já teve um que começou até ela, senão "non_member" (só entrada futura conta como não sócio). */
-export type MembershipStatus = { kind: MembershipType | "former" | "non_member"; since: string | null; until: string | null };
+export type MembershipStatus = {
+  kind: MembershipType | "former" | "non_member";
+  since: string | null;
+  until: string | null;
+};
 
-export function membershipStatus(history: (MembershipPeriod & { type: MembershipType })[], date: string): MembershipStatus {
+export function membershipStatus(
+  history: (MembershipPeriod & { type: MembershipType })[],
+  date: string,
+): MembershipStatus {
   const current = membershipOn(history, date);
   if (current) return { kind: current.type, since: current.enrolledAt, until: current.leftAt };
   return { kind: history.some((m) => m.enrolledAt <= date) ? "former" : "non_member", since: null, until: null };
@@ -34,11 +41,16 @@ export type MembershipChange<T> =
   /** Encerra o Vínculo aberto na data, se houver, e abre um novo nela. */
   | { kind: "open"; close: T | undefined };
 
-export function membershipChange<T extends MembershipPeriod & { type: string }>(history: T[], type: string, date: string): MembershipChange<T> {
+export function membershipChange<T extends MembershipPeriod & { type: string }>(
+  history: T[],
+  type: string,
+  date: string,
+): MembershipChange<T> {
   const open = openMembership(history);
   if (open?.type === type) return { kind: "refuse", code: "membership_unchanged" };
   // O histórico não se reescreve: a data não pode cair antes de um período já registrado.
-  if (history.some((m) => m.enrolledAt > date || (m.leftAt !== null && m.leftAt > date))) return { kind: "refuse", code: "membership_date_conflict" };
+  if (history.some((m) => m.enrolledAt > date || (m.leftAt !== null && m.leftAt > date)))
+    return { kind: "refuse", code: "membership_date_conflict" };
   if (open && open.enrolledAt === date) return { kind: "fix", open };
   return { kind: "open", close: open };
 }

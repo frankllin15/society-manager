@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { createFixture, currentYear } from "./test-fixture";
@@ -37,7 +37,10 @@ test("requires a session", async () => {
 });
 
 test("ignores mandates from past years", async () => {
-  await db.update(schema.mandates).set({ year: currentYear - 1 }).where(eq(schema.mandates.userId, user));
+  await db
+    .update(schema.mandates)
+    .set({ year: currentYear - 1 })
+    .where(eq(schema.mandates.userId, user));
   expect((await f.request(`/api/orgs/${orgA}/accounts`, user)).status).toBe(403);
   await db.update(schema.mandates).set({ year: currentYear }).where(eq(schema.mandates.userId, user));
 });

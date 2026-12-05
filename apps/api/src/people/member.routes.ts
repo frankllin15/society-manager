@@ -1,11 +1,11 @@
-import { registrationSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { registrationSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import { refuse } from "../platform/refusal";
 import type { ResolveUserId } from "../platform/tenancy";
-import { memberOrganizations, memberPortal, memberUser, requestProfileUpdate, type MemberUser } from "./member";
+import { type MemberUser, memberOrganizations, memberPortal, memberUser, requestProfileUpdate } from "./member";
 
 type MemberEnv = { Variables: { user: MemberUser } };
 const orgParam = z.object({ orgId: z.uuid() });
@@ -22,7 +22,9 @@ export function memberRoutes(resolveUserId: ResolveUserId) {
     .use(requireUser)
     .get("/", async (c) => c.json(await memberOrganizations(c.var.user)))
 
-    .get("/:orgId", zValidator("param", orgParam), async (c) => c.json(await memberPortal(c.var.user, c.req.valid("param").orgId)))
+    .get("/:orgId", zValidator("param", orgParam), async (c) =>
+      c.json(await memberPortal(c.var.user, c.req.valid("param").orgId)),
+    )
 
     .post("/:orgId/profile", zValidator("param", orgParam), zValidator("json", registrationSchema), async (c) => {
       await requestProfileUpdate(c.var.user, c.req.valid("param").orgId, c.req.valid("json"));

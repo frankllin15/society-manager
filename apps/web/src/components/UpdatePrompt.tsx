@@ -19,11 +19,14 @@ export function UpdatePrompt() {
     const timer = setInterval(check, 60 * 60 * 1000);
     document.addEventListener("visibilitychange", check);
     // updateViaCache "none": o próprio sw.js nunca vem do cache HTTP, senão a atualização atrasaria.
-    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((r) => {
-      reg = r;
-      watch(r.waiting);
-      r.addEventListener("updatefound", () => watch(r.installing));
-    }, () => {});
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(
+      (r) => {
+        reg = r;
+        watch(r.waiting);
+        r.addEventListener("updatefound", () => watch(r.installing));
+      },
+      () => {},
+    );
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
@@ -43,8 +46,12 @@ export function UpdatePrompt() {
     <div role="status" className="toast toast-start z-50 print:hidden">
       <div className="alert alert-info max-w-sm shadow">
         <span>Há uma versão nova do sistema. Salve o que estiver fazendo e atualize.</span>
-        <button type="button" className="btn-sm" onClick={update}>Atualizar</button>
-        <button type="button" className="btn-ghost btn-sm text-current" onClick={() => setWaiting(null)}>Depois</button>
+        <button type="button" className="btn-sm" onClick={update}>
+          Atualizar
+        </button>
+        <button type="button" className="btn-ghost btn-sm text-current" onClick={() => setWaiting(null)}>
+          Depois
+        </button>
       </div>
     </div>
   );

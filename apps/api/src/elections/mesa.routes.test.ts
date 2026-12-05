@@ -1,5 +1,5 @@
-import { schema } from "@sm/db";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { schema } from "@sm/db";
 import { eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
@@ -25,19 +25,44 @@ afterAll(() => f.cleanup());
 
 type State = {
   stage: { kind: string; roundId?: string; done: number; missing: string[] } | null;
-  offices: { id: string; name: string; state: string; elected: { name: string } | null; rounds: { id: string; number: number; open: boolean; voted: number; result: { total: number; elected: string | null } | null }[] }[];
+  offices: {
+    id: string;
+    name: string;
+    state: string;
+    elected: { name: string } | null;
+    rounds: {
+      id: string;
+      number: number;
+      open: boolean;
+      voted: number;
+      result: { total: number; elected: string | null } | null;
+    }[];
+  }[];
   quorum: { total: number; present: number };
 };
-type Voters = { voters: { id: string; name: string; code: string; participated: boolean }[]; others: { fullName: string; active: boolean }[] };
+type Voters = {
+  voters: { id: string; name: string; code: string; participated: boolean }[];
+  others: { fullName: string; active: boolean }[];
+};
 
 const base = (o = org) => `/api/orgs/${o}/elections`;
-const post = (path: string, body?: unknown, user = president) => f.request(path, user, { method: "POST", body: body ?? {} });
+const post = (path: string, body?: unknown, user = president) =>
+  f.request(path, user, { method: "POST", body: body ?? {} });
 const state = async (id: string) => (await (await f.request(`${base()}/${id}`, president)).json()) as State;
 const voters = async (id: string) => (await (await f.request(`${base()}/${id}/voters`, president)).json()) as Voters;
 let ipCounter = 0;
 const voter = (code: string, path = "", body?: unknown, ip = `10.0.0.${++ipCounter % 250}`) =>
-  f.request(`/api/public/voting${path}`, undefined, { method: body ? "POST" : "GET", body, headers: { "x-voter-code": code, "x-forwarded-for": ip } });
-const enter = (code: string, ip = "10.1.0.1") => f.request("/api/public/voting/entrar", undefined, { method: "POST", body: { code }, headers: { "x-forwarded-for": ip } });
+  f.request(`/api/public/voting${path}`, undefined, {
+    method: body ? "POST" : "GET",
+    body,
+    headers: { "x-voter-code": code, "x-forwarded-for": ip },
+  });
+const enter = (code: string, ip = "10.1.0.1") =>
+  f.request("/api/public/voting/entrar", undefined, {
+    method: "POST",
+    body: { code },
+    headers: { "x-forwarded-for": ip },
+  });
 
 async function newElection(name = "Eleição") {
   const res = await post(base(), { name, referenceDate: "2026-01-31" });
@@ -52,10 +77,19 @@ test("creating an election snapshots active members on the reference date and th
   expect(v.voters.every((x) => /^[A-HJ-NP-Z2-9]{6}$/.test(x.code))).toBe(true);
   expect(v.others.find((p) => p.fullName === "Cooperador")?.active).toBe(false);
   const s = await state(id);
-  expect(s.offices.map((o) => o.name)).toEqual(["Presidente", "Vice-presidente", "1º Secretário", "2º Secretário", "Tesoureiro"]);
+  expect(s.offices.map((o) => o.name)).toEqual([
+    "Presidente",
+    "Vice-presidente",
+    "1º Secretário",
+    "2º Secretário",
+    "Tesoureiro",
+  ]);
 
   // Mudar a data antes de começar reaplica a lista: o Novato entra.
-  const patch = await f.request(`${base()}/${id}`, president, { method: "PATCH", body: { referenceDate: "2026-07-01" } });
+  const patch = await f.request(`${base()}/${id}`, president, {
+    method: "PATCH",
+    body: { referenceDate: "2026-07-01" },
+  });
   expect(((await patch.json()) as { added: number }).added).toBe(1);
 });
 
@@ -76,7 +110,9 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   // Ausente não indica nem vota; entrar com o código credencia.
   expect((await voter(code.get("Ana")!)).status).toBe(200);
   expect((await post(`${base()}/${id}/offices/${office.id}/nominations/open`)).status).toBe(200);
-  expect((await voter(code.get("Ana")!, "/indicar", { officeId: office.id, nominees: [idOf.get("Bia")!] })).status).toBe(409);
+  expect(
+    (await voter(code.get("Ana")!, "/indicar", { officeId: office.id, nominees: [idOf.get("Bia")!] })).status,
+  ).toBe(409);
   for (const n of names) expect((await enter(code.get(n)!)).status).toBe(200);
 
   // Uma etapa aberta por vez: com indicações abertas, abrir escrutínio é recusado com o texto para a mesa.
@@ -85,16 +121,38 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   expect(((await blocked.json()) as { message: string }).message).toBe("Há indicações abertas nesta eleição");
 
   for (const n of ["Ana", "Bia", "Caio"]) {
-    const res = await voter(code.get(n)!, "/indicar", { officeId: office.id, nominees: [idOf.get("Bia")!, idOf.get("Caio")!, idOf.get("Davi")!] });
+    const res = await voter(code.get(n)!, "/indicar", {
+      officeId: office.id,
+      nominees: [idOf.get("Bia")!, idOf.get("Caio")!, idOf.get("Davi")!],
+    });
     expect(res.status).toBe(200);
   }
   // Mais nomes que o limite (3) e indicação repetida são recusados.
-  expect(((await (await voter(code.get("Davi")!, "/indicar", { officeId: office.id, nominees: v.slice(0, 4).map((x) => x.id) })).json()) as { error: string }).error).toBe("vote_limit");
-  expect(((await (await voter(code.get("Ana")!, "/indicar", { officeId: office.id, nominees: [idOf.get("Eva")!] })).json()) as { error: string }).error).toBe("vote_duplicate");
+  expect(
+    (
+      (await (
+        await voter(code.get("Davi")!, "/indicar", { officeId: office.id, nominees: v.slice(0, 4).map((x) => x.id) })
+      ).json()) as { error: string }
+    ).error,
+  ).toBe("vote_limit");
+  expect(
+    (
+      (await (
+        await voter(code.get("Ana")!, "/indicar", { officeId: office.id, nominees: [idOf.get("Eva")!] })
+      ).json()) as { error: string }
+    ).error,
+  ).toBe("vote_duplicate");
 
   expect((await post(`${base()}/${id}/offices/${office.id}/nominations/close`)).status).toBe(200);
   for (const n of ["Bia", "Caio", "Davi"]) {
-    expect((await f.request(`${base()}/${id}/offices/${office.id}/candidacies/${idOf.get(n)}`, president, { method: "PUT", body: { status: "accepted" } })).status).toBe(200);
+    expect(
+      (
+        await f.request(`${base()}/${id}/offices/${office.id}/candidacies/${idOf.get(n)}`, president, {
+          method: "PUT",
+          body: { status: "accepted" },
+        })
+      ).status,
+    ).toBe(200);
   }
 
   async function runRound(choices: Record<string, string | null>) {
@@ -102,7 +160,9 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
     const s = await state(id);
     const roundId = s.stage!.roundId!;
     for (const [n, choice] of Object.entries(choices)) {
-      expect((await voter(code.get(n)!, "/votar", { roundId, option: choice ? idOf.get(choice)! : "blank" })).status).toBe(200);
+      expect(
+        (await voter(code.get(n)!, "/votar", { roundId, option: choice ? idOf.get(choice)! : "blank" })).status,
+      ).toBe(200);
     }
     // Escrutínio aberto: só quantos votaram, nunca a contagem.
     const open = (await state(id)).offices[0]!.rounds.at(-1)!;
@@ -115,7 +175,13 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   // 1º: Bia 2, Caio 2, Davi 1 → ninguém com maioria absoluta (3 de 5).
   let r = await runRound({ Ana: "Bia", Bia: "Bia", Caio: "Caio", Davi: "Caio", Eva: "Davi" });
   expect(r.result).toMatchObject({ total: 5, elected: null });
-  expect(((await (await post(`${base()}/${id}/offices/${office.id}/elect`, { voterId: idOf.get("Bia") })).json()) as { message: string }).message).toContain("não venceu");
+  expect(
+    (
+      (await (await post(`${base()}/${id}/offices/${office.id}/elect`, { voterId: idOf.get("Bia") })).json()) as {
+        message: string;
+      }
+    ).message,
+  ).toContain("não venceu");
   // 2º: mesmo placar, com branco.
   r = await runRound({ Ana: "Bia", Bia: "Bia", Caio: "Caio", Davi: "Caio", Eva: null });
   expect(r.result?.elected).toBeNull();
@@ -123,7 +189,8 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(200);
   const third = (await state(id)).offices[0]!.rounds.at(-1)!;
   expect((await voter(code.get("Ana")!, "/votar", { roundId: third.id, option: idOf.get("Davi")! })).status).toBe(409);
-  for (const n of ["Ana", "Bia", "Caio"]) await voter(code.get(n)!, "/votar", { roundId: third.id, option: idOf.get("Bia")! });
+  for (const n of ["Ana", "Bia", "Caio"])
+    await voter(code.get(n)!, "/votar", { roundId: third.id, option: idOf.get("Bia")! });
   expect((await post(`${base()}/${id}/rounds/${third.id}/close`)).status).toBe(200);
   expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(409);
 
@@ -131,10 +198,15 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   const done = await state(id);
   expect(done.offices[0]!.elected?.name).toBe("Bia");
   // Quem participou não sai da lista.
-  expect((await f.request(`${base()}/${id}/voters/${idOf.get("Bia")}`, president, { method: "DELETE" })).status).toBe(409);
+  expect((await f.request(`${base()}/${id}/voters/${idOf.get("Bia")}`, president, { method: "DELETE" })).status).toBe(
+    409,
+  );
   // Vice-presidente sem indicação: a Bia, eleita, não concorre.
   const vice = done.offices[1]!;
-  await f.request(`${base()}/${id}/offices/${vice.id}`, president, { method: "PATCH", body: { name: vice.name, rule: "simple", maxNominations: 0 } });
+  await f.request(`${base()}/${id}/offices/${vice.id}`, president, {
+    method: "PATCH",
+    body: { name: vice.name, rule: "simple", maxNominations: 0 },
+  });
   expect((await post(`${base()}/${id}/offices/${vice.id}/rounds`)).status).toBe(200);
   const cands = (await state(id)).offices[1]!.rounds[0];
   expect(cands).toBeDefined();
@@ -155,7 +227,10 @@ test("2nd-round winner who declines cannot be confirmed; 3rd round goes to the n
   for (const x of v) await enter(x.code);
   const idOf = new Map(v.map((x) => [x.name, x.id]));
   const office = (await state(id)).offices[0]!;
-  await f.request(`${base()}/${id}/offices/${office.id}`, president, { method: "PATCH", body: { name: office.name, rule: "absolute", maxNominations: 0 } });
+  await f.request(`${base()}/${id}/offices/${office.id}`, president, {
+    method: "PATCH",
+    body: { name: office.name, rule: "absolute", maxNominations: 0 },
+  });
   async function round(choices: string[]) {
     expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(200);
     const roundId = (await state(id)).stage!.roundId!;
@@ -165,8 +240,17 @@ test("2nd-round winner who declines cannot be confirmed; 3rd round goes to the n
   await round(["Ana", "Ana", "Bia", "Caio", "Davi"]);
   // 2º: Ana 3 (maioria), Bia 1, Caio 1 → Ana declina.
   await round(["Ana", "Ana", "Ana", "Bia", "Caio"]);
-  await f.request(`${base()}/${id}/offices/${office.id}/candidacies/${idOf.get("Ana")}`, president, { method: "PUT", body: { status: "declined" } });
-  expect(((await (await post(`${base()}/${id}/offices/${office.id}/elect`, { voterId: idOf.get("Ana") })).json()) as { message: string }).message).toContain("declinou");
+  await f.request(`${base()}/${id}/offices/${office.id}/candidacies/${idOf.get("Ana")}`, president, {
+    method: "PUT",
+    body: { status: "declined" },
+  });
+  expect(
+    (
+      (await (await post(`${base()}/${id}/offices/${office.id}/elect`, { voterId: idOf.get("Ana") })).json()) as {
+        message: string;
+      }
+    ).message,
+  ).toContain("declinou");
   expect((await post(`${base()}/${id}/offices/${office.id}/rounds`)).status).toBe(200);
   const ballot = (await (await voter(v[0]!.code)).json()) as { stage: { candidates: { name: string }[] } };
   expect(ballot.stage.candidates.map((c) => c.name)).toEqual(["Bia", "Caio"]);
@@ -192,7 +276,10 @@ test("concurrent double vote and double nomination from the same voter record on
     voter(v[0]!.code, "/indicar", { officeId: office.id, nominees: [v[3]!.id, v[4]!.id] }),
   ]);
   expect([a.status, b.status].sort()).toEqual([200, 409]);
-  const noms = await db.select().from(schema.electionNominations).where(eq(schema.electionNominations.officeId, office.id));
+  const noms = await db
+    .select()
+    .from(schema.electionNominations)
+    .where(eq(schema.electionNominations.officeId, office.id));
   expect(noms.length).toBe(2);
 
   await post(`${base()}/${id}/offices/${office.id}/nominations/close`);
@@ -203,7 +290,10 @@ test("concurrent double vote and double nomination from the same voter record on
   expect(votes.map((r) => r.status).sort()).toEqual([200, 409, 409]);
 
   // Fechar enquanto chegam votos: todo voto aceito entra na apuração (o fechamento confere votos = comparecimentos).
-  const [, ...late] = await Promise.all([post(`${base()}/${id}/rounds/${roundId}/close`), ...v.slice(1).map((x) => voter(x.code, "/votar", { roundId, option: "blank" }))]);
+  const [, ...late] = await Promise.all([
+    post(`${base()}/${id}/rounds/${roundId}/close`),
+    ...v.slice(1).map((x) => voter(x.code, "/votar", { roundId, option: "blank" })),
+  ]);
   const closed = (await state(id)).offices[0]!.rounds[0]!;
   expect(closed.result!.total).toBe(1 + late.filter((r) => r.status === 200).length);
   expect(closed.voted).toBe(closed.result!.total);
@@ -228,7 +318,10 @@ test("elected people go to next year's board only when they have access and the 
   const [presidentOffice, viceOffice] = (await state(id)).offices;
   async function elect(officeId: string, name: string) {
     const officeName = (await state(id)).offices.find((o) => o.id === officeId)!.name;
-    await f.request(`${base()}/${id}/offices/${officeId}`, president, { method: "PATCH", body: { name: officeName, rule: "simple", maxNominations: 0 } });
+    await f.request(`${base()}/${id}/offices/${officeId}`, president, {
+      method: "PATCH",
+      body: { name: officeName, rule: "simple", maxNominations: 0 },
+    });
     await post(`${base()}/${id}/offices/${officeId}/rounds`);
     const roundId = (await state(id)).stage!.roundId!;
     const target = v.find((x) => x.name === name)!;
@@ -240,16 +333,27 @@ test("elected people go to next year's board only when they have access and the 
   await elect(viceOffice!.id, "Davi");
 
   // Caio ganha acesso; Davi não.
-  const caio = await db.select().from(schema.electionVoters).where(eq(schema.electionVoters.id, v.find((x) => x.name === "Caio")!.id));
+  const caio = await db
+    .select()
+    .from(schema.electionVoters)
+    .where(eq(schema.electionVoters.id, v.find((x) => x.name === "Caio")!.id));
   const userId = await f.user(otherOrg, "treasurer");
   await db.update(schema.people).set({ userId }).where(eq(schema.people.id, caio[0]!.personId!));
 
   const year = new Date().getFullYear() + 1;
-  const preview = (await (await f.request(`${base()}/${id}/board?year=${year}`, president)).json()) as { name: string; status: string }[];
-  expect(preview.map((p) => [p.name, p.status])).toEqual([["Caio", "ok"], ["Davi", "no_access"]]);
+  const preview = (await (await f.request(`${base()}/${id}/board?year=${year}`, president)).json()) as {
+    name: string;
+    status: string;
+  }[];
+  expect(preview.map((p) => [p.name, p.status])).toEqual([
+    ["Caio", "ok"],
+    ["Davi", "no_access"],
+  ]);
   const res = await post(`${base()}/${id}/board`, { year });
   expect(((await res.json()) as { added: number }).added).toBe(1);
-  const again = (await (await f.request(`${base()}/${id}/board?year=${year}`, president)).json()) as { status: string }[];
+  const again = (await (await f.request(`${base()}/${id}/board?year=${year}`, president)).json()) as {
+    status: string;
+  }[];
   expect(again[0]!.status).toBe("already_in_board");
   await db.update(schema.people).set({ userId: null }).where(eq(schema.people.id, caio[0]!.personId!));
   await db.delete(schema.mandates).where(eq(schema.mandates.userId, userId));
@@ -277,13 +381,18 @@ test("the Mesa follows the Cargo workflow: no inclusion while nominating, no Ace
   await f.request(at, president, { method: "PATCH", body: { name: office.name, rule: "absolute", maxNominations: 1 } });
 
   expect((await post(`${at}/nominations/open`)).status).toBe(200);
-  expect(await message(await post(`${at}/candidates`, { voterId: idOf.get("Ana") }))).toBe("Encerre as indicações antes");
+  expect(await message(await post(`${at}/candidates`, { voterId: idOf.get("Ana") }))).toBe(
+    "Encerre as indicações antes",
+  );
   expect((await post(`${at}/nominations/close`)).status).toBe(200);
   expect((await post(`${at}/candidates`, { voterId: idOf.get("Ana") })).status).toBe(200);
 
   expect((await post(`${at}/rounds`)).status).toBe(200);
   const roundId = (await state(id)).stage!.roundId!;
-  const aceite = await f.request(`${at}/candidacies/${idOf.get("Ana")}`, president, { method: "PUT", body: { status: "declined" } });
+  const aceite = await f.request(`${at}/candidacies/${idOf.get("Ana")}`, president, {
+    method: "PUT",
+    body: { status: "declined" },
+  });
   expect(await message(aceite)).toBe("Feche o escrutínio antes");
   for (const x of v) await voter(x.code, "/votar", { roundId, option: idOf.get("Ana")! });
   await post(`${base()}/${id}/rounds/${roundId}/close`);

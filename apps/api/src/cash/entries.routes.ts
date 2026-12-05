@@ -1,10 +1,10 @@
-import { entrySchema, splitSchema, transferSchema } from "@sm/shared";
 import { zValidator } from "@hono/zod-validator";
+import { entrySchema, splitSchema, transferSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
+import type { TenantEnv } from "../platform/tenancy";
 import { cashYear } from "./cash-book";
 import { withEntries } from "./entries";
-import type { TenantEnv } from "../platform/tenancy";
 
 const idParam = z.object({ id: z.uuid() });
 const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });

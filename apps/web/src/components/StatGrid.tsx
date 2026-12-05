@@ -1,10 +1,14 @@
 import { Info } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 /** Números de resumo lado a lado no desktop e empilhados no celular. */
 export function StatGrid({ children }: { children: ReactNode }) {
   // overflow-visible: o daisyUI põe rolagem no stats, que cortaria a dica dos números.
-  return <dl className="stats stats-vertical w-full overflow-visible border border-base-300 bg-base-100 lg:stats-horizontal">{children}</dl>;
+  return (
+    <dl className="stats stats-vertical w-full overflow-visible border border-base-300 bg-base-100 lg:stats-horizontal">
+      {children}
+    </dl>
+  );
 }
 
 export function Stat(props: { label: ReactNode; value: ReactNode; tone?: string; note?: ReactNode; tip?: string }) {
