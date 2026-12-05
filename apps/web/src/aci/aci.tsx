@@ -18,6 +18,7 @@ export function AciPage() {
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
   // Trocar o ano no topo volta a data de referência para o padrão do ano.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o ano é o gatilho, não um valor lido no efeito.
   useEffect(() => setDate(null), [year]);
   const [basis, setBasis] = useState<DuesBasis>("contributors");
   const [accountId, setAccountId] = useState("");

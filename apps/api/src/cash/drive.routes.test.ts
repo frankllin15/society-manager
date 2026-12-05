@@ -40,7 +40,10 @@ beforeAll(async () => {
     const id = url.match(/files\/([^?]+)/)?.[1];
     if (method === "POST") return Response.json({ id: "folder-1" });
     if (!id || !driveFiles.has(id)) return new Response("not found", { status: 404 });
-    if (method === "DELETE") return driveFiles.delete(id), new Response(null, { status: 204 });
+    if (method === "DELETE") {
+      driveFiles.delete(id);
+      return new Response(null, { status: 204 });
+    }
     return new Response(new Blob([driveFiles.get(id)! as Uint8Array<ArrayBuffer>]));
   }) as typeof fetch;
 

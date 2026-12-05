@@ -57,6 +57,7 @@ export function PeoplePage() {
 
       <div className="grid gap-4">
         {/* Botões em vez de lista suspensa: as opções ficam à vista. Quebram linha no celular. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões de alternância; fieldset mudaria o layout. */}
         <div role="group" aria-labelledby="people-filter-label" className="flex flex-wrap items-center gap-2">
           <span id="people-filter-label" className="text-sm font-semibold">Mostrar</span>
           {(Object.entries(filterLabels) as [Filter, string][]).map(([value, label]) => (

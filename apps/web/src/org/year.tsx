@@ -44,6 +44,7 @@ export function YearPage() {
   });
 
   const saved = years.data?.find((y) => y.year === year);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: trocar de ano limpa o formulário mesmo quando nenhum dos dois anos está salvo.
   useEffect(() => {
     setForm(
       saved

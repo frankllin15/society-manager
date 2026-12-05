@@ -74,6 +74,7 @@ export function ReportPage() {
   const { year } = useOrgYear();
   const [date, setDate] = useState<string | null>(null);
   // Trocar o ano no topo volta a data de corte para o padrão do ano.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o ano é o gatilho, não um valor lido no efeito.
   useEffect(() => setDate(null), [year]);
   const [showDetail, setShowDetail] = useState(false);
   const [texts, setTexts] = useState({ goals: "", closing: "" });

@@ -138,6 +138,7 @@ export function QuickCashPage() {
   return shell(
     <form onSubmit={submit} className="card card-border bg-base-100">
       <div className="card-body gap-4">
+        {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões de alternância; fieldset mudaria o layout. */}
         <div role="group" aria-label="Tipo de lançamento" className="grid grid-cols-2 gap-2">
           <button type="button" aria-pressed={direction === "in"} className={`btn-lg ${direction === "in" ? "btn-success" : "bg-base-100"}`} onClick={() => choose("in")}>
             <ArrowDownLeft aria-hidden className="size-5" /> Entrada

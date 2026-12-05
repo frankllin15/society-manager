@@ -53,6 +53,7 @@ export function ActivitiesPage() {
       <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <span id="view-label" className="text-sm font-semibold">Ver como</span>
+        {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões de alternância; fieldset mudaria o layout. */}
         <div role="group" aria-labelledby="view-label" className="join">
           <button type="button" aria-pressed={view === "list"} className={`join-item ${view === "list" ? "btn-neutral" : "bg-base-100"}`} onClick={() => setView("list")}>Lista</button>
           <button type="button" aria-pressed={view === "month"} className={`join-item ${view === "month" ? "btn-neutral" : "bg-base-100"}`} onClick={() => setView("month")}>Mês</button>
@@ -135,8 +136,10 @@ function MonthGrid({ orgId, year, month, activities }: { orgId: string; year: nu
       </thead>
       <tbody>
         {weeks.map((week, w) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a posição na grade do calendário é a identidade da célula.
           <tr key={w}>
             {week.map((day, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a posição na grade do calendário é a identidade da célula.
               <td key={i} className={`h-24 border border-base-300 p-1 align-top ${day && iso(day) === now ? "bg-warning/15" : ""}`}>
                 {day && (
                   <>

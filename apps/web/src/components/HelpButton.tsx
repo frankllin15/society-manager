@@ -46,6 +46,7 @@ export function HelpButton() {
         </div>
         {/* Clique fora fecha. Sem type de propósito: não casa com button[type=submit]. */}
         <form method="dialog" className="modal-backdrop">
+          {/* biome-ignore lint/a11y/useButtonType: sem type de propósito, para não casar com button[type=submit]. */}
           <button data-bare>Fechar</button>
         </form>
       </dialog>

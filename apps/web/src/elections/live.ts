@@ -13,7 +13,10 @@ const mutedRetryMs = 5 * 60_000;
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const t = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
+    signal.addEventListener("abort", () => {
+      clearTimeout(t);
+      resolve();
+    }, { once: true });
   });
 
 /**
@@ -82,6 +85,7 @@ export function useLiveInvalidate(url: string, queryKey: QueryKey, fallbackMs: n
             watchdog = setTimeout(drop, silenceMs);
             buf += value;
             let end: number;
+            // biome-ignore lint/suspicious/noAssignInExpressions: lê cada evento completo do buffer.
             while ((end = buf.indexOf("\n\n")) >= 0) {
               const event = /^event: (\w+)$/m.exec(buf.slice(0, end))?.[1];
               buf = buf.slice(end + 2);

@@ -10,6 +10,7 @@ import { storageKey } from "./storage";
 // Comprovantes dos Lançamentos: arquivo guardado (neste computador ou no Drive) ou link para outro lugar.
 
 // Nome só para exibição e download: tira caminhos e caracteres de controle.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: tira caracteres de controle do nome do arquivo.
 const safeName = (name: string) => name.replace(/[\/\x00-\x1f"]/g, "_").slice(-120) || "comprovante";
 
 async function assertEntry(orgId: string, id: string) {
