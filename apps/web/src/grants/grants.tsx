@@ -5,7 +5,7 @@ import { Pencil, PiggyBank, Trash2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { api, ok } from "../app/api";
 import { useOrgYear } from "../app/org-year";
-import { useGrants } from "../app/queries";
+import { useActivities, useGrants } from "../app/queries";
 import { useAction } from "../app/use-action";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
@@ -96,6 +96,9 @@ export function GrantsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const grants = useGrants(orgId, year);
+  // A verba custeia a atividade pelos lançamentos que levam as duas: o nome da atividade aparece em cada um.
+  const activities = useActivities(orgId, year);
+  const activityName = new Map((activities.data ?? []).map((a) => [a.id, a.title]));
   const onError = (e: Error) => setError(e.message);
   const act = useAction(setError);
 
@@ -221,7 +224,14 @@ export function GrantsPage() {
                               {g.entries.map((t) => (
                                 <li key={t.id} className="flex gap-3 border-b border-base-300 py-1 last:border-b-0">
                                   <span className="w-24 shrink-0 text-base-content/70">{formatDate(t.date)}</span>
-                                  <span className="flex-1">{t.description}</span>
+                                  <span className="flex-1">
+                                    {t.description}
+                                    {t.activityId && activityName.get(t.activityId) && (
+                                      <span className="badge badge-ghost badge-sm ml-2">
+                                        {activityName.get(t.activityId)}
+                                      </span>
+                                    )}
+                                  </span>
                                   <span className="tabular-nums">
                                     {t.direction === "in" ? "+" : "−"}
                                     {formatBRL(t.amount)}

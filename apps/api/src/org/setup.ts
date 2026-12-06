@@ -1,5 +1,5 @@
 import { schema } from "@sm/db";
-import type { OrgSetupInput } from "@sm/shared";
+import { type OrgSetupInput, thisYear } from "@sm/shared";
 import { eq, sql } from "drizzle-orm";
 import { setPassword } from "../platform/auth";
 import { db } from "../platform/db";
@@ -47,7 +47,7 @@ export async function createOrganization(input: OrgSetupInput) {
       .returning();
     const [mandate] = await tx
       .insert(schema.mandates)
-      .values({ organizationId: org!.id, userId, role: "president", year: new Date().getFullYear() })
+      .values({ organizationId: org!.id, userId, role: "president", year: thisYear() })
       .returning();
     // A Sociedade nasce nesta transação: o Histórico começa nela, em nome de quem a abriu.
     const { audit } = scoped(tx, { orgId: org!.id, userId });

@@ -17,6 +17,11 @@ export const activitySchema = z
     title: z.string().trim().min(3, "Dê um nome para a atividade").max(120),
     startDate: isoDate,
     endDate: isoDate.nullable().optional(),
+    startTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido (ex.: 19:30)")
+      .nullable()
+      .optional(),
     location: optionalLongText(120),
     emphasis: optionalLongText(120),
     partners: optionalLongText(200),
@@ -35,3 +40,11 @@ export const attendanceSchema = z.object({
   guestsCount: z.number().int().min(0, "Não pode ser negativo").max(10_000),
 });
 export type AttendanceInput = z.infer<typeof attendanceSchema>;
+
+/** Encontros da atividade recorrente: quantos estavam presentes em cada dia. Substitui a lista inteira. */
+export const meetingsSchema = z.object({
+  meetings: z
+    .array(z.object({ date: isoDate, attendees: z.number().int().min(0, "Não pode ser negativo").max(10_000) }))
+    .max(400),
+});
+export type MeetingsInput = z.infer<typeof meetingsSchema>;

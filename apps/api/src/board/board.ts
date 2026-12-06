@@ -1,7 +1,7 @@
 import { schema } from "@sm/db";
 import { type BoardMemberInput, isBoardYear, type MandateRole, today } from "@sm/shared";
-import { and, asc, eq, sql } from "drizzle-orm";
-import { db } from "../platform/db";
+import { and, asc, eq, isNull, notInArray, or, sql } from "drizzle-orm";
+import { db, type Tx } from "../platform/db";
 import { type Actor, lockOrganization, type OrgWrite, orgWrite } from "../platform/org-write";
 import { isNoEmail } from "../platform/passwords";
 import { refuse } from "../platform/refusal";
@@ -18,41 +18,43 @@ export async function boardOfYear(orgId: string, year: number) {
       role: schema.mandates.role,
       year: schema.mandates.year,
       userId: schema.mandates.userId,
+      personId: schema.mandates.personId,
       email: schema.authUsers.email,
       name: schema.authUsers.name,
       username: schema.authUsers.username,
-      // Nome do cadastro da sociedade, quando a conta está ligada a uma pessoa.
+      // Nome do cadastro da sociedade: o da pessoa do mandato ou o da pessoa ligada à conta.
       personName: schema.people.fullName,
     })
     .from(schema.mandates)
-    .innerJoin(schema.authUsers, eq(schema.authUsers.id, schema.mandates.userId))
+    .leftJoin(schema.authUsers, eq(schema.authUsers.id, schema.mandates.userId))
     .leftJoin(
       schema.people,
       and(
-        eq(schema.people.userId, schema.mandates.userId),
         eq(schema.people.organizationId, schema.mandates.organizationId),
+        or(eq(schema.people.id, schema.mandates.personId), eq(schema.people.userId, schema.mandates.userId)),
       ),
     )
     .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)))
     .orderBy(asc(schema.mandates.role));
-  return rows.map((r) => ({ ...r, email: isNoEmail(r.email) ? null : r.email }));
+  return rows.map((r) => ({ ...r, email: r.email && !isNoEmail(r.email) ? r.email : null }));
 }
 
-/** Inclui na Diretoria a pessoa do cadastro (que já tem acesso) ou um e-mail (ganha o usuário agora). */
+/** Inclui na Diretoria a pessoa do cadastro (com ou sem acesso) ou um e-mail (ganha o usuário agora). */
 export async function addToBoard(actor: Actor, { personId, email, role, year }: BoardMemberInput) {
   if (!allowedYear(year)) throw refuse("invalid_year", 400);
   return orgWrite(actor, async (w) => {
     const { tx, orgId } = w;
     let user: typeof schema.authUsers.$inferSelect | undefined;
+    let person: typeof schema.people.$inferSelect | undefined;
     if (personId) {
-      // Pessoa do cadastro: precisa ter o acesso gerado na ficha dela.
-      const [person] = await tx
+      // Pessoa do cadastro: sem acesso, ocupa o cargo e entra no sistema quando o acesso for gerado na ficha.
+      [person] = await tx
         .select()
         .from(schema.people)
         .where(and(eq(schema.people.organizationId, orgId), eq(schema.people.id, personId)));
       if (!person) throw refuse("not_found", 404);
-      if (!person.userId) throw refuse("person_without_access", 409);
-      [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.id, person.userId));
+      if (person.userId)
+        [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.id, person.userId));
     } else {
       // Quem ainda não entrou no sistema ganha o usuário agora; o login por link encontra pelo e-mail.
       // O e-mail chega em minúsculas; a conta pode ter sido criada com maiúsculas.
@@ -61,9 +63,8 @@ export async function addToBoard(actor: Actor, { personId, email, role, year }: 
         await tx.insert(schema.authUsers).values({ id: crypto.randomUUID(), name: email!, email: email! }).returning()
       )[0]!;
     }
-    if (!user) throw refuse("not_found", 404);
 
-    const mandate = await addMandate(w, { user, role, year });
+    const mandate = await addMandate(w, { user, person, role, year });
     const [org] = await tx
       .select({ name: schema.organizations.name })
       .from(schema.organizations)
@@ -75,7 +76,17 @@ export async function addToBoard(actor: Actor, { personId, email, role, year }: 
 /** Inclui o mandato com registro no Histórico, na transação de quem chama (incluir na Diretoria, lançar os eleitos). */
 export async function addMandate(
   { tx, orgId, audit }: OrgWrite,
-  { user, role, year }: { user: { id: string; email: string }; role: MandateRole; year: number },
+  {
+    user,
+    person,
+    role,
+    year,
+  }: {
+    user?: { id: string; email: string };
+    person?: { id: string; fullName: string };
+    role: MandateRole;
+    year: number;
+  },
 ) {
   // Trava a Diretoria: dois cliques ao mesmo tempo não criam dois presidentes.
   await lockOrganization(tx, orgId);
@@ -83,14 +94,45 @@ export async function addMandate(
     .select()
     .from(schema.mandates)
     .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)));
-  if (board.some((m) => m.userId === user.id)) throw refuse("already_in_board", 409);
+  if (board.some((m) => (user && m.userId === user.id) || (person && m.personId === person.id)))
+    throw refuse("already_in_board", 409);
   if (board.some((m) => m.role === role)) throw refuse("role_taken", 409);
   const [created] = await tx
     .insert(schema.mandates)
-    .values({ organizationId: orgId, userId: user.id, role, year })
+    .values({ organizationId: orgId, userId: user?.id ?? null, personId: person?.id ?? null, role, year })
     .returning();
-  await audit({ entity: "mandate", entityId: created!.id, action: "create", after: { ...created, email: user.email } });
+  await audit({
+    entity: "mandate",
+    entityId: created!.id,
+    action: "create",
+    after: { ...created, name: person?.fullName ?? user?.email },
+  });
   return created!;
+}
+
+/** Gerar o acesso de quem já tem cargo sem login: os mandatos da pessoa passam a dar acesso. */
+export async function linkMandates(tx: Tx, orgId: string, personId: string, userId: string) {
+  // Ano em que a conta já tem cargo (ex.: incluída pelo e-mail) fica como está: um cargo por pessoa no ano.
+  const taken = await tx
+    .select({ year: schema.mandates.year })
+    .from(schema.mandates)
+    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.userId, userId)));
+  await tx
+    .update(schema.mandates)
+    .set({ userId })
+    .where(
+      and(
+        eq(schema.mandates.organizationId, orgId),
+        eq(schema.mandates.personId, personId),
+        isNull(schema.mandates.userId),
+        taken.length
+          ? notInArray(
+              schema.mandates.year,
+              taken.map((t) => t.year),
+            )
+          : undefined,
+      ),
+    );
 }
 
 export async function removeFromBoard(actor: Actor & { mandate: { id: string } }, id: string) {

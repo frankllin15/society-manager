@@ -1,5 +1,13 @@
-import { describe, expect, test } from "bun:test";
-import { membershipChange, membershipLeave, membershipOn, membershipStatus, openMembership } from "./membership";
+import { describe, expect, setSystemTime, test } from "bun:test";
+import {
+  membershipChange,
+  membershipLeave,
+  membershipOn,
+  membershipStatus,
+  openMembership,
+  thisYear,
+  today,
+} from "./membership";
 
 const history = [
   { id: "a", enrolledAt: "2023-02-25", leftAt: "2025-11-01" },
@@ -74,4 +82,14 @@ describe("membershipStatus", () => {
     ).toBe("former");
     expect(membershipStatus([], today).kind).toBe("non_member");
   });
+});
+
+test("today and this year follow Brasília, whatever the server time zone", () => {
+  // 02h30 UTC do dia 1º é 23h30 do dia 31 em Brasília: ainda o ano velho.
+  setSystemTime(new Date("2027-01-01T02:30:00Z"));
+  expect(today()).toBe("2026-12-31");
+  expect(thisYear()).toBe(2026);
+  setSystemTime(new Date("2027-01-01T03:00:00Z"));
+  expect(today()).toBe("2027-01-01");
+  setSystemTime();
 });

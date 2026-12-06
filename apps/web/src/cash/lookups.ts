@@ -6,6 +6,7 @@ const withNone = (options: Option[]) => [{ value: "", label: "—" }, ...options
 /** Contas, pessoas, atividades e verbas do ano, como opções de lista e nomes por id: o que um Lançamento pode apontar. */
 export function useCashLookups(orgId: string, year: number) {
   const accounts = useAccounts(orgId);
+  const allAccounts = useAccounts(orgId, true);
   const people = usePeople(orgId);
   const activities = useActivities(orgId, year);
   const grants = useGrants(orgId, year);
@@ -23,7 +24,7 @@ export function useCashLookups(orgId: string, year: number) {
     personOptions,
     activityOptions,
     grantOptions,
-    accountName: names(accountOptions),
+    accountName: names((allAccounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))),
     personName: names(personOptions),
     activityName: names(activityOptions),
     grantName: names(grantOptions),

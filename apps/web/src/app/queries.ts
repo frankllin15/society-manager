@@ -9,10 +9,12 @@ export const usePeople = (orgId: string) =>
     queryFn: () => ok(api.orgs[":orgId"].people.$get({ param: { orgId } })),
   });
 
-export const useAccounts = (orgId: string) =>
+/** As Contas em uso; com `all`, também as desativadas (para nomes de lançamentos antigos e a tela de Contas). */
+export const useAccounts = (orgId: string, all = false) =>
   useQuery({
     queryKey: ["orgs", orgId, "accounts"],
     queryFn: () => ok(api.orgs[":orgId"].accounts.$get({ param: { orgId } })),
+    select: all ? undefined : (rows) => rows.filter((a) => !a.archivedAt),
   });
 
 const byYear = (year: number) => ({ query: { year: String(year) } });

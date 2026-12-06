@@ -6,15 +6,17 @@ import {
   type ElectionOfficeInput,
   type ElectionUpdateInput,
   type ElectionVoterUpdateInput,
+  electedRoles,
   electProblem,
   formatDate,
   includeProblem,
-  mandateRoles,
+  type mandateRoles,
   plural,
   roleLabels,
 } from "@sm/shared";
 import { and, asc, count, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { addMandate, allowedYear } from "../board/board";
+import { feeOverview } from "../fees/fees";
 import { roll } from "../people/roll";
 import { db, type Tx } from "../platform/db";
 import { type Actor, lockOrganization, type OrgWrite, orgWrite } from "../platform/org-write";
@@ -227,7 +229,7 @@ export async function createElection(actor: Actor, { name, referenceDate, copyFr
         .from(schema.electionOffices)
         .where(eq(schema.electionOffices.electionId, base.id));
     } else {
-      offices = mandateRoles.map((role, i) => ({
+      offices = electedRoles.map((role, i) => ({
         name: roleLabels[role],
         position: i + 1,
         rule: "absolute" as const,
@@ -317,27 +319,41 @@ export async function electionEvents(orgId: string, id: string) {
 /** Lista com código e situação, mais as pessoas do cadastro que podem ser incluídas. */
 export async function electionVoters(orgId: string, id: string) {
   const e = await electionOf(db, orgId, id);
-  const [voters, people, active, part] = await Promise.all([
+  const year = Number(e.referenceDate.slice(0, 4));
+  const [voters, people, rol, part, fees] = await Promise.all([
     db
       .select()
       .from(schema.electionVoters)
       .where(eq(schema.electionVoters.electionId, e.id))
       .orderBy(asc(schema.electionVoters.name)),
     db
-      .select({ id: schema.people.id, fullName: schema.people.fullName, phone: schema.people.phone })
+      .select({
+        id: schema.people.id,
+        fullName: schema.people.fullName,
+        phone: schema.people.phone,
+        birthDate: schema.people.birthDate,
+      })
       .from(schema.people)
       .where(eq(schema.people.organizationId, orgId))
       .orderBy(asc(schema.people.fullName)),
-    roll(orgId).then((r) => r.activeOn(e.referenceDate)),
+    roll(orgId),
     participants(db, e.id),
+    // Contribuição no ano até a data de referência: ajuda a Mesa quando o estatuto exige estar em dia.
+    feeOverview(orgId, year, Number(e.referenceDate.slice(5, 7))),
   ]);
+  const feesOf = new Map(fees.rows.map((r) => [r.personId, r.engagement]));
+  const active = rol.activeOn(e.referenceDate);
   const listed = new Set(voters.map((v) => v.personId));
-  const phoneOf = new Map(people.map((p) => [p.id, p.phone]));
+  const personOf = new Map(people.map((p) => [p.id, p]));
   return {
     voters: voters.map(({ organizationId: _o, electionId: _e, ...v }) => ({
       ...v,
-      phone: v.personId ? (phoneOf.get(v.personId) ?? null) : null,
+      phone: v.personId ? (personOf.get(v.personId)?.phone ?? null) : null,
+      // Ajuda a Mesa no desempate: idade e tempo de sócio.
+      birthDate: v.personId ? (personOf.get(v.personId)?.birthDate ?? null) : null,
+      memberSince: v.personId ? rol.firstEnrolled(v.personId) : null,
       activeOnDate: !!v.personId && active.has(v.personId),
+      fees: v.personId ? (feesOf.get(v.personId) ?? null) : null,
       participated: part.has(v.id),
     })),
     others: people
@@ -562,17 +578,28 @@ export async function closeRound(actor: Actor, id: string, roundId: string) {
   });
 }
 
-export async function elect(actor: Actor, id: string, officeId: string, voterId: string) {
+export async function elect(actor: Actor, id: string, officeId: string, voterId: string, note?: string) {
   await withElection(actor, id, async ({ tx, userId }, e) => {
     const { s, o } = await officeFlow(tx, e, officeId);
     const v = await voterOf(tx, e.id, voterId);
     const problem = electProblem(o, s, v);
     if (problem) throw notice(problem);
+    // Sem vencedor pela regra, quem decide é a Mesa: o registro e o relatório dizem isso, com o critério.
+    const byMesa = o.workflow.next.kind === "elect" && !o.workflow.next.byRule;
+    const electedNote = byMesa ? note || null : null;
     await tx
       .update(schema.electionOffices)
-      .set({ electedVoterId: v.id, electedAt: new Date() })
+      .set({ electedVoterId: v.id, electedAt: new Date(), electedNote })
       .where(eq(schema.electionOffices.id, o.id));
-    await logEvent(tx, e, "voting", `${o.name}: confirmou ${v.name} como eleito(a)`, userId);
+    await logEvent(
+      tx,
+      e,
+      "voting",
+      byMesa
+        ? `${o.name}: a mesa decidiu por ${v.name}${electedNote ? ` (critério: ${electedNote})` : ""}`
+        : `${o.name}: confirmou ${v.name} como eleito(a)`,
+      userId,
+    );
   });
 }
 
@@ -690,19 +717,11 @@ export async function launchToBoard(actor: Actor, id: string, year: number) {
     // Trava a diretoria antes da prévia: o que ela mostra como "ok" é o que será lançado.
     await lockOrganization(tx, orgId);
     const ok = (await boardPreview(tx, e, year)).filter((r) => r.status === "ok");
-    const users = ok.length
-      ? await tx
-          .select()
-          .from(schema.authUsers)
-          .where(
-            inArray(
-              schema.authUsers.id,
-              ok.map((r) => r.userId!),
-            ),
-          )
-      : [];
+    const ids = ok.map((r) => r.userId).filter((u): u is string => !!u);
+    const users = ids.length ? await tx.select().from(schema.authUsers).where(inArray(schema.authUsers.id, ids)) : [];
     for (const r of ok) {
-      await addMandate(w, { user: users.find((u) => u.id === r.userId)!, role: r.role, year });
+      const user = users.find((u) => u.id === r.userId);
+      await addMandate(w, { user, person: { id: r.personId!, fullName: r.name }, role: r.role, year });
     }
     if (ok.length)
       await logEvent(

@@ -66,8 +66,14 @@ export function membershipLeave<T extends MembershipPeriod>(
   return { kind: "close", open };
 }
 
-/** Data de hoje no fuso local, no formato do banco (AAAA-MM-DD). */
+// As sociedades são do Brasil: "hoje" é o dia em Brasília, seja qual for o fuso do servidor (o Docker roda em UTC
+// e, das 21h às 24h, já estaria no dia seguinte). en-CA formata como AAAA-MM-DD.
+const brasilia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/** Data de hoje em Brasília, no formato do banco (AAAA-MM-DD). */
 export function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return brasilia.format(new Date());
 }
+
+/** Ano de hoje em Brasília: o da diretoria atual. */
+export const thisYear = () => Number(today().slice(0, 4));

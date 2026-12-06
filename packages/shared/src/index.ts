@@ -1,5 +1,6 @@
 export * from "./aci/aci";
 export * from "./activities/funding";
+export * from "./activities/recurrence";
 export * from "./activities/schemas";
 export * from "./board/schemas";
 export * from "./calendar";

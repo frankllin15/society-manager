@@ -59,27 +59,64 @@ export async function personDetail(orgId: string, id: string) {
   };
 }
 
-/** Importação em lote: tudo ou nada; quem já existe (mesmo nome, ignorando acento e maiúscula) é pulado. */
+/** Importação em lote: tudo ou nada. Quem já existe (mesmo nome, ignorando acento e maiúscula) não é duplicado:
+ *  completa só o que está em branco no cadastro e arrola quem ainda não tem vínculo (ex.: quem criou a sociedade). */
 export async function importPeople(actor: Actor, people: NewPerson[]) {
   return orgWrite(actor, async ({ tx, orgId, audit }) => {
-    const existing = await tx
-      .select({ fullName: schema.people.fullName })
-      .from(schema.people)
-      .where(eq(schema.people.organizationId, orgId));
-    const taken = new Set(existing.map((p) => nameKey(p.fullName)));
+    const existing = await tx.select().from(schema.people).where(eq(schema.people.organizationId, orgId));
+    const byKey = new Map(existing.map((p) => [nameKey(p.fullName), p]));
     const created: string[] = [];
+    const updated: string[] = [];
     const skipped: string[] = [];
     for (const { membership, ...input } of people) {
       const key = nameKey(input.fullName);
-      if (taken.has(key)) {
-        skipped.push(input.fullName);
+      const found = byKey.get(key);
+      if (found) {
+        const blanks = Object.fromEntries(
+          Object.entries(input).filter(([k, v]) => {
+            const current = found[k as keyof typeof found];
+            const blank = current === null || (Array.isArray(current) && current.length === 0);
+            return v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && !v.length) && blank;
+          }),
+        );
+        const [enrolled] = await tx
+          .select({ id: schema.memberships.id })
+          .from(schema.memberships)
+          .where(membershipsWhere(orgId, found.id));
+        const enroll = membership && !enrolled;
+        if (!Object.keys(blanks).length && !enroll) {
+          skipped.push(input.fullName);
+          continue;
+        }
+        const [after] = Object.keys(blanks).length
+          ? await tx
+              .update(schema.people)
+              .set({ ...blanks, updatedAt: new Date() })
+              .where(eq(schema.people.id, found.id))
+              .returning()
+          : [found];
+        const [m] = enroll
+          ? await tx
+              .insert(schema.memberships)
+              .values({ organizationId: orgId, personId: found.id, type: membership.type, enrolledAt: membership.date })
+              .returning()
+          : [];
+        await audit({
+          entity: "person",
+          entityId: found.id,
+          action: "update",
+          before: found,
+          after: { ...after, ...(m ? { membership: m } : {}), source: "import" },
+        });
+        byKey.set(key, after!);
+        updated.push(input.fullName);
         continue;
       }
-      taken.add(key);
       const [person] = await tx
         .insert(schema.people)
         .values({ ...input, organizationId: orgId })
         .returning();
+      byKey.set(key, person!);
       const [m] = membership
         ? await tx
             .insert(schema.memberships)
@@ -94,7 +131,7 @@ export async function importPeople(actor: Actor, people: NewPerson[]) {
       });
       created.push(input.fullName);
     }
-    return { created, skipped };
+    return { created, updated, skipped };
   });
 }
 
@@ -153,6 +190,11 @@ export async function removePerson(actor: Actor, id: string) {
       .from(schema.feeCoverages)
       .where(and(eq(schema.feeCoverages.organizationId, orgId), eq(schema.feeCoverages.personId, id)));
     if (money!.n > 0 || fees!.n > 0) throw refuse("person_has_money", 409);
+    const [board] = await tx
+      .select({ n: count() })
+      .from(schema.mandates)
+      .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.personId, id)));
+    if (board!.n > 0) throw refuse("person_in_board", 409);
 
     // O que é só desta pessoa sai junto; a ficha recebida que a criou continua, sem a ligação.
     const memberships = await tx.delete(schema.memberships).where(membershipsWhere(orgId, id)).returning();

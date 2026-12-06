@@ -14,6 +14,7 @@ export const accountSchema = z.object({
   kind: z.enum(accountKinds),
 });
 export type AccountInput = z.infer<typeof accountSchema>;
+export const accountPatchSchema = accountSchema.partial().extend({ archived: z.boolean().optional() });
 
 /** Origem do lançamento: onde ele foi criado e, por isso, onde pode ser alterado. */
 export const entryOrigins = ["manual", "transfer", "monthly_fee", "aci"] as const;
@@ -27,6 +28,7 @@ export const entryCategories = {
   council_grant: { direction: "in", label: "Verba do Conselho" },
   sale: { direction: "in", label: "Venda (camisas, etc.)" },
   interest: { direction: "in", label: "Rendimento da conta" },
+  bank_fee: { direction: "out", label: "Tarifa bancária" },
   other_in: { direction: "in", label: "Outra entrada" },
   event_expense: { direction: "out", label: "Despesa de evento" },
   purchase: { direction: "out", label: "Compra" },

@@ -152,3 +152,35 @@ test("another society cannot read it; deleting keeps the cash entries but unlink
   const [tx] = await db.select().from(schema.entries).where(eq(schema.entries.id, ids[0]!));
   expect(tx).toMatchObject({ activityId: null, deletedAt: null });
 });
+
+test("a recurring activity records how many came to each weekly meeting that already happened", async () => {
+  const res = await f.request(url(), secretary, {
+    method: "POST",
+    body: { title: "Culto jovem", startDate: "2026-01-10", startTime: "19:30", recurring: true },
+  });
+  const { id } = (await res.json()) as { id: string };
+  const put = (meetings: { date: string; attendees: number }[]) =>
+    f.request(url(`/${id}/meetings`), secretary, { method: "PUT", body: { meetings } });
+
+  // 11/01 é domingo: não é dia de encontro.
+  expect((await put([{ date: "2026-01-11", attendees: 20 }])).status).toBe(400);
+  expect(
+    (
+      await put([
+        { date: "2026-01-10", attendees: 20 },
+        { date: "2026-01-17", attendees: 25 },
+      ])
+    ).status,
+  ).toBe(200);
+  const d = (await (await f.request(url(`/${id}`), secretary)).json()) as { meetings: unknown[]; startTime: string };
+  expect(d.startTime).toBe("19:30");
+  expect(d.meetings).toEqual([
+    { date: "2026-01-10", attendees: 20 },
+    { date: "2026-01-17", attendees: 25 },
+  ]);
+  const list = (await (await f.request(url("?year=2026"), secretary)).json()) as {
+    id: string;
+    meetings: { count: number; average: number } | null;
+  }[];
+  expect(list.find((a) => a.id === id)?.meetings).toEqual({ count: 2, average: 23 });
+});

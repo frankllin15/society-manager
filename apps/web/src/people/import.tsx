@@ -130,8 +130,9 @@ export function PeopleImportPage() {
               Prévia de {parsed.fileName}
             </h2>
             <p>
-              <strong>{count("ok")}</strong> para importar · <strong>{count("exists")}</strong> já cadastradas (serão
-              puladas) · <strong>{count("error")}</strong> com erro (ficam de fora)
+              <strong>{count("ok")}</strong> para importar · <strong>{count("exists")}</strong> já cadastradas (completa
+              só o que estiver em branco e arrola quem ainda não é sócio) · <strong>{count("error")}</strong> com erro
+              (ficam de fora)
             </p>
             {parsed.ignoredColumns.length > 0 && (
               <p className="text-sm text-base-content/70">Colunas ignoradas: {parsed.ignoredColumns.join(", ")}.</p>
@@ -202,7 +203,10 @@ export function PeopleImportPage() {
               <h2 className="mt-0">Importação concluída</h2>
               <p>
                 {run.data.created.length} {run.data.created.length === 1 ? "pessoa importada" : "pessoas importadas"}
-                {run.data.skipped.length > 0 && `; ${run.data.skipped.length} já estavam cadastradas`}.
+                {run.data.updated.length > 0 && `; ${run.data.updated.length} já cadastradas foram completadas`}
+                {run.data.skipped.length > 0 &&
+                  `; ${run.data.skipped.length} já estavam cadastradas, sem nada a completar`}
+                .
               </p>
               <p>
                 Confira em{" "}

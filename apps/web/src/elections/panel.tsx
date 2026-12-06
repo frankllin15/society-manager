@@ -1,4 +1,4 @@
-import { boardYears, electionRuleLabels, pct, plural, today } from "@sm/shared";
+import { ageOn, boardYears, electionRuleLabels, formatDate, pct, plural, today } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
@@ -55,12 +55,11 @@ export function ElectionPanelPage() {
 const boardStatus = {
   ok: "pronto para lançar",
   no_person: "sem cadastro de pessoa",
-  no_access: "sem acesso: gere na ficha da pessoa",
   already_in_board: "já está na diretoria deste ano",
   role_taken: "cargo já ocupado neste ano",
 } as const;
 
-// Depois de eleger, lança os eleitos como mandatos da Diretoria (só quem tem acesso e cujo cargo está livre).
+// Depois de eleger, lança os eleitos como mandatos da Diretoria (cargo livre; quem não tem acesso entra no cargo igual).
 function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
   const years = boardYears(today());
   // A eleita costuma ser a do ano seguinte; eleição antiga cai num dos anos que a Diretoria aceita.
@@ -100,6 +99,9 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
                 <span className={`badge badge-sm ${r.status === "ok" ? "badge-success" : "badge-warning badge-soft"}`}>
                   {boardStatus[r.status]}
                 </span>
+                {r.status === "ok" && !r.userId && (
+                  <span className="text-sm text-base-content/70">sem acesso ao sistema: gere na ficha da pessoa</span>
+                )}
               </li>
             ))}
           </ul>
@@ -124,11 +126,54 @@ function BoardLaunch({ s, orgId }: { s: ElectionState; orgId: string }) {
   );
 }
 
+// Na decisão da Mesa: idade e tempo de sócio dos candidatos, os desempates mais comuns nos estatutos.
+function TieBreak({
+  orgId,
+  electionId,
+  candidates,
+}: {
+  orgId: string;
+  electionId: string;
+  candidates: { id: string; name: string }[];
+}) {
+  const voters = useQuery({
+    queryKey: [...electionKey(orgId, electionId), "voters"],
+    queryFn: async () => ok(api.orgs[":orgId"].elections[":id"].voters.$get({ param: { orgId, id: electionId } })),
+  });
+  if (!voters.data) return null;
+  const byId = new Map(voters.data.voters.map((v) => [v.id, v]));
+  return (
+    <table className="table table-sm w-auto">
+      <caption className="text-left text-sm">Para o desempate</caption>
+      <thead>
+        <tr>
+          <th scope="col">Candidato</th>
+          <th scope="col">Sócio desde</th>
+          <th scope="col">Idade</th>
+        </tr>
+      </thead>
+      <tbody>
+        {candidates.map((c) => {
+          const v = byId.get(c.id);
+          return (
+            <tr key={c.id}>
+              <td>{c.name}</td>
+              <td>{v?.memberSince ? formatDate(v.memberSince) : "—"}</td>
+              <td>{v?.birthDate ? `${ageOn(v.birthDate, today())} anos` : "—"}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 // Faixa "Agora": o único lugar com a próxima ação da mesa — abrir, encerrar ou confirmar o eleito.
 function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus?: ElectionOffice }) {
   const act = useAction();
   const { confirm } = useFeedback();
   const [pick, setPick] = useState("");
+  const [note, setNote] = useState("");
   const param = { orgId, id: s.election.id };
   const stage = s.stage;
 
@@ -162,10 +207,14 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
         }))
       )
         return;
-      act.run({
-        ok: "Eleito confirmado",
-        call: () => offices.elect.$post({ param: officeParam, json: { voterId: id } }),
-      });
+      act.run(
+        {
+          ok: "Eleito confirmado",
+          call: () =>
+            offices.elect.$post({ param: officeParam, json: { voterId: id, ...(note.trim() ? { note } : {}) } }),
+        },
+        { onSuccess: () => setNote("") },
+      );
     }
     return (
       <section aria-labelledby="now-title" className="card border-2 border-primary bg-base-100">
@@ -175,6 +224,20 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
             {office.name} · {next.title}
           </h2>
           <p className="m-0">{next.hint}</p>
+          {next.kind === "elect" && !next.byRule && (
+            <>
+              <TieBreak orgId={orgId} electionId={s.election.id} candidates={next.candidates} />
+              <label className="grid max-w-xl gap-1">
+                Critério da mesa
+                <input
+                  value={note}
+                  maxLength={200}
+                  placeholder="Ex.: mais tempo de sócio, conforme o estatuto"
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           <div className="card-actions">
             {next.kind === "nominations" && (
               <button
@@ -316,7 +379,7 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
 type Next =
   | { kind: "nominations" | "stuck"; title: string; hint: string }
   | { kind: "round"; number: number; title: string; hint: string }
-  | { kind: "elect"; candidates: { id: string; name: string }[]; title: string; hint: string };
+  | { kind: "elect"; byRule: boolean; candidates: { id: string; name: string }[]; title: string; hint: string };
 
 // O passo vem pronto da API (fluxo do Cargo); aqui só o texto para a Mesa.
 function nextAction(o: ElectionOffice): Next {
@@ -332,15 +395,17 @@ function nextAction(o: ElectionOffice): Next {
       return next.byRule
         ? {
             kind: "elect",
+            byRule: true,
             candidates: next.candidates,
             title: "confirmar o eleito",
             hint: `${next.candidates[0]!.name} venceu o ${next.round}º escrutínio. Confirme que aceitou o cargo; se declinar, marque "Declinou" no cargo, abaixo.`,
           }
         : {
             kind: "elect",
+            byRule: false,
             candidates: next.candidates,
             title: "a mesa decide",
-            hint: "Sem vencedor pela regra: a mesa escolhe entre os candidatos.",
+            hint: "Sem vencedor pela regra: a mesa escolhe entre os candidatos. Registre o critério usado (ex.: mais tempo de sócio, mais idade): ele vai para o relatório.",
           };
     case "round": {
       const { number, reason } = next;

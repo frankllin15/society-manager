@@ -21,6 +21,7 @@ type Dashboard = {
     expensesWithoutReceipt: number;
     aciConfirmed: boolean;
     nextYearParamsMissing: boolean;
+    openingMismatch: { saved: number; previousClosing: number } | null;
   };
 };
 
@@ -65,7 +66,18 @@ test("the dashboard gathers what needs attention in the year", async () => {
     expensesWithoutReceipt: 1,
     aciConfirmed: false,
     nextYearParamsMissing: false,
+    openingMismatch: null,
   });
+});
+
+test("an opening balance that is not last year's closing balance needs attention", async () => {
+  const other = await f.org("Painel saldo");
+  const treasurer = await f.user(other, "treasurer");
+  await f.yearParams(other, year - 1, { duesRateBps: 300, openingBalance: 1_000 });
+  await f.entries(other, [{ date: `${year - 1}-06-10`, category: "donation", amount: 500 }]);
+  await f.yearParams(other, year, { duesRateBps: 300, openingBalance: 0 });
+  const d = (await (await f.request(`/api/orgs/${other}/dashboard?year=${year}`, treasurer)).json()) as Dashboard;
+  expect(d.attention.openingMismatch).toEqual({ saved: 0, previousClosing: 1_500 });
 });
 
 test("numbers ignore deleted entries and start from the opening balance", async () => {

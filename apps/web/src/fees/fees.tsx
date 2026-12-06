@@ -523,6 +523,18 @@ function PaymentForm(props: { orgId: string; year: number; personId: string; gri
       >
         <input inputMode="decimal" value={amountShown} onChange={(e) => setAmountText(e.target.value)} />
       </Field>
+      {otherChosen.length > 0 && otherGrid?.fee === null && (
+        <p role="note" className="alert alert-warning alert-soft text-sm">
+          A mensalidade de {otherYear} não está cadastrada: os meses de {otherYear} ficaram fora do valor sugerido.
+          Informe o valor pago ou cadastre os parâmetros de {otherYear}.
+        </p>
+      )}
+      {suggested > 0 && parseBRL(amountShown) !== null && parseBRL(amountShown) !== suggested && (
+        <p role="note" className="alert alert-warning alert-soft text-sm">
+          O valor é diferente do sugerido ({formatBRL(suggested)}). Se for isso mesmo, pode registrar: o Caixa recebe o
+          valor informado.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="alert alert-error alert-soft">

@@ -1,7 +1,7 @@
 import { type AccountInput, accountKindLabels, accountKinds, accountSchema } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { api, ok } from "../app/api";
 import { useAccounts } from "../app/queries";
@@ -18,7 +18,7 @@ export function AccountsPage() {
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const accounts = useAccounts(orgId);
+  const accounts = useAccounts(orgId, true);
 
   const create = useMutation({
     mutationFn: async (json: AccountInput) => {
@@ -38,6 +38,14 @@ export function AccountsPage() {
       setEditing(null);
       toast("Conta renomeada.");
     },
+  });
+
+  const archive = useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
+      await ok(api.orgs[":orgId"].accounts[":id"].$patch({ param: { orgId, id }, json: { archived } }));
+    },
+    onSuccess: (_, { archived }) =>
+      toast(archived ? "Conta desativada. Ela sai das listas de lançamento." : "Conta reativada."),
   });
 
   function submit(e: FormEvent) {
@@ -94,7 +102,10 @@ export function AccountsPage() {
                             }}
                           />
                         ) : (
-                          a.name
+                          <>
+                            {a.name}
+                            {a.archivedAt && <span className="badge badge-ghost badge-sm ml-2">desativada</span>}
+                          </>
                         )}
                       </td>
                       <td>{accountKindLabels[a.kind]}</td>
@@ -104,9 +115,27 @@ export function AccountsPage() {
                             <Check aria-hidden className="size-4" /> Confirmar
                           </button>
                         ) : (
-                          <button type="button" onClick={() => setEditing({ id: a.id, name: a.name })}>
-                            <Pencil aria-hidden className="size-4" /> Renomear
-                          </button>
+                          <div className="flex justify-end gap-1">
+                            <button type="button" onClick={() => setEditing({ id: a.id, name: a.name })}>
+                              <Pencil aria-hidden className="size-4" /> Renomear
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              disabled={archive.isPending}
+                              onClick={() => archive.mutate({ id: a.id, archived: !a.archivedAt })}
+                            >
+                              {a.archivedAt ? (
+                                <>
+                                  <ArchiveRestore aria-hidden className="size-4" /> Reativar
+                                </>
+                              ) : (
+                                <>
+                                  <Archive aria-hidden className="size-4" /> Desativar
+                                </>
+                              )}
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -118,6 +147,17 @@ export function AccountsPage() {
           {rename.isError && (
             <p role="alert" className="alert alert-error alert-soft">
               {rename.error.message}
+            </p>
+          )}
+          {archive.isError && (
+            <p role="alert" className="alert alert-error alert-soft">
+              {archive.error.message}
+            </p>
+          )}
+          {accounts.data && accounts.data.length > 0 && (
+            <p className="text-sm text-base-content/70">
+              Conta que não é mais usada pode ser desativada quando o saldo dela estiver zerado. Os lançamentos antigos
+              continuam nela.
             </p>
           )}
         </section>

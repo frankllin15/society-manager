@@ -1,4 +1,4 @@
-import { dateRange, formatBRL, monthNames, plural } from "@sm/shared";
+import { formatBRL, monthNames, plural, upcomingWhen } from "@sm/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { CalendarDays, Check, HandCoins, type LucideIcon, Plus, Users, Zap } from "lucide-react";
@@ -106,6 +106,20 @@ export function OrgHomePage() {
       text: <>{plural(a.expensesWithoutReceipt, "saída está", "saídas estão")} sem comprovante.</>,
       to: "/sociedades/$orgId/caixa",
       action: "Anexar comprovantes",
+    });
+  }
+  if (a.openingMismatch) {
+    attention.push({
+      key: "saldo-inicial",
+      tone: "warning",
+      text: (
+        <>
+          O saldo inicial de {year} ({formatBRL(a.openingMismatch.saved)}) é diferente do saldo final de {year - 1} (
+          {formatBRL(a.openingMismatch.previousClosing)}).
+        </>
+      ),
+      to: "/sociedades/$orgId/parametros",
+      action: "Conferir o saldo inicial",
     });
   }
   if (a.nextYearParamsMissing) {
@@ -313,7 +327,7 @@ export function OrgHomePage() {
             <ul className="list rounded-box border border-base-300 bg-base-100">
               {d.upcomingActivities.map((act) => (
                 <li key={act.id} className="list-row flex flex-wrap gap-x-3">
-                  <span className="w-44 text-sm text-base-content/70">{dateRange(act.startDate, act.endDate)}</span>
+                  <span className="w-44 text-sm text-base-content/70">{upcomingWhen(act)}</span>
                   <Link
                     to="/sociedades/$orgId/atividades/$activityId"
                     params={{ orgId, activityId: act.id }}

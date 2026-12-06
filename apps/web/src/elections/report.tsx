@@ -130,13 +130,22 @@ export function ElectionReportPage() {
       {s.offices.map((o) => {
         const final = o.rounds.at(-1)?.result;
         const votes = o.elected && final ? final.lines.find((l) => l.id === o.elected!.id)?.votes : undefined;
+        // Sem vencedor pela regra no último escrutínio, quem escolheu foi a Mesa: o documento diz isso.
+        const byMesa = !!o.elected && !!final && final.elected !== o.elected.id;
         return (
           <section key={o.id} className="break-inside-avoid">
             <h2>{o.name}</h2>
-            {o.elected && final && votes !== undefined && (
+            {o.elected && final && votes !== undefined && !byMesa && (
               <p>
                 Eleito(a): <strong>{o.elected.name}</strong>, com {plural(votes, "voto", "votos")} (
                 {pct(votes, final.total)}%).
+              </p>
+            )}
+            {o.elected && byMesa && (
+              <p>
+                Eleito(a) por decisão da mesa: <strong>{o.elected.name}</strong>, depois de{" "}
+                {plural(o.rounds.length, "escrutínio", "escrutínios")} sem vencedor pela regra.
+                {o.electedNote ? ` Critério: ${o.electedNote}.` : " Critério não registrado."}
               </p>
             )}
             {o.maxNominations > 0 && o.candidacies.length > 0 && (

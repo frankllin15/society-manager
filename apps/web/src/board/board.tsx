@@ -41,9 +41,10 @@ export function BoardPage() {
     },
   });
 
-  // Só entra na diretoria quem já tem acesso (login e senha gerados na ficha da pessoa).
+  // Qualquer pessoa do cadastro ocupa um cargo; quem tem acesso (gerado na ficha) também entra no sistema.
   const people = usePeople(orgId);
-  const withAccess = (people.data ?? []).filter((p) => p.userId);
+  const inBoard = new Set((board.data ?? []).flatMap((m) => [m.personId, m.userId]));
+  const candidates = (people.data ?? []).filter((p) => !inBoard.has(p.id) && !(p.userId && inBoard.has(p.userId)));
 
   const add = useMutation({
     mutationFn: async (json: BoardMemberInput) => {
@@ -53,8 +54,14 @@ export function BoardPage() {
     },
     onSuccess: async () => {
       setMessage(null);
-      const name = withAccess.find((p) => p.id === draft.personId)?.fullName ?? "Pessoa";
-      toast(`${name} incluído(a) na diretoria ${year}. Ela entra com o login e a senha dela.`);
+      const person = candidates.find((p) => p.id === draft.personId);
+      toast(
+        `${person?.fullName ?? "Pessoa"} agora está na diretoria ${year}. ${
+          person?.userId
+            ? "O acesso é com o login e a senha de sempre."
+            : "Para entrar no sistema, gere o acesso na ficha da pessoa."
+        }`,
+      );
       setDraft({ personId: "", role: draft.role });
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
@@ -85,7 +92,7 @@ export function BoardPage() {
     <main>
       <PageHeader
         title={`Diretoria ${year}${year === currentYear + 1 ? " (eleita)" : ""}`}
-        description="Quem faz parte da diretoria no ano e, por isso, pode entrar no sistema e editar os dados da sociedade."
+        description="Quem faz parte da diretoria no ano. Quem tem acesso entra no sistema e edita os dados da sociedade."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label={`Diretoria ${year}`} className="grid content-start gap-3">
@@ -144,7 +151,22 @@ export function BoardPage() {
                           )}
                         </td>
                         <td>{m.personName || (m.name && m.name !== m.email ? m.name : "") || m.email || "—"}</td>
-                        <td className="break-all text-sm text-base-content/70">{m.username ?? m.email ?? "—"}</td>
+                        <td className="break-all text-sm text-base-content/70">
+                          {m.userId ? (
+                            (m.username ?? m.email ?? "—")
+                          ) : (
+                            <span className="badge badge-warning badge-soft badge-sm">
+                              sem acesso:{" "}
+                              <Link
+                                to="/sociedades/$orgId/pessoas/$personId"
+                                params={{ orgId, personId: m.personId! }}
+                                className="link"
+                              >
+                                gerar na ficha
+                              </Link>
+                            </span>
+                          )}
+                        </td>
                         <td className="text-right">
                           {editable && m.userId !== session.data?.user.id && (
                             <button
@@ -192,29 +214,18 @@ export function BoardPage() {
               <Field
                 id="board-person"
                 label="Pessoa"
-                hint="Aparecem só as pessoas que já têm acesso. Para dar acesso, abra a ficha da pessoa em Pessoas e clique em “Gerar acesso”."
+                hint="Quem ainda não tem acesso fica no cargo e entra no sistema depois de “Gerar acesso” na ficha da pessoa."
               >
                 <select value={draft.personId} onChange={(e) => setDraft({ ...draft, personId: e.target.value })}>
                   {selectedValue}
                   <option value="">Escolha a pessoa</option>
-                  {withAccess.map((p) => (
+                  {candidates.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.fullName}
                     </option>
                   ))}
                 </select>
               </Field>
-              {people.data && withAccess.length === 0 && (
-                <p role="note" className="alert alert-info alert-soft text-sm">
-                  <span>
-                    Ninguém tem acesso ainda. Abra a ficha da pessoa em{" "}
-                    <Link to="/sociedades/$orgId/pessoas" params={{ orgId }}>
-                      Pessoas
-                    </Link>{" "}
-                    e clique em "Gerar acesso".
-                  </span>
-                </p>
-              )}
               <Field id="board-role" label="Cargo">
                 <select
                   value={draft.role}

@@ -49,16 +49,29 @@ export function QuickCashPage() {
     }),
   );
   const [error, setError] = useState<string | null>(null);
+  // Dinheiro que só passa pelo caixa (ex.: doações repassadas ao LAE); segue para o próximo, como atividade e verba.
+  const [thirdParty, setThirdParty] = useState(false);
   const [created, setCreated] = useState<{
     id: string;
     description: string;
     amount: number;
     direction: Direction;
     date: string;
+    links: string;
   } | null>(null);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm({ ...form, [key]: e.target.value });
   const accountId = form.accountId || accounts.data?.[0]?.id || "";
+  // Atividade e verba seguem para o próximo lançamento: ficam sempre à vista, mesmo com "Mais detalhes" fechado.
+  const labelOf = (options: { value: string; label: string }[], value: string) =>
+    options.find((o) => o.value === value)?.label;
+  const links = [
+    form.activityId && `Atividade: ${labelOf(activityOptions, form.activityId) ?? "—"}`,
+    form.grantId && `Verba: ${labelOf(grantOptions, form.grantId) ?? "—"}`,
+    thirdParty && "Dinheiro de terceiros",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const create = useMutation({
     mutationFn: async (json: EntryInput) => {
@@ -72,6 +85,7 @@ export function QuickCashPage() {
           amount: parseBRL(form.amount) ?? 0,
           direction,
           date: form.date,
+          links,
         });
     },
     onError: (e: Error) => setError(e.message),
@@ -82,10 +96,10 @@ export function QuickCashPage() {
     const r = toEntryInput({ ...form, accountId });
     if ("error" in r) return setError(r.error);
     setError(null);
-    create.mutate(r.input);
+    create.mutate({ ...r.input, thirdParty });
   }
 
-  // Lançar outro mantém o tipo e o que o rascunho mantém (data, conta, categoria, atividade e verba).
+  // Lançar outro mantém o tipo e o que o rascunho mantém (data, conta, categoria, atividade e verba, que ficam à vista).
   function another() {
     setForm(draftAfterCreate(form));
     setCreated(null);
@@ -150,6 +164,7 @@ export function QuickCashPage() {
             {created.direction === "in" ? "Entrada" : "Saída"} de <strong>{formatBRL(created.amount)}</strong> lançada
             no Caixa em {formatDate(created.date)}.
             <span className="block text-sm text-base-content/70">{created.description}</span>
+            {created.links && <span className="block text-sm text-base-content/70">{created.links}</span>}
           </p>
           <div className="w-full">
             <AttachmentsCell
@@ -240,10 +255,25 @@ export function QuickCashPage() {
           </Field>
         </div>
 
+        {links && (
+          <div role="note" className="alert alert-info alert-soft flex flex-wrap justify-between gap-2 text-sm">
+            <span>Vai junto: {links}</span>
+            <button
+              type="button"
+              className="btn-ghost btn-xs"
+              onClick={() => {
+                setForm({ ...form, activityId: "", grantId: "" });
+                setThirdParty(false);
+              }}
+            >
+              Tirar tudo
+            </button>
+          </div>
+        )}
         {/* Abre quando há atividade ou verba escolhida, para nada ser lançado com um vínculo fora de vista. */}
         <details
           className="collapse collapse-arrow border border-base-300"
-          open={!!(form.activityId || form.grantId) || undefined}
+          open={!!(form.activityId || form.grantId || thirdParty) || undefined}
         >
           <summary className="collapse-title font-semibold">Mais detalhes (opcional)</summary>
           <div className="collapse-content grid gap-3">
@@ -286,6 +316,20 @@ export function QuickCashPage() {
                   ))}
               </select>
             </Field>
+            <label className="mt-0 flex items-start gap-2 font-normal">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm mt-0.5"
+                checked={thirdParty}
+                onChange={(e) => setThirdParty(e.target.checked)}
+              />
+              <span>
+                Dinheiro de terceiros
+                <span className="block text-sm text-base-content/70">
+                  Só passa pelo caixa, como doações recolhidas para repassar. Fica fora do resultado da sociedade.
+                </span>
+              </span>
+            </label>
           </div>
         </details>
 

@@ -142,19 +142,19 @@ test("access reuses the account of the same e-mail, and nobody resets their own 
   expect((await generate(duplicate.id)).status).toBe(409);
 });
 
-test("a person with access joins the board by name, without an e-mail", async () => {
+test("a person joins the board by name, and the mandate gives access once access is generated", async () => {
   const p = await createPerson({ fullName: `Moema Teste ${tag}` });
-  const noAccess = await createPerson({ fullName: `Sem Acesso ${tag}` });
-  const add = (personId: string) =>
-    f.request(`/api/orgs/${org}/board`, secretary, {
-      method: "POST",
-      body: { personId, role: "treasurer", year: new Date().getFullYear() },
-    });
-  expect((await add(noAccess.id)).status).toBe(409);
-  await generate(p.id);
-  const res = await add(p.id);
+  const res = await f.request(`/api/orgs/${org}/board`, secretary, {
+    method: "POST",
+    body: { personId: p.id, role: "treasurer", year: new Date().getFullYear() },
+  });
   expect(res.status).toBe(201);
-  expect(((await res.json()) as { invite: string }).invite).toBe("none");
+  expect(((await res.json()) as { invite: string; userId: string | null }).userId).toBeNull();
+
+  await generate(p.id);
+  const [person] = await db.select().from(schema.people).where(eq(schema.people.id, p.id));
+  const [mandate] = await db.select().from(schema.mandates).where(eq(schema.mandates.personId, p.id));
+  expect(mandate!.userId).toBe(person!.userId);
 });
 
 test("forgot the password: after signing in by the e-mail link, a new password needs no old one", async () => {

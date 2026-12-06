@@ -19,6 +19,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -159,6 +160,8 @@ export const accounts = pgTable("accounts", {
   organizationId: orgId(),
   name: text("name").notNull(),
   kind: accountKind("kind").notNull(),
+  /** Conta desativada: sai das listas de lançamento, mas os lançamentos antigos continuam nela. */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   ...timestamps,
 });
 
@@ -200,19 +203,23 @@ export const entries = pgTable(
 
 export const mandateRole = pgEnum("mandate_role", mandateRoles);
 
-// Mandato: cargo de um usuário na diretoria de uma sociedade, válido para um ano.
+// Mandato: cargo de uma pessoa na diretoria de uma sociedade, válido para um ano. O cargo existe mesmo sem
+// login (personId); quem tem login (userId) administra a sociedade. Gerar o acesso preenche o userId.
 export const mandates = pgTable(
   "mandates",
   {
     id: id(),
     organizationId: orgId(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => authUsers.id),
+    userId: text("user_id").references(() => authUsers.id),
+    personId: uuid("person_id").references(() => people.id),
     role: mandateRole("role").notNull(),
     year: integer("year").notNull(),
   },
-  (t) => [unique().on(t.organizationId, t.userId, t.year)],
+  (t) => [
+    unique().on(t.organizationId, t.userId, t.year),
+    unique().on(t.organizationId, t.personId, t.year),
+    check("mandates_holder", sql`${t.userId} is not null or ${t.personId} is not null`),
+  ],
 );
 
 export const auditAction = pgEnum("audit_action", ["create", "update", "delete"]);
@@ -379,6 +386,8 @@ export const activities = pgTable(
     title: text("title").notNull(),
     startDate: date("start_date").notNull(),
     endDate: date("end_date"),
+    // Horário de início (HH:MM), quando há.
+    startTime: text("start_time"),
     location: text("location"),
     emphasis: text("emphasis"),
     partners: text("partners"),
@@ -389,6 +398,21 @@ export const activities = pgTable(
     ...timestamps,
   },
   (t) => [index("activities_org_date_idx").on(t.organizationId, t.startDate)],
+);
+
+// Encontros da atividade recorrente: quantos estavam presentes em cada dia (a contagem que a secretaria faz).
+export const activityMeetings = pgTable(
+  "activity_meetings",
+  {
+    id: id(),
+    organizationId: orgId(),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id),
+    date: date("date").notNull(),
+    attendees: integer("attendees").notNull(),
+  },
+  (t) => [unique().on(t.activityId, t.date)],
 );
 
 export const attendanceRole = pgEnum("attendance_role", attendanceRoles);
@@ -496,6 +520,8 @@ export const electionOffices = pgTable(
     nominationStatus: nominationStatus("nomination_status"),
     electedVoterId: uuid("elected_voter_id").references(() => electionVoters.id),
     electedAt: timestamp("elected_at", { withTimezone: true }),
+    // Critério registrado quando a Mesa decide (empate ou sem maioria no último escrutínio).
+    electedNote: text("elected_note"),
     // Cargo da diretoria em que o eleito é lançado.
     mandateRole: mandateRole("mandate_role"),
   },

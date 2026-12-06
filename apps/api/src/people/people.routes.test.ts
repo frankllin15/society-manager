@@ -131,13 +131,20 @@ test("another organization's board cannot read or edit these people", async () =
   expect((await detail(p.id)).fullName).toBe("Sócio Protegido");
 });
 
-test("import creates people with memberships and skips names already registered", async () => {
+test("import creates people with memberships and completes, never duplicates, names already registered", async () => {
   await createPerson({ fullName: "Débora Silva de Santana Importada" });
+  const founder = await createPerson({ fullName: "Fundador Importado", phone: "(84) 90000-0000" });
   const res = await f.request(`/api/orgs/${org}/people/import`, secretary, {
     method: "POST",
     body: {
       people: [
         { fullName: "debora silva de santana importada" },
+        {
+          fullName: "fundador importado",
+          phone: "(84) 91111-1111",
+          sex: "male",
+          membership: { type: "active", date: "2016-02-10" },
+        },
         { fullName: "Novo Sócio Importado", sex: "male", membership: { type: "active", date: "2023-02-25" } },
         { fullName: "Visitante Importado" },
       ],
@@ -146,6 +153,7 @@ test("import creates people with memberships and skips names already registered"
   expect(res.status).toBe(201);
   expect(await res.json()).toEqual({
     created: ["Novo Sócio Importado", "Visitante Importado"],
+    updated: ["fundador importado"],
     skipped: ["debora silva de santana importada"],
   });
 
@@ -153,6 +161,10 @@ test("import creates people with memberships and skips names already registered"
     status: MembershipStatus;
   })[];
   expect(list.find((p) => p.fullName === "Novo Sócio Importado")?.status.since).toBe("2023-02-25");
+  // Quem criou a sociedade entra como "Não sócio": a importação arrola e só preenche o que estava em branco.
+  const updated = await detail(founder.id);
+  expect(updated.memberships.map((m) => m.enrolledAt)).toEqual(["2016-02-10"]);
+  expect(updated).toMatchObject({ phone: "(84) 90000-0000", sex: "male" });
 });
 
 test("import is all or nothing: one invalid row rejects the whole file", async () => {

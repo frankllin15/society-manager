@@ -50,3 +50,18 @@ test("cannot edit an account of another organization through its own org route",
   const [still] = await db.select().from(schema.accounts).where(eq(schema.accounts.id, foreign.id));
   expect(still!.name).toBe("Alheia");
 });
+
+test("an account is deactivated only with zero balance, and can be reactivated", async () => {
+  const { id } = await f.account(org, { name: "Conta Antiga" });
+  const patch = (archived: boolean) =>
+    f.request(`/api/orgs/${org}/accounts/${id}`, president, { method: "PATCH", body: { archived } });
+  const tx = await f.entry(org, { date: "2026-03-01", description: "Oferta", accountId: id });
+  const refused = await patch(true);
+  expect(refused.status).toBe(409);
+  expect(((await refused.json()) as { error: string }).error).toBe("account_has_balance");
+
+  await db.update(schema.entries).set({ deletedAt: new Date() }).where(eq(schema.entries.id, tx.id));
+  const archived = await patch(true);
+  expect(((await archived.json()) as { archivedAt: string | null }).archivedAt).not.toBeNull();
+  expect(((await (await patch(false)).json()) as { archivedAt: string | null }).archivedAt).toBeNull();
+});

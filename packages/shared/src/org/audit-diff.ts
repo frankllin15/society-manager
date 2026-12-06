@@ -1,3 +1,4 @@
+import { duesBasisLabels } from "../aci/aci";
 import { roleLabels } from "../board/schemas";
 import { accountKindLabels, entryCategories } from "../cash/schemas";
 import { formatDate } from "../format";
@@ -27,6 +28,7 @@ export const auditEntityLabels = {
   aci_payment: "ACI",
   activity: "Atividade",
   activity_attendance: "Presença",
+  activity_meetings: "Encontros da atividade",
   council_grant: "Verba do Conselho",
   registration_link: "Link da ficha",
   annual_report_texts: "Textos do relatório",
@@ -93,6 +95,7 @@ export const auditFieldLabels: Record<string, string> = {
   grantId: "Verba",
   thirdParty: "Terceiros",
   deletedAt: "Excluído em",
+  archivedAt: "Desativada em",
   direction: "Entrada/saída",
   fullName: "Nome",
   email: "E-mail",
@@ -124,6 +127,8 @@ export const auditFieldLabels: Record<string, string> = {
   title: "Nome",
   startDate: "Data",
   endDate: "Até",
+  startTime: "Horário",
+  meetings: "Encontros",
   location: "Local",
   emphasis: "Ênfase",
   partners: "Em conjunto com",
@@ -175,6 +180,15 @@ const enums: Record<string, Record<string, string>> = {
   churchOfficer: churchOfficerLabels,
   registeredDonor: donorRegistryLabels,
   items: donationKindLabels,
+  basis: duesBasisLabels,
+  // ACI (confirmada/desfeita) e fichas (aguardando/aprovada/recusada).
+  status: {
+    confirmed: "confirmada",
+    undone: "desfeita",
+    pending: "aguardando",
+    approved: "aprovada",
+    rejected: "recusada",
+  },
 };
 
 /** O valor de um campo como o Histórico mostra: dinheiro, data, rótulo da lista ou o nome do registro ligado (names, vindo da API). */

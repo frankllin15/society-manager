@@ -243,6 +243,7 @@ export async function electionState(electionId: string, orgId: string, q: Q = db
       mandateRole: o.mandateRole,
       elected: o.electedVoterId ? { id: o.electedVoterId, name: nameOf.get(o.electedVoterId) ?? "" } : null,
       electedAt: o.electedAt,
+      electedNote: o.electedNote,
       nominators: new Set(officeNominations.map((n) => n.nominatorId)).size,
       nominees: [...new Set(officeNominations.map((n) => n.nomineeId))],
       candidacies: candidacies

@@ -28,6 +28,7 @@ const errorStatus = {
   split_not_allowed: 400,
   split_total_mismatch: 400,
   transfer_same_account: 400,
+  direction_change: 400,
 } as const;
 type EntryErrorCode = keyof typeof errorStatus;
 
@@ -179,6 +180,9 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       ) as Partial<EntryInput>;
       const problem = as === before.origin ? null : entryChangeProblem(before.origin, changes);
       if (problem) throw entryError(problem);
+      // Trocar a categoria não pode virar uma saída em entrada (ou o contrário) sem ninguém perceber.
+      if (changes.category && entryCategories[changes.category].direction !== before.direction)
+        throw entryError("direction_change");
       await assertReferences(input);
       const [sibling] = before.transferId
         ? await tx

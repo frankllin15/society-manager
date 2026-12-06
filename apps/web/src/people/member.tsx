@@ -1,11 +1,11 @@
 import {
   ANNUAL_PERIOD,
-  dateRange,
   type FeePeriodState,
   feeModelLabels,
   formatBRL,
   periodLabel,
   registrationSchema,
+  upcomingWhen,
 } from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
@@ -113,7 +113,7 @@ export function MemberPage() {
               <ul className="grid gap-1">
                 {o.activities.map((a) => (
                   <li key={a.id} className="flex flex-wrap gap-x-3 border-b border-base-300 py-1 last:border-b-0">
-                    <span className="w-44 text-sm text-base-content/70">{dateRange(a.startDate, a.endDate)}</span>
+                    <span className="w-44 text-sm text-base-content/70">{upcomingWhen(a)}</span>
                     <span className="font-semibold">{a.title}</span>
                     {a.location && <span className="text-sm text-base-content/70">{a.location}</span>}
                   </li>

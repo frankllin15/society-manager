@@ -1,5 +1,5 @@
 import { fold } from "../format";
-import type { MembershipType, PersonInput } from "./schemas";
+import type { DonorRegistry, MembershipType, PersonInput } from "./schemas";
 import { personSchema } from "./schemas";
 
 /** Colunas do modelo de importação, na ordem em que aparecem no arquivo de exemplo. */
@@ -13,6 +13,13 @@ export const importColumns = [
   "escolaridade",
   "tipo_socio",
   "socio_desde",
+  "filhos",
+  "profissao",
+  "igreja",
+  "cargo_igreja",
+  "cargo_ump",
+  "oficial",
+  "doador",
 ] as const;
 type Column = (typeof importColumns)[number];
 
@@ -38,6 +45,21 @@ const aliases: Record<string, Column> = {
   socio_desde: "socio_desde",
   data_de_arrolamento: "socio_desde",
   arrolamento: "socio_desde",
+  filhos: "filhos",
+  tem_filhos: "filhos",
+  quantidade_de_filhos: "filhos",
+  profissao: "profissao",
+  ocupacao: "profissao",
+  igreja: "igreja",
+  cargo_igreja: "cargo_igreja",
+  cargo_na_igreja: "cargo_igreja",
+  funcao_na_igreja: "cargo_igreja",
+  cargo_ump: "cargo_ump",
+  cargo_na_ump: "cargo_ump",
+  oficial: "oficial",
+  oficialato: "oficial",
+  doador: "doador",
+  doador_cadastrado: "doador",
 };
 
 /** Chave para achar a mesma pessoa escrita de jeitos diferentes ("Débora  Santana" = "debora santana"). */
@@ -80,6 +102,36 @@ function parseEducation(v: string): { value?: PersonInput["education"]; note?: s
   if (/medio/.test(v)) return { value: incomplete ? "high_school_incomplete" : "high_school" };
   if (/fundamental/.test(v)) return { value: incomplete ? "elementary_incomplete" : "elementary" };
   return {};
+}
+
+// "Sim", "Não" ou a quantidade de filhos.
+function parseChildren(v: string): { hasChildren: boolean; childrenCount: number | null } | undefined {
+  if (/^\d{1,2}$/.test(v)) return { hasChildren: Number(v) > 0, childrenCount: Number(v) };
+  if (/^(s|sim)$/.test(v)) return { hasChildren: true, childrenCount: null };
+  if (/^(n|nao)$/.test(v)) return { hasChildren: false, childrenCount: 0 };
+  return undefined;
+}
+
+function parseOfficer(v: string) {
+  if (v.startsWith("presbiter")) return "elder" as const;
+  if (v.startsWith("diacon")) return "deacon" as const;
+  return undefined;
+}
+
+// "Sangue, medula" → ["blood", "marrow"]; "Não" fica vazio.
+function parseDonor(v: string): DonorRegistry[] | undefined {
+  if (/^(n|nao)$/.test(v)) return [];
+  const found = new Set<DonorRegistry>();
+  for (const part of v
+    .split(/[,;/]|\se\s/)
+    .map((x) => x.trim())
+    .filter(Boolean)) {
+    if (part.startsWith("sangue")) found.add("blood");
+    else if (part.startsWith("medula")) found.add("marrow");
+    else if (part.startsWith("orgao")) found.add("organs");
+    else return undefined;
+  }
+  return found.size ? [...found] : undefined;
 }
 
 function parseMembershipType(v: string): MembershipType | null | undefined {
@@ -156,6 +208,13 @@ export function readPeopleTable(table: string[][]): {
       sex: optional("sexo", "Sexo", parseSex),
       maritalStatus: optional("estado_civil", "Estado civil", parseMarital),
       education: education.value ?? null,
+      ...(optional("filhos", "Filhos", parseChildren) ?? {}),
+      profession: raw("profissao") || null,
+      church: raw("igreja") || null,
+      churchRole: raw("cargo_igreja") || null,
+      umpRole: raw("cargo_ump") || null,
+      churchOfficer: optional("oficial", "Oficial", parseOfficer),
+      ...(raw("doador") ? { registeredDonor: optional("doador", "Doador", parseDonor) ?? [] } : {}),
     };
 
     const typeText = raw("tipo_socio");
@@ -184,4 +243,4 @@ export function readPeopleTable(table: string[][]): {
 }
 
 /** Conteúdo do arquivo modelo, com uma linha de exemplo. */
-export const importTemplate = `${importColumns.join(";")}\nMaria da Silva;maria@email.com;(84) 99999-0000;25/07/1999;Feminino;Solteira;Graduação;Ativo;02/07/2023\n`;
+export const importTemplate = `${importColumns.join(";")}\nMaria da Silva;maria@email.com;(84) 99999-0000;25/07/1999;Feminino;Solteira;Graduação;Ativo;02/07/2023;Não;Estudante;Igreja Presbiteriana de Natal;Professora da EBD;Secretária de música;;Sangue\n`;

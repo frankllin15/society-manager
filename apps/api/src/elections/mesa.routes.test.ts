@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { schema } from "@sm/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../platform/db";
 import { createFixture } from "../platform/test-fixture";
 
@@ -30,6 +30,7 @@ type State = {
     name: string;
     state: string;
     elected: { name: string } | null;
+    electedNote: string | null;
     rounds: {
       id: string;
       number: number;
@@ -221,6 +222,32 @@ test("full flow: nominations, acceptance, absolute majority not reached, 3rd rou
   expect(after.stage).toBeNull();
 });
 
+test("a tie decided by the Mesa keeps the criterion, and the registry says the Mesa decided", async () => {
+  const id = await newElection("Empate");
+  const v = (await voters(id)).voters;
+  for (const x of v) await enter(x.code);
+  const office = (await state(id)).offices[0]!;
+  await f.request(`${base()}/${id}/offices/${office.id}`, president, {
+    method: "PATCH",
+    body: { name: office.name, rule: "simple", maxNominations: 0 },
+  });
+  await post(`${base()}/${id}/offices/${office.id}/rounds`);
+  const roundId = (await state(id)).stage!.roundId!;
+  const [caio, davi] = [v.find((x) => x.name === "Caio")!, v.find((x) => x.name === "Davi")!];
+  await voter(v[0]!.code, "/votar", { roundId, option: caio.id });
+  await voter(v[1]!.code, "/votar", { roundId, option: davi.id });
+  await post(`${base()}/${id}/rounds/${roundId}/close`);
+
+  const res = await post(`${base()}/${id}/offices/${office.id}/elect`, {
+    voterId: caio.id,
+    note: "mais tempo de sócio",
+  });
+  expect(res.status).toBe(200);
+  expect((await state(id)).offices[0]!.electedNote).toBe("mais tempo de sócio");
+  const events = (await (await f.request(`${base()}/${id}/events`, president)).json()) as { text: string }[];
+  expect(events[0]!.text).toBe(`${office.name}: a mesa decidiu por Caio (critério: mais tempo de sócio)`);
+});
+
 test("2nd-round winner who declines cannot be confirmed; 3rd round goes to the next two most voted", async () => {
   const id = await newElection("Declinou");
   const v = (await voters(id)).voters;
@@ -311,7 +338,7 @@ test("many voters behind the same IP are not blocked; wrong codes are", async ()
   expect((await enter(v[0]!.code, "10.7.7.7")).status).toBe(200);
 });
 
-test("elected people go to next year's board only when they have access and the role is free", async () => {
+test("elected people go to next year's board when the role is free, with or without access", async () => {
   const id = await newElection("Diretoria");
   const v = (await voters(id)).voters;
   for (const x of v) await enter(x.code);
@@ -347,16 +374,17 @@ test("elected people go to next year's board only when they have access and the 
   }[];
   expect(preview.map((p) => [p.name, p.status])).toEqual([
     ["Caio", "ok"],
-    ["Davi", "no_access"],
+    ["Davi", "ok"],
   ]);
   const res = await post(`${base()}/${id}/board`, { year });
-  expect(((await res.json()) as { added: number }).added).toBe(1);
+  expect(((await res.json()) as { added: number }).added).toBe(2);
   const again = (await (await f.request(`${base()}/${id}/board?year=${year}`, president)).json()) as {
     status: string;
   }[];
   expect(again[0]!.status).toBe("already_in_board");
+  // Só a diretoria de teste desta sociedade: os mandatos sem acesso (Davi) não têm userId.
+  await db.delete(schema.mandates).where(and(eq(schema.mandates.organizationId, org), eq(schema.mandates.year, year)));
   await db.update(schema.people).set({ userId: null }).where(eq(schema.people.id, caio[0]!.personId!));
-  await db.delete(schema.mandates).where(eq(schema.mandates.userId, userId));
 });
 
 test("an election can only be deleted before voting starts; the Histórico keeps its creation and deletion", async () => {

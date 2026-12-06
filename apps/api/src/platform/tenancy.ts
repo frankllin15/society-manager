@@ -1,10 +1,12 @@
 import { schema } from "@sm/db";
+import { thisYear } from "@sm/shared";
 import { and, eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { db } from "./db";
 import { refuse } from "./refusal";
 
-export type Mandate = typeof schema.mandates.$inferSelect;
+// O mandato que dá acesso: sempre de uma conta (userId).
+export type Mandate = typeof schema.mandates.$inferSelect & { userId: string };
 export type ResolveUserId = (req: Request) => Promise<string | null>;
 
 export interface TenantEnv {
@@ -22,10 +24,10 @@ export async function currentMandate(orgId: string, userId: string): Promise<Man
       and(
         eq(schema.mandates.organizationId, orgId),
         eq(schema.mandates.userId, userId),
-        eq(schema.mandates.year, new Date().getFullYear()),
+        eq(schema.mandates.year, thisYear()),
       ),
     );
-  return mandate;
+  return mandate as Mandate | undefined;
 }
 
 // Toda rota em /orgs/:orgId passa por aqui: só entra quem tem mandato na sociedade no ano corrente.

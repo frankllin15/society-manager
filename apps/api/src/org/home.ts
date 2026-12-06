@@ -1,6 +1,7 @@
 import { schema } from "@sm/db";
 import { finishedMonths, isTransfer, today } from "@sm/shared";
-import { and, asc, count, eq, gte, isNull, or } from "drizzle-orm";
+import { and, count, eq, isNull, or } from "drizzle-orm";
+import { upcomingActivities } from "../activities/activities";
 import { cashBook } from "../cash/cash-book";
 import { feeOverview } from "../fees/fees";
 import { db } from "../platform/db";
@@ -9,65 +10,63 @@ import { db } from "../platform/db";
 export async function dashboard(orgId: string, year: number) {
   const now = today();
 
-  const [yearRows, [accounts], [people], book, withReceipt, closings, [registrations], [aci], activities, fees] =
-    await Promise.all([
-      db
-        .select({ year: schema.socialYears.year, openingBalance: schema.socialYears.openingBalance })
-        .from(schema.socialYears)
-        .where(
-          and(
-            eq(schema.socialYears.organizationId, orgId),
-            or(eq(schema.socialYears.year, year), eq(schema.socialYears.year, year + 1)),
-          ),
+  const [
+    yearRows,
+    [accounts],
+    [people],
+    book,
+    withReceipt,
+    closings,
+    [registrations],
+    [aci],
+    activities,
+    fees,
+    previous,
+  ] = await Promise.all([
+    db
+      .select({ year: schema.socialYears.year, openingBalance: schema.socialYears.openingBalance })
+      .from(schema.socialYears)
+      .where(
+        and(
+          eq(schema.socialYears.organizationId, orgId),
+          or(eq(schema.socialYears.year, year), eq(schema.socialYears.year, year + 1)),
         ),
-      db.select({ n: count() }).from(schema.accounts).where(eq(schema.accounts.organizationId, orgId)),
-      db.select({ n: count() }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
-      cashBook(orgId, { year }),
-      db
-        .selectDistinct({ id: schema.attachments.entryId })
-        .from(schema.attachments)
-        .where(eq(schema.attachments.organizationId, orgId)),
-      db
-        .select({ month: schema.monthClosings.month })
-        .from(schema.monthClosings)
-        .where(and(eq(schema.monthClosings.organizationId, orgId), eq(schema.monthClosings.year, year))),
-      db
-        .select({ n: count() })
-        .from(schema.registrationRequests)
-        .where(
-          and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.status, "pending")),
+      ),
+    db.select({ n: count() }).from(schema.accounts).where(eq(schema.accounts.organizationId, orgId)),
+    db.select({ n: count() }).from(schema.people).where(eq(schema.people.organizationId, orgId)),
+    cashBook(orgId, { year }),
+    db
+      .selectDistinct({ id: schema.attachments.entryId })
+      .from(schema.attachments)
+      .where(eq(schema.attachments.organizationId, orgId)),
+    db
+      .select({ month: schema.monthClosings.month })
+      .from(schema.monthClosings)
+      .where(and(eq(schema.monthClosings.organizationId, orgId), eq(schema.monthClosings.year, year))),
+    db
+      .select({ n: count() })
+      .from(schema.registrationRequests)
+      .where(
+        and(eq(schema.registrationRequests.organizationId, orgId), eq(schema.registrationRequests.status, "pending")),
+      ),
+    db
+      .select({ id: schema.aciPayments.id })
+      .from(schema.aciPayments)
+      .where(
+        and(
+          eq(schema.aciPayments.organizationId, orgId),
+          eq(schema.aciPayments.year, year),
+          isNull(schema.aciPayments.undoneAt),
         ),
-      db
-        .select({ id: schema.aciPayments.id })
-        .from(schema.aciPayments)
-        .where(
-          and(
-            eq(schema.aciPayments.organizationId, orgId),
-            eq(schema.aciPayments.year, year),
-            isNull(schema.aciPayments.undoneAt),
-          ),
-        ),
-      db
-        .select({
-          id: schema.activities.id,
-          title: schema.activities.title,
-          startDate: schema.activities.startDate,
-          endDate: schema.activities.endDate,
-          location: schema.activities.location,
-        })
-        .from(schema.activities)
-        .where(
-          and(
-            eq(schema.activities.organizationId, orgId),
-            or(gte(schema.activities.startDate, now), gte(schema.activities.endDate, now)),
-          ),
-        )
-        .orderBy(asc(schema.activities.startDate))
-        .limit(3),
-      feeOverview(orgId, year),
-    ]);
+      ),
+    upcomingActivities(orgId, 3),
+    feeOverview(orgId, year),
+    cashBook(orgId, { year: year - 1, until: `${year - 1}-12-31` }),
+  ]);
 
   const params = yearRows.find((r) => r.year === year);
+  // O saldo inicial do ano é o saldo final do anterior (quando o anterior foi usado no sistema).
+  const previousClosing = previous.openingSet || previous.rows.length > 0 ? previous.balance : null;
   const closed = new Set(closings.map((cl) => cl.month));
   const hasReceipt = new Set(withReceipt.map((a) => a.id));
   // Até a Data de corte: no ano atual, lançamentos com data futura ainda não contam.
@@ -101,6 +100,10 @@ export async function dashboard(orgId: string, year: number) {
         (t) => t.direction === "out" && !isTransfer(t.category) && !hasReceipt.has(t.id),
       ).length,
       aciConfirmed: !!aci,
+      openingMismatch:
+        params && previousClosing !== null && params.openingBalance !== previousClosing
+          ? { saved: params.openingBalance, previousClosing }
+          : null,
       // Lembrete do próximo ano só no último trimestre do ano atual.
       // A partir de outubro (eleição), lembra de cadastrar o ano seguinte.
       nextYearParamsMissing:

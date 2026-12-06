@@ -2,6 +2,7 @@ import { schema } from "@sm/db";
 import { cutoffDate, memberStatistics, type ReportTextsInput, today } from "@sm/shared";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { aciBase, aciSimulations } from "../aci/aci";
+import { boardOfYear } from "../board/board";
 import { cashBook } from "../cash/cash-book";
 import { feeOverview } from "../fees/fees";
 import { grantsOfYear } from "../grants/grants";
@@ -11,12 +12,9 @@ import { type Actor, orgWrite } from "../platform/org-write";
 
 // Relatório anual: tudo calculado na Data de corte, mais os textos livres salvos pela diretoria.
 
+// Nome do cadastro; quem foi incluído só pelo e-mail aparece pelo e-mail.
 async function board(orgId: string, year: number) {
-  return db
-    .select({ role: schema.mandates.role, name: schema.authUsers.name, email: schema.authUsers.email })
-    .from(schema.mandates)
-    .innerJoin(schema.authUsers, eq(schema.authUsers.id, schema.mandates.userId))
-    .where(and(eq(schema.mandates.organizationId, orgId), eq(schema.mandates.year, year)));
+  return (await boardOfYear(orgId, year)).map((m) => ({ role: m.role, name: m.personName ?? m.name ?? "" }));
 }
 
 export async function annualReport(orgId: string, year: number, date = cutoffDate(year, today())) {
@@ -61,10 +59,6 @@ export async function annualReport(orgId: string, year: number, date = cutoffDat
       grantsOfYear(orgId, year, date),
     ]);
 
-  // O usuário do sistema só tem e-mail; o nome vem do cadastro de pessoas quando o e-mail bate.
-  const nameByEmail = new Map(people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p.fullName]));
-  const withNames = (list: Awaited<ReturnType<typeof board>>) =>
-    list.map((m) => ({ ...m, name: nameByEmail.get(m.email.toLowerCase()) ?? m.name }));
   const personById = new Map(people.map((p) => [p.id, p]));
   const members = people.flatMap((p) => {
     const type = rol.typeOn(p.id, date);
@@ -83,20 +77,40 @@ export async function annualReport(orgId: string, year: number, date = cutoffDat
         )
     : [];
   const attendanceByActivity = Map.groupBy(attendance, (a) => a.activityId);
+  // Encontros das recorrentes até a Data de corte: quantos e a média de presentes.
+  const meetings = activities.length
+    ? await db
+        .select()
+        .from(schema.activityMeetings)
+        .where(
+          and(
+            inArray(
+              schema.activityMeetings.activityId,
+              activities.map((a) => a.id),
+            ),
+            lte(schema.activityMeetings.date, date),
+          ),
+        )
+    : [];
+  const meetingsByActivity = Map.groupBy(meetings, (m) => m.activityId);
 
   return {
     organizationName: org?.name ?? "",
     year,
     date,
-    board: withNames(currentBoard),
-    electedBoard: withNames(electedBoard),
+    board: currentBoard,
+    electedBoard,
     activities: activities.map((a) => {
       const list = attendanceByActivity.get(a.id) ?? [];
       // Sócio ou não conforme o vínculo no dia da atividade.
       const isMember = (personId: string) => !!rol.typeOn(personId, a.startDate);
       const membersCount = list.filter((x) => isMember(x.personId)).length;
+      const met = meetingsByActivity.get(a.id) ?? [];
       return {
         ...a,
+        meetings: met.length
+          ? { count: met.length, average: Math.round(met.reduce((s, m) => s + m.attendees, 0) / met.length) }
+          : null,
         speakers: list.filter((x) => x.role === "speaker").map((x) => personById.get(x.personId)?.fullName ?? ""),
         attendance: {
           members: membersCount,

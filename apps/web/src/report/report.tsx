@@ -73,11 +73,10 @@ function CountTable({
   );
 }
 
-const personName = (m: { name: string; email: string }) => (m.name && m.name !== m.email ? m.name : m.email);
-const boardSentence = (list: { role: MandateRole; name: string; email: string }[]) =>
+const boardSentence = (list: { role: MandateRole; name: string }[]) =>
   [...list]
     .sort((a, b) => Object.keys(roleLabels).indexOf(a.role) - Object.keys(roleLabels).indexOf(b.role))
-    .map((m) => `${personName(m)} (${roleLabels[m.role]})`)
+    .map((m) => `${m.name} (${roleLabels[m.role]})`)
     .join(", ");
 
 export function ReportPage() {
@@ -120,6 +119,8 @@ export function ReportPage() {
   });
 
   const r = report.data;
+  // Mensalidades no Caixa do ano (pela data do pagamento), para explicar a diferença para o arrecadado nos meses do ano.
+  const cashFees = r?.finance.byCategory.find((c) => c.category === "monthly_fee")?.total ?? 0;
   const textArea = (key: "goals" | "closing", placeholder: string) => (
     <>
       <textarea
@@ -203,6 +204,8 @@ export function ReportPage() {
                         <li key={a.id}>
                           {a.title}
                           {a.description ? `: ${a.description}` : ""}
+                          {a.meetings &&
+                            ` ${plural(a.meetings.count, "encontro registrado", "encontros registrados")}, com média de ${a.meetings.average} ${a.meetings.average === 1 ? "presente" : "presentes"}.`}
                         </li>
                       ))}
                   </ul>
@@ -327,8 +330,9 @@ export function ReportPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {/* Todos os meses até a data dos dados, mesmo sem movimento: um mês fora da tabela parece esquecido. */}
                   {r.finance.byMonth
-                    .filter((m) => m.income || m.expense)
+                    .filter((m) => `${r.year}-${String(m.month).padStart(2, "0")}` <= r.date.slice(0, 7))
                     .map((m) => (
                       <tr key={m.month}>
                         <td>{monthNames[m.month - 1]}</td>
@@ -349,7 +353,9 @@ export function ReportPage() {
                   {(Object.keys(feeEngagementLabels) as FeeEngagement[])
                     .map((k) => `${feeEngagementLabels[k]}: ${r.contributions.summary[k]}`)
                     .join("; ")}
-                  .
+                  .{" "}
+                  {cashFees !== r.contributions.collected &&
+                    `No Caixa de ${r.year} entraram ${formatBRL(cashFees)} em mensalidades: a diferença são pagamentos de meses de outros anos feitos em ${r.year}, ou de meses de ${r.year} pagos em outro ano.`}
                 </p>
               )}
 
@@ -362,8 +368,11 @@ export function ReportPage() {
                         {g.purpose}: aprovada {formatBRL(g.execution.approved)}
                         {g.approvedOn ? ` em ${formatDate(g.approvedOn)}` : ""}; recebida{" "}
                         {formatBRL(g.execution.received)}; gasta {formatBRL(g.execution.spent)}
-                        {g.execution.returned > 0 ? `; devolvida ${formatBRL(g.execution.returned)}` : ""}; saldo{" "}
-                        {formatBRL(g.execution.balance)}
+                        {g.execution.returned > 0 ? `; devolvida ${formatBRL(g.execution.returned)}` : ""}
+                        {/* Gasto além do recebido não é dívida com o Conselho: a diferença saiu do caixa da sociedade. */}
+                        {g.execution.balance < 0
+                          ? ` (${formatBRL(g.execution.received)} da verba e ${formatBRL(-g.execution.balance)} do caixa da sociedade); saldo ${formatBRL(0)}`
+                          : `; saldo ${formatBRL(g.execution.balance)}`}
                         {g.execution.toReceive > 0 ? ` (ainda a receber: ${formatBRL(g.execution.toReceive)})` : ""}.
                       </li>
                     ))}
@@ -436,8 +445,8 @@ export function ReportPage() {
                   {[...r.electedBoard]
                     .sort((a, b) => Object.keys(roleLabels).indexOf(a.role) - Object.keys(roleLabels).indexOf(b.role))
                     .map((m) => (
-                      <li key={m.email}>
-                        {roleLabels[m.role]}: {personName(m)}
+                      <li key={m.role}>
+                        {roleLabels[m.role]}: {m.name}
                       </li>
                     ))}
                 </ul>

@@ -3,14 +3,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { schema } from "@sm/db";
-import { entryCategories, type MandateRole } from "@sm/shared";
+import { entryCategories, type MandateRole, thisYear } from "@sm/shared";
 import { getTableColumns, inArray } from "drizzle-orm";
 import { getTableConfig, type PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { createApp } from "../app";
 import { db } from "./db";
 import { Refusal } from "./refusal";
 
-export const currentYear = new Date().getFullYear();
+export const currentYear = thisYear();
 
 const srcDir = join(import.meta.dir, "..");
 

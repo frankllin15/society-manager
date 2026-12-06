@@ -41,7 +41,7 @@ export const quickCashHelp: HelpTopic = {
     "Digite o valor, uma descrição curta e escolha a categoria. Use vírgula para os centavos (ex.: 25,50).",
     'Confira a data e a conta e toque em "Lançar".',
     'Depois de lançar, toque em "Anexar foto do comprovante" para fotografar a nota ou o recibo.',
-    '"Lançar outro" mantém o tipo, a categoria, a data e a conta, para lançar uma série do mesmo dia.',
+    '"Lançar outro" mantém o tipo, a categoria, a data, a conta, a atividade e a verba, para lançar uma série do mesmo dia. A atividade e a verba aparecem num aviso acima de "Mais detalhes", com o botão para tirá-las.',
     "Para corrigir um lançamento, marcar dinheiro de terceiros ou dividir, use o Caixa.",
   ],
   glossary: {

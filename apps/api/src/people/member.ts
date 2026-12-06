@@ -1,6 +1,7 @@
 import { schema } from "@sm/db";
-import { type RegistrationInput, today } from "@sm/shared";
-import { and, asc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { type RegistrationInput, thisYear, today } from "@sm/shared";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { upcomingActivities } from "../activities/activities";
 import { feeOverview } from "../fees/fees";
 import { db } from "../platform/db";
 import { isNoEmail } from "../platform/passwords";
@@ -55,29 +56,12 @@ export async function memberOrganizations(user: MemberUser) {
 export async function memberPortal(user: MemberUser, orgId: string) {
   const people = await peopleOf(user, orgId);
   if (people.length === 0) throw refuse("forbidden", 403);
-  const year = new Date().getFullYear();
-  const now = today();
+  const year = thisYear();
   const ids = new Set(people.map((p) => p.id));
   const [[org], fees, activities] = await Promise.all([
     db.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, orgId)),
     feeOverview(orgId, year),
-    db
-      .select({
-        id: schema.activities.id,
-        title: schema.activities.title,
-        startDate: schema.activities.startDate,
-        endDate: schema.activities.endDate,
-        location: schema.activities.location,
-      })
-      .from(schema.activities)
-      .where(
-        and(
-          eq(schema.activities.organizationId, orgId),
-          or(gte(schema.activities.startDate, now), gte(schema.activities.endDate, now)),
-        ),
-      )
-      .orderBy(asc(schema.activities.startDate))
-      .limit(30),
+    upcomingActivities(orgId, 30),
   ]);
   // Só a própria linha da grade: o sócio não vê a situação dos outros.
   const ownFees = fees.rows

@@ -1,6 +1,7 @@
+import { thisYear } from "@sm/shared";
 import { createContext, type ReactNode, useContext, useState } from "react";
 
-export const currentYear = new Date().getFullYear();
+export const currentYear = thisYear();
 /** Anos que dá para escolher no topo: o eleito, o atual e dois anteriores. */
 export const yearOptions = [currentYear + 1, currentYear, currentYear - 1, currentYear - 2];
 

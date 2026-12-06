@@ -16,6 +16,7 @@ import { useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { api, ok } from "../app/api";
 import { useOrgYear } from "../app/org-year";
+import { useEntries } from "../app/queries";
 import { useFeedback } from "../components/Feedback";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
@@ -50,6 +51,9 @@ export function YearPage() {
   });
 
   const saved = years.data?.find((y) => y.year === year);
+  // O saldo inicial do ano é o saldo final do anterior, quando o anterior foi usado no sistema.
+  const previous = useEntries(orgId, year - 1);
+  const previousClosing = previous.data ? (previous.data.rows.at(-1)?.balance ?? previous.data.openingBalance) : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: trocar de ano limpa o formulário mesmo quando nenhum dos dois anos está salvo.
   useEffect(() => {
     setForm(
@@ -61,10 +65,11 @@ export function YearPage() {
             duesRate: formatPercent(saved.duesRateBps),
             openingBalance: formatAmount(saved.openingBalance),
           }
-        : empty,
+        : // Ano novo: já vem com o saldo final do anterior.
+          { ...empty, openingBalance: previousClosing === null ? empty.openingBalance : formatAmount(previousClosing) },
     );
     setErrors([]);
-  }, [saved, year]);
+  }, [saved, year, previousClosing]);
 
   const save = useMutation({
     mutationFn: async (json: SocialYearInput) => {
@@ -172,10 +177,29 @@ export function YearPage() {
             <Field
               id="openingBalance"
               label={`${fieldLabels.openingBalance} (R$)`}
-              hint={`Quanto havia em caixa no começo de ${year}.`}
+              hint={`Quanto havia em caixa no começo de ${year}.${
+                previousClosing === null
+                  ? ""
+                  : ` O saldo final de ${year - 1} no Caixa é ${formatBRL(previousClosing)}.`
+              }`}
             >
               <input inputMode="decimal" value={form.openingBalance} onChange={set("openingBalance")} />
             </Field>
+            {previousClosing !== null && parseBRL(form.openingBalance) !== previousClosing && (
+              <p role="note" className="alert alert-warning alert-soft text-sm md:col-span-2">
+                <span>
+                  O saldo inicial está diferente do saldo final de {year - 1} ({formatBRL(previousClosing)}). Se não
+                  houve dinheiro fora do Caixa, use o saldo final.
+                </span>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  onClick={() => setForm({ ...form, openingBalance: formatAmount(previousClosing) })}
+                >
+                  Usar {formatBRL(previousClosing)}
+                </button>
+              </p>
+            )}
           </fieldset>
 
           <FormErrors messages={errors} />

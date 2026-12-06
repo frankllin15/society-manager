@@ -2,14 +2,19 @@ import { z } from "zod";
 
 // Formato da entrada: valida o formulário no front e a requisição na API.
 
-export const mandateRoles = [
+/** Cargos que a plenária elege. */
+export const electedRoles = [
   "president",
   "vice_president",
   "first_secretary",
   "second_secretary",
   "treasurer",
 ] as const;
+
+// O Conselheiro é indicado pelo Conselho, não eleito: fica fora das eleições.
+export const mandateRoles = [...electedRoles, "counselor"] as const;
 export type MandateRole = (typeof mandateRoles)[number];
+export type ElectedRole = (typeof electedRoles)[number];
 
 export const roleLabels: Record<MandateRole, string> = {
   president: "Presidente",
@@ -17,6 +22,7 @@ export const roleLabels: Record<MandateRole, string> = {
   first_secretary: "1º Secretário",
   second_secretary: "2º Secretário",
   treasurer: "Tesoureiro",
+  counselor: "Conselheiro",
 };
 
 /** Inclusão de alguém na diretoria (qualquer membro da diretoria pode incluir). */

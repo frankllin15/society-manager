@@ -8,6 +8,7 @@ import {
   formatBRL,
   formatDate,
   type MembershipType,
+  meetingDates,
   membershipTypeLabels,
   plural,
   today,
@@ -18,6 +19,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { api, ok } from "../app/api";
 import { usePeople } from "../app/queries";
+import { useAction } from "../app/use-action";
 import { useValidated } from "../app/use-validated";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useFeedback } from "../components/Feedback";
@@ -29,6 +31,7 @@ type FormState = {
   title: string;
   startDate: string;
   endDate: string;
+  startTime: string;
   location: string;
   emphasis: string;
   partners: string;
@@ -39,6 +42,7 @@ const emptyForm: FormState = {
   title: "",
   startDate: today(),
   endDate: "",
+  startTime: "",
   location: "",
   emphasis: "",
   partners: "",
@@ -47,7 +51,7 @@ const emptyForm: FormState = {
 };
 
 function toInput(f: FormState): unknown {
-  return { ...f, endDate: f.endDate || null };
+  return { ...f, endDate: f.endDate || null, startTime: f.startTime || null };
 }
 
 function ActivityFields({ form, setForm }: { form: FormState; setForm: (f: FormState) => void }) {
@@ -61,11 +65,22 @@ function ActivityFields({ form, setForm }: { form: FormState; setForm: (f: FormS
       <Field id="activity-title" label="Nome" hint="Ex.: 1ª Plenária e churrasco" className="md:col-span-2">
         <input {...bind("title")} />
       </Field>
-      <Field id="activity-startDate" label="Data">
+      <Field
+        id="activity-startDate"
+        label={form.recurring ? "Primeiro encontro" : "Data"}
+        hint={form.recurring ? "Repete toda semana neste dia da semana." : undefined}
+      >
         <input {...bind("startDate")} type="date" />
       </Field>
-      <Field id="activity-endDate" label="Até" hint="Só se durar mais de um dia.">
+      <Field
+        id="activity-endDate"
+        label={form.recurring ? "Último encontro" : "Até"}
+        hint={form.recurring ? "Em branco: até o fim do ano." : "Só se durar mais de um dia."}
+      >
         <input {...bind("endDate")} type="date" />
+      </Field>
+      <Field id="activity-startTime" label="Horário" hint="Opcional. Ex.: 19:30">
+        <input {...bind("startTime")} type="time" />
       </Field>
       <Field id="activity-location" label="Local">
         <input {...bind("location")} />
@@ -82,7 +97,7 @@ function ActivityFields({ form, setForm }: { form: FormState; setForm: (f: FormS
           checked={form.recurring}
           onChange={(e) => setForm({ ...form, recurring: e.target.checked })}
         />
-        Atividade recorrente (ex.: EBD semanal, pequenos grupos)
+        Atividade recorrente: toda semana (ex.: culto jovem, EBD, pequenos grupos)
       </label>
       <Field
         id="activity-description"
@@ -178,6 +193,7 @@ export function ActivityPage() {
       title: a.title,
       startDate: a.startDate,
       endDate: a.endDate ?? "",
+      startTime: a.startTime ?? "",
       location: a.location ?? "",
       emphasis: a.emphasis ?? "",
       partners: a.partners ?? "",
@@ -282,6 +298,7 @@ export function ActivityPage() {
         </form>
 
         <div className="grid content-start gap-6">
+          {a.recurring && <Meetings orgId={orgId} activity={a} />}
           <Attendance
             orgId={orgId}
             activityId={activityId}
@@ -405,6 +422,82 @@ type Attendee = {
 };
 
 // memberTypes: Rol de sócios no dia da atividade, o mesmo que o relatório usa.
+// Recorrente: quantos estavam presentes em cada encontro que já aconteceu (a contagem da secretaria).
+function Meetings({
+  orgId,
+  activity,
+}: {
+  orgId: string;
+  activity: {
+    id: string;
+    startDate: string;
+    endDate: string | null;
+    recurring: boolean;
+    meetings: { date: string; attendees: number }[];
+  };
+}) {
+  const act = useAction();
+  const dates = meetingDates(activity, today()).reverse();
+  const saved = new Map(activity.meetings.map((m) => [m.date, String(m.attendees)]));
+  const [counts, setCounts] = useState<Map<string, string>>(saved);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recarrega só quando a lista salva muda.
+  useEffect(() => setCounts(saved), [activity.meetings]);
+  const filled = [...counts].filter(([, v]) => v.trim() !== "");
+  const average = filled.length ? Math.round(filled.reduce((s, [, v]) => s + Number(v), 0) / filled.length) : null;
+
+  return (
+    <section aria-labelledby="meetings-title" className="card card-border bg-base-100">
+      <div className="card-body gap-2">
+        <h2 id="meetings-title" className="card-title mt-0">
+          Encontros
+        </h2>
+        <p className="text-sm text-base-content/70">
+          Quantos estavam presentes em cada encontro. Deixe em branco o que não foi contado.
+          {average !== null && ` Média: ${average} em ${plural(filled.length, "encontro", "encontros")}.`}
+        </p>
+        {dates.length === 0 ? (
+          <p className="text-sm">O primeiro encontro ainda não aconteceu.</p>
+        ) : (
+          <ul className="grid max-h-80 gap-1 overflow-y-auto">
+            {dates.map((d) => (
+              <li key={d} className="flex items-center justify-between gap-2">
+                <label htmlFor={`meeting-${d}`} className="mt-0 font-normal">
+                  {formatDate(d)}
+                </label>
+                <input
+                  id={`meeting-${d}`}
+                  inputMode="numeric"
+                  className="input-sm w-20 text-right"
+                  value={counts.get(d) ?? ""}
+                  onChange={(e) => setCounts(new Map(counts).set(d, e.target.value.replace(/\D/g, "")))}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="card-actions justify-end">
+          <button
+            type="button"
+            disabled={act.isPending || dates.length === 0}
+            onClick={() =>
+              act.run({
+                ok: "Encontros salvos",
+                call: () =>
+                  api.orgs[":orgId"].activities[":id"].meetings.$put({
+                    param: { orgId, id: activity.id },
+                    json: { meetings: filled.map(([date, v]) => ({ date, attendees: Number(v) })) },
+                  }),
+              })
+            }
+          >
+            Salvar encontros
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Attendance(props: {
   orgId: string;
   activityId: string;
@@ -449,7 +542,10 @@ function Attendance(props: {
     onSuccess: async (person) => {
       setSelected(new Map(selected).set(person.id, "participant"));
       setNewName("");
-      toast(`${person.fullName} cadastrado(a) como não sócio e marcado(a). Salve a presença para confirmar.`, "info");
+      toast(
+        `${person.fullName} entrou em Pessoas como não sócio, com presença marcada. Salve a presença para confirmar.`,
+        "info",
+      );
     },
     onError: (e: Error) => setMessage({ kind: "error", text: e.message }),
   });
@@ -473,6 +569,10 @@ function Attendance(props: {
         <h2 id="attendance-title" className="card-title mt-0">
           Quem participou
         </h2>
+        <p className="text-sm text-base-content/70">
+          Doações feitas na atividade (sangue, alimentos, roupas…) ficam na ficha de cada pessoa, em "Doações", e entram
+          na estatística do ano.
+        </p>
         <p className="text-sm">
           <strong>{total}</strong> {total === 1 ? "pessoa" : "pessoas"}: {plural(memberCount, "sócio", "sócios")},{" "}
           {plural(selected.size - memberCount, "não sócio cadastrado", "não sócios cadastrados")} e{" "}
@@ -519,7 +619,12 @@ function Attendance(props: {
         </ul>
 
         <div className="flex flex-wrap items-end gap-2">
-          <Field id="attendance-new" label="Visitante que não está no cadastro" className="min-w-0 flex-1 basis-48">
+          <Field
+            id="attendance-new"
+            label="Visitante que não está no cadastro"
+            hint="Fica em Pessoas como não sócio. Para quem veio só desta vez, basta contar em “Outros participantes sem cadastro”."
+            className="min-w-0 flex-1 basis-48"
+          >
             <input value={newName} onChange={(e) => setNewName(e.target.value)} />
           </Field>
           <button

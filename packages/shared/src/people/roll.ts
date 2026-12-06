@@ -32,6 +32,9 @@ export function membershipRoll(memberships: RollMembership[]) {
           .filter(([, t]) => t === "active")
           .map(([id]) => id),
       ),
+    /** Primeiro arrolamento da pessoa (o "sócio desde" mais antigo); null para quem nunca foi Sócio. */
+    firstEnrolled: (personId: string): string | null =>
+      history(personId).reduce<string | null>((min, m) => (!min || m.enrolledAt < min ? m.enrolledAt : min), null),
     /** Meses (1 a 12) do ano em que a pessoa foi Sócio ativo em algum dia. */
     activeMonths: (personId: string, year: number) => activeMonths(history(personId), year),
   };

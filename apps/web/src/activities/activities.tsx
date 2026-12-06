@@ -1,4 +1,4 @@
-import { dateRange, monthNames, today } from "@sm/shared";
+import { dateRange, formatDate, lastDay, monthNames, nextOccurrence, occursOn, today } from "@sm/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
@@ -9,11 +9,24 @@ import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const weekdayNames = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** Quando a atividade acontece: o período ou, na recorrente, o dia da semana e o próximo encontro. */
+export function whenText(
+  a: { startDate: string; endDate: string | null; recurring: boolean; startTime: string | null },
+  now = today(),
+) {
+  const time = a.startTime ? `, ${a.startTime.replace(":", "h")}` : "";
+  if (!a.recurring) return `${dateRange(a.startDate, a.endDate)}${time}`;
+  const next = nextOccurrence(a, now);
+  const weekday = weekdayNames[new Date(`${a.startDate}T00:00:00Z`).getUTCDay()];
+  return `Toda ${weekday}${time}${next ? ` · próximo ${formatDate(next)}` : ` · até ${formatDate(lastDay(a))}`}`;
+}
 export function ActivitiesPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/" });
   const { year, setYear } = useOrgYear();
   const [view, setView] = useState<"list" | "month">("list");
-  const [month, setMonth] = useState(new Date().getMonth());
+  const [month, setMonth] = useState(Number(today().slice(5, 7)) - 1);
   // Navega mês a mês, passando de ano dentro dos anos que a tela oferece.
   const goMonth = (delta: number) => {
     const m = month + delta;
@@ -24,8 +37,8 @@ export function ActivitiesPage() {
   const list = useActivities(orgId, year);
 
   const now = today();
-  const upcoming = list.data?.filter((a) => (a.endDate ?? a.startDate) >= now) ?? [];
-  const done = list.data?.filter((a) => (a.endDate ?? a.startDate) < now) ?? [];
+  const upcoming = list.data?.filter((a) => lastDay(a) >= now) ?? [];
+  const done = list.data?.filter((a) => lastDay(a) < now) ?? [];
   const byMonth = Map.groupBy(done, (a) => Number(a.startDate.slice(5, 7)) - 1);
 
   const item = (a: NonNullable<typeof list.data>[number]) => (
@@ -33,7 +46,7 @@ export function ActivitiesPage() {
       key={a.id}
       className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-base-300 px-4 py-3 last:border-b-0"
     >
-      <span className="w-44 shrink-0 text-sm text-base-content/70">{dateRange(a.startDate, a.endDate)}</span>
+      <span className="w-44 shrink-0 text-sm text-base-content/70">{whenText(a, now)}</span>
       <Link
         to="/sociedades/$orgId/atividades/$activityId"
         params={{ orgId, activityId: a.id }}
@@ -44,7 +57,9 @@ export function ActivitiesPage() {
       {a.location && <span className="text-sm text-base-content/70">{a.location}</span>}
       {a.recurring && <span className="badge badge-soft badge-sm">recorrente</span>}
       <span className="ml-auto text-sm">
-        {a.attendeesCount} {a.attendeesCount === 1 ? "pessoa" : "pessoas"}
+        {a.recurring && a.meetings
+          ? `média de ${a.meetings.average} em ${a.meetings.count} ${a.meetings.count === 1 ? "encontro" : "encontros"}`
+          : `${a.attendeesCount} ${a.attendeesCount === 1 ? "pessoa" : "pessoas"}`}
       </span>
     </li>
   );
@@ -164,9 +179,9 @@ export function ActivitiesPage() {
   );
 }
 
-type CalendarActivity = { id: string; title: string; startDate: string; endDate: string | null };
+type CalendarActivity = { id: string; title: string; startDate: string; endDate: string | null; recurring: boolean };
 
-/** Grade do mês (semana começando no domingo); atividade de vários dias aparece em cada dia. */
+/** Grade do mês (semana começando no domingo); atividade de vários dias aparece em cada dia, e a recorrente, em cada encontro. */
 // shortcut: só mostra atividades que começam no ano escolhido; uma que começa em dezembro e termina em janeiro não aparece em janeiro.
 function MonthGrid({
   orgId,
@@ -189,8 +204,7 @@ function MonthGrid({
   while (cells.length % 7) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   const now = today();
-  const on = (day: number) =>
-    activities.filter((a) => a.startDate <= iso(day) && iso(day) <= (a.endDate ?? a.startDate));
+  const on = (day: number) => activities.filter((a) => occursOn(a, iso(day)));
 
   return (
     <table className="mt-2 w-full table-fixed border-collapse text-sm">

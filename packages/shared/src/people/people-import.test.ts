@@ -76,3 +76,23 @@ test("without a name column nothing is read", () => {
 test("nameKey ignores accents, case and extra spaces", () => {
   expect(nameKey("  Débora   SANTANA ")).toBe(nameKey("debora santana"));
 });
+
+test("reads the form fields: children, church data, officer and donor registries", () => {
+  const { rows } = readPeopleTable([
+    ["Nome", "Tem filhos", "Profissão", "Cargo na UMP", "Oficial", "Doador"],
+    ["Ana Souza", "2", "Enfermeira", "Tesoureira", "Diácono", "Sangue e medula"],
+    ["Bruno Lima", "não", "", "", "", "não"],
+    ["Carla Dias", "talvez", "", "", "", "rim"],
+  ]);
+  expect(rows[0]!.person).toMatchObject({
+    hasChildren: true,
+    childrenCount: 2,
+    profession: "Enfermeira",
+    umpRole: "Tesoureira",
+    churchOfficer: "deacon",
+    registeredDonor: ["blood", "marrow"],
+  });
+  expect(rows[1]!.person).toMatchObject({ hasChildren: false, childrenCount: 0, registeredDonor: [] });
+  expect(rows[2]!.warnings).toHaveLength(2);
+  expect(rows[2]!.errors).toEqual([]);
+});

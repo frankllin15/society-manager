@@ -29,14 +29,16 @@ const url = () => `/api/orgs/${org}/entries`;
 const post = (body: object) => f.request(url(), treasurer, { method: "POST", body });
 const base = { date: "2025-03-17", description: "Devolução ao Conselho", category: "council_refund", amount: 95_895 };
 
-test("the category decides the direction", async () => {
+test("the category decides the direction, and a change of category never flips it", async () => {
   const res = await post({ ...base, accountId: account });
   expect(res.status).toBe(201);
   const row = (await res.json()) as Row;
   expect(row.direction).toBe("out");
 
-  const patched = await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
-  expect(((await patched.json()) as Row).direction).toBe("in");
+  const flip = await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { category: "donation" } });
+  expect(flip.status).toBe(400);
+  const same = await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { category: "purchase" } });
+  expect(((await same.json()) as Row).direction).toBe("out");
 });
 
 test("lists the year's rows with the opening balance", async () => {

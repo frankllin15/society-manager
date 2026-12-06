@@ -1,9 +1,10 @@
 import {
   csvLine,
+  type ElectedRole,
+  electedRoles,
   electionRuleLabels,
+  feeEngagementLabels,
   formatVoterCode,
-  type MandateRole,
-  mandateRoles,
   roleLabels,
   voterCodesMessage,
 } from "@sm/shared";
@@ -33,7 +34,7 @@ type OfficeDraft = {
   position: number;
   rule: "absolute" | "simple";
   maxNominations: number;
-  mandateRole: MandateRole | "";
+  mandateRole: ElectedRole | "";
 };
 
 export function ElectionSetupPage() {
@@ -158,7 +159,8 @@ export function ElectionSetupPage() {
       position: o.position,
       rule: o.rule,
       maxNominations: o.maxNominations,
-      mandateRole: o.mandateRole ?? "",
+      // A API só aceita cargos eleitos no cargo da eleição.
+      mandateRole: (o.mandateRole as ElectedRole | null) ?? "",
     });
   const editing = office?.id ? s.offices.find((o) => o.id === office.id) : undefined;
 
@@ -227,6 +229,11 @@ export function ElectionSetupPage() {
                     {v.name}
                     {!v.activeOnDate && (
                       <span className="badge badge-warning badge-soft ml-2 badge-sm">não ativo na data</span>
+                    )}
+                    {(v.fees === "none" || v.fees === "partial") && (
+                      <span className="badge badge-ghost ml-2 badge-sm">
+                        {feeEngagementLabels[v.fees].toLowerCase()} no ano
+                      </span>
                     )}
                   </td>
                   <td>
@@ -336,7 +343,8 @@ export function ElectionSetupPage() {
           </table>
         </div>
         <p className="text-sm text-base-content/70">
-          Quem já indicou, foi indicado, concorreu ou votou não pode ser removido: use "Pode ser votado" desligado.
+          Quem já indicou, foi indicado, concorreu ou votou não pode ser removido: use "Pode ser votado" desligado. Se o
+          estatuto exige estar em dia com a contribuição, a lista marca quem não pagou ou pagou menos da metade no ano.
         </p>
       </section>
 
@@ -554,10 +562,10 @@ export function ElectionSetupPage() {
             <Field id="office-role" label="Cargo na diretoria" hint="Para lançar o eleito na Diretoria do próximo ano.">
               <select
                 value={office.mandateRole}
-                onChange={(e) => setOffice({ ...office, mandateRole: e.target.value as MandateRole | "" })}
+                onChange={(e) => setOffice({ ...office, mandateRole: e.target.value as ElectedRole | "" })}
               >
                 <option value="">Nenhum</option>
-                {mandateRoles.map((r) => (
+                {electedRoles.map((r) => (
                   <option key={r} value={r}>
                     {roleLabels[r]}
                   </option>

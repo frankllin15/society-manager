@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { activitySchema, attendanceSchema } from "@sm/shared";
+import { activitySchema, attendanceSchema, meetingsSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
@@ -9,6 +9,7 @@ import {
   createActivity,
   removeActivity,
   setAttendance,
+  setMeetings,
   updateActivity,
 } from "./activities";
 
@@ -36,6 +37,11 @@ export const activityRoutes = new Hono<TenantEnv>()
 
   .put("/:id/attendance", zValidator("param", idParam), zValidator("json", attendanceSchema), async (c) => {
     await setAttendance(c.var, c.req.valid("param").id, c.req.valid("json"));
+    return c.json({ ok: true as const });
+  })
+
+  .put("/:id/meetings", zValidator("param", idParam), zValidator("json", meetingsSchema), async (c) => {
+    await setMeetings(c.var, c.req.valid("param").id, c.req.valid("json"));
     return c.json({ ok: true as const });
   })
 

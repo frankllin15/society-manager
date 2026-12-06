@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { accountSchema } from "@sm/shared";
+import { accountPatchSchema, accountSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
@@ -12,6 +12,6 @@ export const accountRoutes = new Hono<TenantEnv>()
   .post("/", zValidator("json", accountSchema), async (c) =>
     c.json(await createAccount(c.var, c.req.valid("json")), 201),
   )
-  .patch("/:id", zValidator("param", idParam), zValidator("json", accountSchema.partial()), async (c) =>
+  .patch("/:id", zValidator("param", idParam), zValidator("json", accountPatchSchema), async (c) =>
     c.json(await updateAccount(c.var, c.req.valid("param").id, c.req.valid("json"))),
   );

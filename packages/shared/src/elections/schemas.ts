@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { mandateRoles } from "../board/schemas";
+import { electedRoles } from "../board/schemas";
 import { isoDate } from "../fields";
 
 // Formato da entrada: valida o formulário no front e a requisição na API.
@@ -19,7 +19,7 @@ export const electionOfficeSchema = z.object({
   position: z.number().int().min(1).max(99).optional(),
   rule: z.enum(["absolute", "simple"]),
   maxNominations: z.number().int("Número inválido").min(0, "Mínimo 0").max(50, "Máximo 50"),
-  mandateRole: z.enum(mandateRoles).nullable().optional(),
+  mandateRole: z.enum(electedRoles).nullable().optional(),
 });
 export type ElectionOfficeInput = z.infer<typeof electionOfficeSchema>;
 export const electionVoterUpdateSchema = z.object({

@@ -22,6 +22,7 @@ import {
   parseBRL,
   splitSchema,
   summarize,
+  thisYear,
   today,
   toEntryInput,
   transferSchema,
@@ -87,7 +88,16 @@ export function CashPage() {
   const { year } = useOrgYear();
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa" });
   // Mês de 1 a 12; null é o ano todo.
-  const [month, setMonth] = useState<number | null>(search.mes ?? new Date().getMonth() + 1);
+  // Abre no mês de hoje; num ano passado, em dezembro; num ano futuro, em janeiro.
+  const thisMonth = today().slice(0, 7);
+  const openingMonth = (y: number) => (y === thisYear() ? Number(thisMonth.slice(5, 7)) : y < thisYear() ? 12 : 1);
+  const [month, setMonth] = useState<number | null>(search.mes ?? openingMonth(year));
+  const [shownYear, setShownYear] = useState(year);
+  if (shownYear !== year) {
+    setShownYear(year);
+    setMonth(openingMonth(year));
+  }
+  const monthAhead = month !== null && `${year}-${String(month).padStart(2, "0")}` > thisMonth;
 
   const book = useEntries(orgId, year);
   const {
@@ -388,7 +398,8 @@ export function CashPage() {
           label={`Categoria de ${t.description}`}
           display={entryCategories[t.category].label}
           initial={t.category}
-          options={categoryOptions}
+          // Só categorias do mesmo lado: trocar de categoria não vira saída em entrada.
+          options={categoryOptions.filter((o) => entryCategories[o.value].direction === t.direction)}
           onSave={(category) => saveField(t.id, { category: category as EntryCategory })}
         />
       ),
@@ -497,7 +508,7 @@ export function CashPage() {
               <ArrowLeftRight aria-hidden className="size-4" /> Transferir entre contas
             </button>
           )}
-          {month !== null && !monthClosing && (
+          {month !== null && !monthClosing && !monthAhead && (
             <button type="button" disabled={act.isPending} onClick={() => setClosed(true)}>
               <Lock aria-hidden className="size-4" /> Fechar {monthNames[month - 1]}
             </button>

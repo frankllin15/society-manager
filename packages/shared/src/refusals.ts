@@ -30,25 +30,33 @@ const refusalTexts = {
   notice: ({ message }: { message: string }) => message,
 
   // Diretoria
-  person_without_access: "Esta pessoa ainda não tem acesso. Gere o acesso na ficha dela e depois inclua na diretoria.",
   already_in_board: "Esta pessoa já tem um cargo na diretoria deste ano.",
   role_taken: "Este cargo já tem alguém na diretoria deste ano. Troque ou remova quem está nele antes.",
   invalid_year: "Só a diretoria do ano atual e a do próximo podem ser alteradas; as anteriores ficam para consulta.",
   cannot_remove_self: "Você não pode remover o próprio mandato.",
 
+  // Atividades
+  not_a_meeting_date: "Só dá para registrar presentes nos dias de encontro da atividade que já chegaram.",
+
   // Pessoas
   person_has_money:
     'Esta pessoa tem lançamentos ou contribuições no Caixa, por isso o cadastro não pode ser removido. Se ela saiu da sociedade, use "Desarrolar" no vínculo. Se é um cadastro duplicado, mude os lançamentos para o cadastro certo no Caixa e tente de novo.',
+  person_in_board:
+    "Esta pessoa tem cargo na diretoria. Remova o cargo em Configurações › Diretoria antes de remover o cadastro.",
   membership_unchanged: "A pessoa já tem esse tipo de vínculo.",
   membership_date_conflict: "A data precisa ser depois do início do vínculo atual e de qualquer vínculo anterior.",
   form_closed: "Este link de ficha não está mais ativo. Peça um link novo à diretoria.",
 
   // Caixa
+  account_has_balance:
+    "Esta conta ainda tem saldo. Transfira o dinheiro para outra conta antes de desativar: assim o saldo não some das listas.",
   month_closed: ({ month }: { month: string }) =>
     `O mês ${month} está fechado. Para lançar ou corrigir, reabra o mês no Caixa.`,
   month_already_closed: "Este mês já está fechado.",
   use_transfer:
     'Transferências entre contas são lançadas em "Transferir entre contas" e só mudam apagando e lançando de novo.',
+  direction_change:
+    "A categoria nova precisa ser do mesmo tipo (entrada ou saída). Se o lançamento foi feito do lado errado, exclua e lance de novo.",
   transfer_same_account: "As duas pernas da transferência não podem ficar na mesma conta.",
   split_not_allowed: "Transferências, mensalidades e o pagamento da ACI não podem ser divididos.",
   split_total_mismatch: "As partes precisam somar o valor original do lançamento.",

@@ -1,5 +1,6 @@
 import { schema } from "@sm/db";
 import { and, eq, sql } from "drizzle-orm";
+import { linkMandates } from "../board/board";
 import { setPassword } from "../platform/auth";
 import { db, type Tx } from "../platform/db";
 import { type Actor, orgWrite } from "../platform/org-write";
@@ -88,6 +89,7 @@ export async function grantAccess(actor: Actor, personId: string) {
         });
       }
       await tx.update(schema.people).set({ userId, updatedAt: new Date() }).where(eq(schema.people.id, person.id));
+      await linkMandates(tx, orgId, person.id, userId);
     }
 
     const [user] = await tx.select().from(schema.authUsers).where(eq(schema.authUsers.id, userId));

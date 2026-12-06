@@ -1,0 +1,1 @@
+ALTER TABLE "election_offices" ADD COLUMN "elected_note" text;

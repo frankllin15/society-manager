@@ -43,6 +43,8 @@ const officeParam = z.object({ id: z.uuid(), officeId: z.uuid() });
 const voterParam = z.object({ id: z.uuid(), voterId: z.uuid() });
 const roundParam = z.object({ id: z.uuid(), roundId: z.uuid() });
 const voterBody = z.object({ voterId: z.uuid() });
+// Na decisão da Mesa, o critério usado (ex.: mais tempo de sócio) vai para o relatório.
+const electBody = voterBody.extend({ note: z.string().trim().max(200).optional() });
 const done = { ok: true } as const;
 
 export const electionRoutes = new Hono<TenantEnv>()
@@ -159,9 +161,10 @@ export const electionRoutes = new Hono<TenantEnv>()
     return c.json(done);
   })
 
-  .post("/:id/offices/:officeId/elect", zValidator("param", officeParam), zValidator("json", voterBody), async (c) => {
+  .post("/:id/offices/:officeId/elect", zValidator("param", officeParam), zValidator("json", electBody), async (c) => {
     const { id, officeId } = c.req.valid("param");
-    await elect(c.var, id, officeId, c.req.valid("json").voterId);
+    const { voterId, note } = c.req.valid("json");
+    await elect(c.var, id, officeId, voterId, note);
     return c.json(done);
   })
 
