@@ -26,6 +26,7 @@ export const auditEntityLabels = {
   mandate: "Diretoria",
   month_closing: "Fechamento de mês",
   aci_payment: "ACI",
+  custom_category: "Categoria própria",
   activity: "Atividade",
   activity_attendance: "Presença",
   activity_meetings: "Encontros da atividade",
@@ -75,7 +76,7 @@ export function auditChanges(before: Json, after: Json): FieldChange[] {
 /** Nome legível do registro: descrição, nome, título ou finalidade, do depois ou do antes. */
 export function auditSubject(before: Json, after: Json): string | null {
   for (const source of [after, before]) {
-    for (const key of ["description", "fullName", "title", "purpose", "fileName", "email", "name"]) {
+    for (const key of ["description", "fullName", "title", "purpose", "fileName", "name", "email"]) {
       const value = source?.[key];
       if (typeof value === "string" && value) return value;
     }
@@ -96,6 +97,7 @@ export const auditFieldLabels: Record<string, string> = {
   thirdParty: "Terceiros",
   deletedAt: "Excluído em",
   archivedAt: "Desativada em",
+  customCategoryId: "Categoria própria",
   direction: "Entrada/saída",
   fullName: "Nome",
   email: "E-mail",

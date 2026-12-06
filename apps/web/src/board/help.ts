@@ -6,7 +6,7 @@ export const boardHelp: HelpTopic = {
   steps: [
     "Escolha o ano: o atual ou o próximo. Depois da eleição, já cadastre a diretoria eleita no ano seguinte.",
     'Antes de incluir alguém, dê acesso à pessoa: em Pessoas, abra a ficha dela e clique em "Gerar acesso". Envie o login e a senha provisória pelo WhatsApp.',
-    'Depois, aqui, escolha a pessoa e o cargo e clique em "Incluir na diretoria". Ela entra com o login e a senha dela.',
+    'Depois, aqui, escolha a pessoa e o cargo e clique em "Incluir na diretoria". O acesso é pelo login e pela senha da própria pessoa.',
     "O acesso de cada membro vale só no ano do mandato. Em janeiro, a diretoria nova assume sozinha.",
     "Para trocar o cargo de alguém (inclusive o seu), escolha o novo cargo na lista. Vale na hora e fica no histórico.",
     "Ninguém pode remover o próprio mandato: peça a outro membro da diretoria.",

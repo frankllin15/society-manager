@@ -201,7 +201,7 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
     async function elect(id: string, name: string) {
       if (
         !(await confirm({
-          title: `Confirmar ${name} como eleito(a) para ${office.name}?`,
+          title: `Confirmar a eleição de ${name} para ${office.name}?`,
           message: "Antes, confirme que a pessoa aceitou o cargo.",
           confirmLabel: "Confirmar eleito",
         }))
@@ -266,6 +266,26 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
                 Abrir {next.number}º escrutínio
               </button>
             )}
+            {next.kind === "round" && office.workflow.acclaim.ok && (
+              <button
+                type="button"
+                disabled={act.isPending}
+                onClick={() => {
+                  const name = office.workflow.acclaim.ok ? office.workflow.acclaim.voter.name : "";
+                  act.run({
+                    ok: `${name}: eleição por aclamação registrada`,
+                    call: () => offices.acclaim.$post({ param: officeParam }),
+                    confirm: {
+                      title: `Eleger ${name} por aclamação?`,
+                      message: `${name} é o único candidato que aceitou. Use a aclamação só se o estatuto ou a assembleia permitirem; senão, abra o escrutínio. O relatório da eleição registra que foi por aclamação.`,
+                      confirmLabel: "Eleger por aclamação",
+                    },
+                  });
+                }}
+              >
+                Eleger por aclamação
+              </button>
+            )}
             {next.kind === "elect" &&
               (next.candidates.length <= 4 ? (
                 next.candidates.map((c) => (
@@ -288,7 +308,7 @@ function NowBanner({ s, orgId, focus }: { s: ElectionState; orgId: string; focus
                   }}
                 >
                   <label className="grid gap-1">
-                    Eleito(a)
+                    Eleição confirmada
                     <select className="w-auto" value={picked?.id ?? ""} onChange={(e) => setPick(e.target.value)}>
                       <option value="">Escolha…</option>
                       {next.candidates.map((c) => (
@@ -415,7 +435,7 @@ function nextAction(o: ElectionOffice): Next {
           o.maxNominations > 0
             ? "Antes, registre no cargo, abaixo, quem aceitou a indicação: só eles entram na cédula."
             : "Todos os elegíveis entram na cédula.",
-        winner_unavailable: `Quem venceu o ${last}º escrutínio não pode ser eleito(a) (declinou, já foi eleito(a) em outro cargo ou foi marcado(a) como não votável). Abra um novo escrutínio sem essa pessoa.`,
+        winner_unavailable: `Quem venceu o ${last}º escrutínio não pode assumir (declinou, já tem outro cargo nesta eleição ou não pode ser votado). Abra um novo escrutínio sem essa pessoa.`,
         no_majority: `Ninguém alcançou a maioria no ${last}º escrutínio.${number <= 2 ? " Se preciso, inclua candidatos no cargo, abaixo." : " Concorrem só os finalistas."}`,
       }[reason];
       return { kind: "round", number, title: `${number}º escrutínio`, hint };
@@ -553,7 +573,7 @@ function OfficeCard({
         {o.elected ? (
           <>
             <p className="flex items-center gap-2 text-lg font-semibold text-success">
-              <CheckCircle2 aria-hidden className="size-6" /> Eleito(a): {o.elected.name}
+              <CheckCircle2 aria-hidden className="size-6" /> Eleição de {o.elected.name}
             </p>
             <details className="text-sm">
               <summary className="cursor-pointer text-base-content/70">Ver indicações e apuração</summary>

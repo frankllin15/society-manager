@@ -16,10 +16,11 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
-import { api, ok } from "../app/api";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { api, loadError, ok } from "../app/api";
 import { usePeople } from "../app/queries";
 import { useAction } from "../app/use-action";
+import { useUnsavedWarning } from "../app/use-unsaved";
 import { useValidated } from "../app/use-validated";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useFeedback } from "../components/Feedback";
@@ -186,10 +187,10 @@ export function ActivityPage() {
     },
   });
 
-  useEffect(() => {
+  const saved = useMemo(() => {
     const a = activity.data;
-    if (!a) return;
-    setForm({
+    if (!a) return null;
+    return {
       title: a.title,
       startDate: a.startDate,
       endDate: a.endDate ?? "",
@@ -199,8 +200,11 @@ export function ActivityPage() {
       partners: a.partners ?? "",
       description: a.description ?? "",
       recurring: a.recurring,
-    });
+    };
   }, [activity.data]);
+  useEffect(() => {
+    if (saved) setForm(saved);
+  }, [saved]);
 
   const save = useMutation({
     mutationFn: async (json: ActivityInput) => {
@@ -220,6 +224,10 @@ export function ActivityPage() {
     },
   });
 
+  useUnsavedWarning(
+    !!saved && !remove.isPending && !remove.isSuccess && JSON.stringify(form) !== JSON.stringify(saved),
+  );
+
   function submit(e: FormEvent) {
     e.preventDefault();
     const input = validate();
@@ -236,7 +244,10 @@ export function ActivityPage() {
     return (
       <main>
         <p role="alert" className="alert alert-error alert-soft">
-          {activity.error.message}
+          {loadError(
+            activity.error,
+            "Atividade não encontrada. Confira o endereço ou volte para a lista de Atividades.",
+          )}
         </p>
       </main>
     );

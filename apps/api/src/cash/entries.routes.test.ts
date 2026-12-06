@@ -141,3 +141,65 @@ describe("transfers", () => {
     expect(await listYear()).toEqual([]);
   });
 });
+
+test("bulk edit links several entries at once, and one refusal changes none", async () => {
+  const make = async (description: string, category = "purchase") =>
+    ((await (await post({ ...base, description, category, accountId: account })).json()) as Row).id;
+  const a = await make("Carvão");
+  const b = await make("Refrigerante");
+  const [activity] = await db
+    .insert(schema.activities)
+    .values({ organizationId: org, title: "Churrasco", startDate: "2025-03-17" })
+    .returning();
+  const bulk = (body: object) => f.request(`${url()}/bulk`, treasurer, { method: "POST", body });
+
+  expect((await bulk({ ids: [a, b], changes: { activityId: activity!.id } })).status).toBe(200);
+  const linked = await db.select().from(schema.entries).where(eq(schema.entries.activityId, activity!.id));
+  expect(linked.map((r) => r.id).sort()).toEqual([a, b].sort());
+
+  // Uma saída não vira entrada: a recusa desfaz a mudança das outras.
+  const income = await make("Oferta", "donation");
+  expect((await bulk({ ids: [a, income], changes: { category: "donation" } })).status).toBe(400);
+  const [still] = await db.select().from(schema.entries).where(eq(schema.entries.id, a));
+  expect(still!.category).toBe("purchase");
+});
+
+test("a custom category sets its fixed category, and deleting it keeps the entries with the fixed one", async () => {
+  const cats = `/api/orgs/${org}/custom-categories`;
+  const res = await f.request(cats, treasurer, {
+    method: "POST",
+    body: { name: "Lanche do culto", category: "event_expense" },
+  });
+  expect(res.status).toBe(201);
+  const custom = (await res.json()) as { id: string };
+  expect(
+    (await f.request(cats, treasurer, { method: "POST", body: { name: "Lanche do culto", category: "purchase" } }))
+      .status,
+  ).toBe(409);
+
+  // Escolher a própria acerta a fixa; trocar a fixa depois solta a própria.
+  const row = (await (
+    await post({ ...base, category: "purchase", customCategoryId: custom.id, accountId: account })
+  ).json()) as Row & {
+    customCategoryId: string | null;
+  };
+  expect([row.category, row.customCategoryId]).toEqual(["event_expense", custom.id]);
+  const changed = (await (
+    await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { category: "purchase" } })
+  ).json()) as Row & { customCategoryId: string | null };
+  expect([changed.category, changed.customCategoryId]).toEqual(["purchase", null]);
+
+  await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { customCategoryId: custom.id } });
+  expect((await f.request(`${cats}/${custom.id}`, treasurer, { method: "DELETE" })).status).toBe(200);
+  const [kept] = await db.select().from(schema.entries).where(eq(schema.entries.id, row.id));
+  expect([kept!.category, kept!.customCategoryId]).toEqual(["event_expense", null]);
+
+  // Uma saída não vira entrada pela categoria própria.
+  const income = (await (
+    await f.request(cats, treasurer, { method: "POST", body: { name: "Oferta do culto", category: "donation" } })
+  ).json()) as { id: string };
+  expect(
+    (await f.request(`${url()}/${row.id}`, treasurer, { method: "PATCH", body: { customCategoryId: income.id } }))
+      .status,
+  ).toBe(400);
+});

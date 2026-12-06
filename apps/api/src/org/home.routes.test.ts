@@ -31,6 +31,9 @@ beforeAll(async () => {
   user = await f.user(org, "treasurer");
   emptyPresident = await f.user(empty, "president");
   await f.yearParams(org, year, { duesRateBps: 300, openingBalance: 10_000 });
+  // Como na criação da sociedade, quem a criou já está no cadastro.
+  await f.person(org, "Presidente Fundador");
+  await f.person(empty, "Presidente Fundador");
   await f.person(org, "Sócio Atrasado", { membership: { type: "active", since: `${year - 1}-01-01` } });
   const [, withReceipt] = await f.entries(org, [
     { date: `${year}-02-10`, category: "donation", amount: 5_000 },

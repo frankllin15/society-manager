@@ -51,7 +51,7 @@ export function PasswordPage() {
     await status.refetch();
     toast(
       firstAccess
-        ? "Senha criada. Bem-vindo(a)!"
+        ? "Senha criada. Boas-vindas!"
         : creating
           ? "Senha criada. Agora você também entra com e-mail e senha."
           : "Senha trocada.",

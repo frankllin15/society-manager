@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { entrySchema, splitSchema, transferSchema } from "@sm/shared";
+import { bulkEntrySchema, entrySchema, splitSchema, transferSchema } from "@sm/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
@@ -25,6 +25,17 @@ export const entryRoutes = new Hono<TenantEnv>()
   .post("/:id/split", zValidator("param", idParam), zValidator("json", splitSchema), async (c) => {
     const rows = await withEntries(c.var, (entries) => entries.split(c.req.valid("param").id, c.req.valid("json")));
     return c.json(rows, 201);
+  })
+
+  // Numa transação só: se um lançamento recusar (mês fechado, origem que não deixa), nenhum muda.
+  .post("/bulk", zValidator("json", bulkEntrySchema), async (c) => {
+    const { ids, changes } = c.req.valid("json");
+    const rows = await withEntries(c.var, async (entries) => {
+      const done = [];
+      for (const id of ids) done.push(await entries.update(id, changes));
+      return done;
+    });
+    return c.json(rows);
   })
 
   .patch("/:id", zValidator("param", idParam), zValidator("json", entrySchema.partial()), async (c) => {

@@ -8,7 +8,7 @@ import {
   formatPercent,
   today,
 } from "@sm/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { cashBook } from "../cash/cash-book";
 import { withEntries } from "../cash/entries";
 import { roll } from "../people/roll";
@@ -58,7 +58,7 @@ export async function aciOverview(orgId: string, year: number, date = cutoffDate
   const [base, payments] = await Promise.all([
     aciBase(orgId, year, date),
     db
-      .select({ payment: schema.aciPayments, closedBy: schema.authUsers.email })
+      .select({ payment: schema.aciPayments, closedBy: schema.authUsers.name })
       .from(schema.aciPayments)
       .innerJoin(schema.authUsers, eq(schema.authUsers.id, schema.aciPayments.createdBy))
       .where(and(eq(schema.aciPayments.organizationId, orgId), eq(schema.aciPayments.year, year)))
@@ -73,7 +73,7 @@ export async function aciOverview(orgId: string, year: number, date = cutoffDate
     contributingMembers: base.contributingMembers,
     balance: base.balance,
     simulations,
-    payments: payments.map((p) => ({ ...p.payment, createdByEmail: p.closedBy })),
+    payments: payments.map((p) => ({ ...p.payment, createdByName: p.closedBy })),
   };
 }
 
@@ -161,6 +161,18 @@ export async function undoAci(actor: Actor, id: string) {
       );
     if (!payment) throw refuse("not_found", 404);
     const entry = await entries.remove(payment.entryId, "aci");
+    // Se o lançamento foi dividido no Caixa (parte verba, parte caixa), as outras partes saem junto.
+    const parts = await tx
+      .select({ id: schema.entries.id })
+      .from(schema.entries)
+      .where(
+        and(
+          eq(schema.entries.organizationId, orgId),
+          eq(schema.entries.splitFrom, payment.entryId),
+          isNull(schema.entries.deletedAt),
+        ),
+      );
+    for (const p of parts) await entries.remove(p.id, "aci");
     const [undone] = await tx
       .update(schema.aciPayments)
       .set({ status: "undone", undoneBy: userId, undoneAt: new Date() })

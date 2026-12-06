@@ -17,9 +17,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Copy, KeyRound, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { api, apiError, ok } from "../app/api";
+import { api, apiError, loadError, ok } from "../app/api";
 import { authClient } from "../app/auth-client";
 import { useOrgYear } from "../app/org-year";
+import { useUnsavedWarning } from "../app/use-unsaved";
 import { useValidated } from "../app/use-validated";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useFeedback } from "../components/Feedback";
@@ -46,7 +47,7 @@ export function NewPersonPage() {
       return ok(api.orgs[":orgId"].people.$post({ param: { orgId }, json }));
     },
     onSuccess: async (person) => {
-      toast(`${person.fullName} cadastrado(a).`);
+      toast(`Cadastro de ${person.fullName} criado.`);
       navigate({ to: "/sociedades/$orgId/pessoas/$personId", params: { orgId, personId: person.id } });
     },
   });
@@ -145,11 +146,19 @@ export function PersonPage() {
       await ok(api.orgs[":orgId"].people[":id"].$delete({ param: { orgId, id: personId } }));
     },
     onSuccess: async () => {
-      toast(`${person.data?.fullName ?? "Pessoa"} removido(a) do cadastro.`);
+      toast(`Cadastro de ${person.data?.fullName ?? "pessoa"} removido.`);
       queryClient.removeQueries({ queryKey });
       await navigate({ to: "/sociedades/$orgId/pessoas", params: { orgId } });
     },
   });
+
+  // Depois de remover, a tela sai sem perguntar.
+  useUnsavedWarning(
+    !!person.data &&
+      !remove.isPending &&
+      !remove.isSuccess &&
+      JSON.stringify(form) !== JSON.stringify(formFromPerson(person.data)),
+  );
 
   const save = useMutation({
     mutationFn: async (json: PersonInput) => {
@@ -176,7 +185,7 @@ export function PersonPage() {
     return (
       <main>
         <p role="alert" className="alert alert-error alert-soft">
-          {person.error.message}
+          {loadError(person.error, "Pessoa não encontrada. Confira o endereço ou volte para a lista de Pessoas.")}
         </p>
       </main>
     );
@@ -234,6 +243,7 @@ export function PersonPage() {
         </form>
         <div className="grid content-start gap-6">
           <MembershipSection
+            key={personId}
             orgId={orgId}
             personId={personId}
             memberships={person.data.memberships}
@@ -346,7 +356,7 @@ function AccessCard(props: {
                 onClick={() =>
                   void ask({
                     title: "Redefinir a senha?",
-                    message: `${fullName} recebe uma senha provisória nova e sai dos aparelhos onde estava conectado(a). A senha atual deixa de valer.`,
+                    message: `${fullName} recebe uma senha provisória nova e a sessão termina em todos os aparelhos. A senha atual deixa de valer.`,
                     confirmLabel: "Redefinir senha",
                   }).then((ok) => ok && generate.mutate())
                 }
@@ -610,10 +620,12 @@ function MembershipSection(props: {
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: (_, action) => {
+      // A próxima mudança não herda a data desta.
+      setDate(today());
       toast(
         action === "change"
           ? `Agora é ${membershipTypeLabels[type].toLowerCase()} desde ${formatDate(date)}.`
-          : `Desarrolado(a) em ${formatDate(date)}.`,
+          : `Saída do rol em ${formatDate(date)}.`,
       );
     },
   });

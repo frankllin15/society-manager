@@ -11,7 +11,7 @@ test("a manual entry changes freely, but never into a monthly fee or a transfer"
 test("the ACI entry only changes its links in the cash book and is never deleted there", () => {
   expect(entryChangeProblem("aci", { grantId: null, activityId: null })).toBeNull();
   expect(entryChangeProblem("aci", { amount: 1 })).toBe("use_aci");
-  expect(entryPolicy("aci")).toMatchObject({ canSplit: false, canDelete: false });
+  expect(entryPolicy("aci")).toMatchObject({ canSplit: true, canDelete: false });
 });
 
 test("a monthly fee keeps its category; a transfer has no person nor third-party flag", () => {

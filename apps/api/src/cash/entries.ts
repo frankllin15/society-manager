@@ -44,7 +44,7 @@ export function withEntries<T>(actor: Actor, fn: (entries: Entries, w: OrgWrite)
 }
 
 export type Entries = ReturnType<typeof entriesOf>;
-type Link = "grantId" | "activityId" | "personId";
+type Link = "grantId" | "activityId" | "personId" | "customCategoryId";
 
 function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
   const T = schema.entries;
@@ -74,6 +74,26 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
     await own(schema.people, [input.personId]);
   }
 
+  // Categoria própria: a fixa passa a ser a base dela. Trocar só a fixa solta a própria (ela não vale mais).
+  async function withCustom<I extends Partial<EntryInput>>(input: I, before?: Entry): Promise<I> {
+    if (input.customCategoryId) {
+      const [custom] = await tx
+        .select()
+        .from(schema.customCategories)
+        .where(
+          and(
+            eq(schema.customCategories.organizationId, orgId),
+            eq(schema.customCategories.id, input.customCategoryId),
+          ),
+        );
+      if (!custom) throw entryError("invalid_reference");
+      return { ...input, category: custom.category };
+    }
+    if (input.category && input.customCategoryId === undefined && input.category !== before?.category)
+      return { ...input, customCategoryId: null };
+    return input;
+  }
+
   return {
     /**
      * Lança uma entrada ou saída. A origem diz quem está lançando: o Caixa ("manual"), a Mensalidade ou a ACI.
@@ -84,6 +104,7 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       origin: Exclude<EntryOrigin, "transfer"> = "manual",
       attach?: (row: Entry) => Promise<object>,
     ) {
+      input = await withCustom(input);
       const problem = categoryProblem(origin, input.category);
       if (problem) throw entryError(problem);
       await assertOpen([input.date]);
@@ -151,9 +172,13 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
       const others = await tx
         .insert(T)
         .values(
-          parts
-            .slice(1)
-            .map((p, i) => ({ ...copy, amount: p.amount, grantId: p.grantId ?? null, description: label(i + 1) })),
+          parts.slice(1).map((p, i) => ({
+            ...copy,
+            amount: p.amount,
+            grantId: p.grantId ?? null,
+            description: label(i + 1),
+            splitFrom: before.splitFrom ?? before.id,
+          })),
         )
         .returning();
       const attachments = await tx.select().from(schema.attachments).where(eq(schema.attachments.entryId, before.id));
@@ -165,13 +190,14 @@ function entriesOf({ tx, orgId, audit, own }: OrgWrite) {
           );
       }
       await log(before.id, "update", before, { ...first, splitInto: others.map((o) => o.id) });
-      for (const o of others) await log(o.id, "create", null, { ...o, splitFrom: before.id });
+      for (const o of others) await log(o.id, "create", null, o);
       return [first!, ...others];
     },
 
     /** Alteração. `as` é a tela dona do lançamento quando é ela quem altera; sem ele, valem as regras do Caixa. */
-    async update(id: string, input: Partial<EntryInput>, as?: EntryOrigin) {
+    async update(id: string, changed: Partial<EntryInput>, as?: EntryOrigin) {
       const before = await find(id);
+      const input = await withCustom(changed, before);
       // Vale para a data atual e para a nova: não dá para tirar nem colocar lançamento num mês fechado.
       await assertOpen([before.date, input.date]);
       // Só o que muda de fato conta: reenviar o valor atual de um campo travado não é alteração.

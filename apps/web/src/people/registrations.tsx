@@ -45,24 +45,41 @@ const fieldLabels: [string, string, (v: unknown) => string][] = [
   ],
 ];
 
-function Fields({ payload }: { payload: Payload }) {
-  const filled = fieldLabels.filter(
-    ([key]) =>
-      payload[key] !== null &&
-      payload[key] !== undefined &&
-      payload[key] !== "" &&
-      !(Array.isArray(payload[key]) && payload[key].length === 0),
-  );
+const blank = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+
+/** O que veio na ficha; com o cadastro atual, só o que muda (com o valor de antes) e a lista do que ficou igual. */
+function Fields({ payload, current }: { payload: Payload; current?: Payload }) {
+  const filled = fieldLabels.filter(([key]) => !blank(payload[key]));
   if (filled.length === 0) return <p className="text-sm text-base-content/70">Só o nome foi preenchido.</p>;
+  const same = (key: string) => current && JSON.stringify(payload[key]) === JSON.stringify(current[key]);
+  const changed = filled.filter(([key]) => !same(key));
+  const unchanged = filled.filter(([key]) => same(key));
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      {filled.map(([key, label, format]) => (
-        <div key={key} className="contents">
-          <dt className="text-base-content/70">{label}</dt>
-          <dd>{format(payload[key])}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {changed.length === 0 ? (
+        <p className="text-sm text-base-content/70">A ficha não muda nada no cadastro atual.</p>
+      ) : (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {changed.map(([key, label, format]) => (
+            <div key={key} className="contents">
+              <dt className="text-base-content/70">{label}</dt>
+              <dd>
+                {format(payload[key])}
+                {current && (
+                  <span className="text-base-content/70">
+                    {" "}
+                    (antes: {blank(current[key]) ? "em branco" : format(current[key])})
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {unchanged.length > 0 && (
+        <p className="text-sm text-base-content/70">Sem mudança: {unchanged.map(([, label]) => label).join(", ")}.</p>
+      )}
+    </>
   );
 }
 
@@ -158,7 +175,7 @@ export function RegistrationsPage() {
                           Enviada em {new Date(r.createdAt).toLocaleString("pt-BR")}
                         </p>
                       </div>
-                      <Fields payload={r.payload} />
+                      <Fields payload={r.payload} current={r.suggestedPerson?.current} />
                       {r.suggestedPerson && (
                         <p role="note" className="alert alert-warning alert-soft text-sm">
                           Já existe no cadastro: {r.suggestedPerson.fullName}. Atualizar preenche só o que veio na

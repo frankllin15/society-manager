@@ -83,7 +83,8 @@ export async function dashboard(orgId: string, year: number) {
     setup: {
       hasParams: !!params,
       hasAccounts: accounts!.n > 0,
-      hasPeople: people!.n > 0,
+      // Quem criou a sociedade já entra no cadastro: a etapa só conta com mais alguém, como a diretoria.
+      hasPeople: people!.n > 1,
       hasBoard: board!.n > 1,
       hasEntries: entries.length > 0,
     },

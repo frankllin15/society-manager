@@ -1,5 +1,6 @@
 // Campos da ficha da pessoa: a mesma ficha no cadastro, no Portal do sócio e na ficha pública.
 import {
+  ageOn,
   churchOfficerLabels,
   type DonorRegistry,
   donorRegistries,
@@ -7,6 +8,7 @@ import {
   educationLabels,
   maritalStatusLabels,
   sexLabels,
+  today,
 } from "@sm/shared";
 import { Field, fieldsetClass } from "../components/Field";
 
@@ -28,6 +30,14 @@ type TextKey =
   | "churchRole"
   | "umpRole"
   | "churchOfficer";
+
+// Sócio ativo da UMP tem de 18 a 35 anos; fora disso, só avisa (pode ser cooperador, ou a data foi digitada errada).
+function ageHint(birthDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return undefined;
+  const age = ageOn(birthDate, today());
+  if (age >= 18 && age <= 35) return undefined;
+  return `${age} anos: fora da idade de sócio ativo da UMP (18 a 35). Confira a data; quem tem mais pode ser cooperador.`;
+}
 export type FormState = Record<TextKey, string> & { registeredDonor: DonorRegistry[] };
 
 export const emptyForm: FormState = {
@@ -148,7 +158,7 @@ export function PersonFields({ form, setForm }: { form: FormState; setForm: (f: 
 
       <fieldset className={fieldsetClass}>
         <legend className="fieldset-legend text-base">Perfil</legend>
-        <Field id="person-birthDate" label="Data de nascimento">
+        <Field id="person-birthDate" label="Data de nascimento" hint={ageHint(form.birthDate)}>
           <input {...bind("birthDate")} type="date" />
         </Field>
         <Field id="person-sex" label="Sexo">

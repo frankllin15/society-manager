@@ -19,8 +19,9 @@ export function whenText(
   const time = a.startTime ? `, ${a.startTime.replace(":", "h")}` : "";
   if (!a.recurring) return `${dateRange(a.startDate, a.endDate)}${time}`;
   const next = nextOccurrence(a, now);
-  const weekday = weekdayNames[new Date(`${a.startDate}T00:00:00Z`).getUTCDay()];
-  return `Toda ${weekday}${time}${next ? ` · próximo ${formatDate(next)}` : ` · até ${formatDate(lastDay(a))}`}`;
+  const day = new Date(`${a.startDate}T00:00:00Z`).getUTCDay();
+  // Sábado e domingo são masculinos: "todo sábado", "toda segunda".
+  return `${day === 0 || day === 6 ? "Todo" : "Toda"} ${weekdayNames[day]}${time}${next ? ` · próximo ${formatDate(next)}` : ` · até ${formatDate(lastDay(a))}`}`;
 }
 export function ActivitiesPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/atividades/" });

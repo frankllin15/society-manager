@@ -81,7 +81,7 @@ export function HistoryPage() {
                 <li key={r.id} className="list-row block text-sm">
                   <p>
                     <span className="text-base-content/70">{new Date(r.createdAt).toLocaleString("pt-BR")}</span> ·{" "}
-                    <strong>{r.userEmail}</strong> {auditActionLabels[r.action] ?? r.action}{" "}
+                    <strong>{r.userName}</strong> {auditActionLabels[r.action] ?? r.action}{" "}
                     <span className="font-semibold">{auditEntityLabels[r.entity] ?? r.entity}</span>
                     {subject && <> “{subject}”</>}
                   </p>

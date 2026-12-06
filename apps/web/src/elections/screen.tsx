@@ -116,7 +116,7 @@ function Stage({ s, now }: { s: ElectionState; now: number }) {
   if (justElected) {
     return (
       <div className="t-centro t-celebra" role="status">
-        <div className="t-estado">Eleito(a)</div>
+        <div className="t-estado">Eleição confirmada</div>
         <h1 className="t-titulo t-celebra-nome">{justElected.elected!.name}</h1>
         <p className="t-celebra-cargo">{justElected.name}</p>
       </div>
@@ -179,7 +179,7 @@ function Stage({ s, now }: { s: ElectionState; now: number }) {
             <div key={l.id} className={`t-linha${l.id === winner ? " t-eleito" : ""}`}>
               <div className="t-nome">
                 {l.name}
-                {l.id === office.elected?.id && <span className="t-tag">eleito(a)</span>}
+                {l.id === office.elected?.id && <span className="t-tag">eleição confirmada</span>}
               </div>
               <div className="t-trilho">
                 <div style={{ width: `${pct(l.votes, r.total)}%` }} />

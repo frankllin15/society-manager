@@ -7,6 +7,8 @@ export function UpdatePrompt() {
   useEffect(() => {
     // No dev o Vite cuida do recarregamento; service worker ali só serviria arquivo velho.
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+    // O navegador embutido do app Claude bloqueia service worker e só deixaria um erro no console (achado 30).
+    if (navigator.userAgent.includes(" Claude/")) return;
     let reg: ServiceWorkerRegistration | undefined;
     const watch = (worker: ServiceWorker | null) => {
       // Sem controller é a primeira instalação, não uma atualização.

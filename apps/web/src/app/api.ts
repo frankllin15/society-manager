@@ -21,10 +21,15 @@ export async function ok<R extends Reply>(
 export async function apiError(
   res: Response,
   fallback = "Não foi possível concluir. Confira os dados e tente novamente.",
-): Promise<Error & { code?: string }> {
+): Promise<Error & { code?: string; status: number }> {
   const body: unknown = await res.json().catch(() => ({}));
   const code = (body as { error?: unknown } | null)?.error;
   return Object.assign(new Error(refusalMessage(body) ?? fallback), {
     code: typeof code === "string" ? code : undefined,
+    status: res.status,
   });
 }
+
+/** Erro ao abrir um registro pelo endereço: id inválido (400) ou inexistente (404) vira "não encontrado". */
+export const loadError = (error: Error, notFound: string) =>
+  [400, 404].includes((error as { status?: number }).status ?? 0) ? notFound : error.message;

@@ -137,13 +137,19 @@ export function ElectionReportPage() {
             <h2>{o.name}</h2>
             {o.elected && final && votes !== undefined && !byMesa && (
               <p>
-                Eleito(a): <strong>{o.elected.name}</strong>, com {plural(votes, "voto", "votos")} (
+                Eleição de <strong>{o.elected.name}</strong>, com {plural(votes, "voto", "votos")} (
                 {pct(votes, final.total)}%).
+              </p>
+            )}
+            {o.elected && o.rounds.length === 0 && (
+              <p>
+                Eleição de <strong>{o.elected.name}</strong> por aclamação, sem escrutínio: foi o único candidato que
+                aceitou a indicação.
               </p>
             )}
             {o.elected && byMesa && (
               <p>
-                Eleito(a) por decisão da mesa: <strong>{o.elected.name}</strong>, depois de{" "}
+                Eleição de <strong>{o.elected.name}</strong> por decisão da mesa, depois de{" "}
                 {plural(o.rounds.length, "escrutínio", "escrutínios")} sem vencedor pela regra.
                 {o.electedNote ? ` Critério: ${o.electedNote}.` : " Critério não registrado."}
               </p>

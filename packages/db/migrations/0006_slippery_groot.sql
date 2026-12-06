@@ -1,0 +1,1 @@
+ALTER TABLE "entries" ADD COLUMN "split_from" uuid;

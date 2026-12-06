@@ -1,5 +1,6 @@
 import {
   blankDraft,
+  categoryValue,
   defaultCategory,
   defaultEntryDate,
   draftAfterCreate,
@@ -7,8 +8,8 @@ import {
   type EntryInput,
   formatBRL,
   formatDate,
-  manualCategories,
   parseBRL,
+  readCategoryValue,
   today,
   toEntryInput,
 } from "@sm/shared";
@@ -25,17 +26,20 @@ import { Field, selectedValue } from "../components/Field";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { AttachmentsCell } from "./AttachmentsCell";
+import { optionList } from "./EditableCell";
 import { useCashLookups } from "./lookups";
 
 type Direction = "in" | "out";
-const categoriesOf = (direction: Direction) => manualCategories.filter((c) => c.direction === direction);
 
 /** Uma entrada ou saída por vez, pensada para o celular: sem a tabela do Caixa. */
 export function QuickCashPage() {
   const { orgId } = useParams({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const search = useSearch({ from: "/authed/sociedades/$orgId/caixa/lancamento-rapido" });
   const { year } = useOrgYear();
-  const { accounts, personOptions, activityOptions, grantOptions } = useCashLookups(orgId, year);
+  const { accounts, personOptions, activityOptions, grantOptions, customCategories, categoryChoices } = useCashLookups(
+    orgId,
+    year,
+  );
   const book = useEntries(orgId, year);
 
   const [direction, setDirection] = useState<Direction>("out");
@@ -108,7 +112,7 @@ export function QuickCashPage() {
 
   function choose(d: Direction) {
     setDirection(d);
-    setForm({ ...form, category: defaultCategory[d] });
+    setForm({ ...form, category: defaultCategory[d], customCategoryId: "" });
   }
 
   const header = (
@@ -232,12 +236,14 @@ export function QuickCashPage() {
           <input autoComplete="off" value={form.description} onChange={set("description")} />
         </Field>
         <Field id="quick-category" label="Categoria">
-          <select value={form.category} onChange={set("category")}>
-            {categoriesOf(direction).map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
+          <select
+            value={categoryValue(form.category, form.customCategoryId)}
+            onChange={(e) => {
+              const choice = readCategoryValue(e.target.value, customCategories);
+              if (choice) setForm({ ...form, ...choice });
+            }}
+          >
+            {optionList(categoryChoices(direction))}
           </select>
         </Field>
         <div className="grid grid-cols-2 gap-3">

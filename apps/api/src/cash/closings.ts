@@ -18,7 +18,7 @@ export const closingsOf = (orgId: string, year: number) =>
     .select({
       month: schema.monthClosings.month,
       closedAt: schema.monthClosings.closedAt,
-      closedBy: schema.authUsers.email,
+      closedBy: schema.authUsers.name,
     })
     .from(schema.monthClosings)
     .innerJoin(schema.authUsers, eq(schema.authUsers.id, schema.monthClosings.closedBy))

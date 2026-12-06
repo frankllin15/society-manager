@@ -484,7 +484,7 @@ export function ElectionSetupPage() {
                 type="button"
                 onClick={() =>
                   act.run({
-                    ok: `${p.fullName} incluído(a)`,
+                    ok: `${p.fullName} entrou na lista`,
                     call: () => api.orgs[":orgId"].elections[":id"].voters.$post({ param, json: { personId: p.id } }),
                   })
                 }

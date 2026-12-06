@@ -58,6 +58,8 @@ export const entrySchema = z.object({
   activityId: z.uuid().nullable().optional(),
   /** Verba do Conselho que este lançamento recebe, gasta ou devolve. */
   grantId: z.uuid().nullable().optional(),
+  /** Categoria própria da sociedade; a API acerta a categoria fixa para a base dela. */
+  customCategoryId: z.uuid().nullable().optional(),
 });
 export type EntryInput = z.infer<typeof entrySchema>;
 
@@ -108,3 +110,22 @@ export const splitSchema = z.object({
     .max(10),
 });
 export type SplitInput = z.infer<typeof splitSchema>;
+
+/** Categoria própria: o nome e a categoria fixa por baixo (que decide entrada/saída e o relatório da Federação). */
+export const customCategorySchema = z.object({
+  name: z.string().trim().min(2, "Dê um nome para a categoria").max(60),
+  category: z.enum(entryCategoryKeys).refine((c) => c !== "monthly_fee" && !c.startsWith("transfer"), {
+    message: "Mensalidade e transferência têm tela própria",
+  }),
+});
+export type CustomCategoryInput = z.infer<typeof customCategorySchema>;
+
+/** Mesma alteração em vários lançamentos de uma vez (ex.: ligar à atividade todas as compras do evento). Tudo ou nada. */
+export const bulkEntrySchema = z.object({
+  ids: z.array(z.uuid()).min(1, "Escolha os lançamentos").max(500),
+  changes: entrySchema
+    .pick({ category: true, customCategoryId: true, activityId: true, grantId: true })
+    .partial()
+    .refine((c) => Object.keys(c).length > 0, "Escolha o que mudar"),
+});
+export type BulkEntryInput = z.infer<typeof bulkEntrySchema>;

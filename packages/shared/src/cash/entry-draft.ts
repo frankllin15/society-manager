@@ -15,7 +15,25 @@ export type EntryDraft = {
   personId: string;
   activityId: string;
   grantId: string;
+  /** Categoria própria escolhida ("" = só a fixa). */
+  customCategoryId?: string;
 };
+
+export type CustomCategory = { id: string; name: string; category: EntryCategory };
+
+/** Valor da opção de categoria na tela: a chave da fixa ou "custom:<id>" da própria. */
+export const categoryValue = (category: EntryCategory, customCategoryId?: string | null) =>
+  customCategoryId ? `custom:${customCategoryId}` : category;
+
+/** Lê a opção escolhida: a própria leva junto a fixa dela (para a tela já saber se é entrada ou saída). */
+export function readCategoryValue(
+  value: string,
+  customs: CustomCategory[],
+): { category: EntryCategory; customCategoryId: string } | null {
+  if (!value.startsWith("custom:")) return { category: value as EntryCategory, customCategoryId: "" };
+  const custom = customs.find((c) => c.id === value.slice("custom:".length));
+  return custom ? { category: custom.category, customCategoryId: custom.id } : null;
+}
 
 /** Categorias do lançamento manual: mensalidade (precisa dos meses) e transferência (duas pernas) têm tela própria. */
 export const manualCategories = Object.entries(entryCategories)
@@ -52,6 +70,7 @@ export function toEntryInput(d: EntryDraft): { input: EntryInput } | { error: st
     personId: d.personId || null,
     activityId: d.activityId || null,
     grantId: d.grantId || null,
+    customCategoryId: d.customCategoryId || null,
   });
   return parsed.success ? { input: parsed.data } : { error: entryIssue(parsed.error) };
 }

@@ -17,6 +17,13 @@ export const useAccounts = (orgId: string, all = false) =>
     select: all ? undefined : (rows) => rows.filter((a) => !a.archivedAt),
   });
 
+/** Categorias próprias da sociedade (nome sobre uma categoria fixa). */
+export const useCustomCategories = (orgId: string) =>
+  useQuery({
+    queryKey: ["orgs", orgId, "custom-categories"],
+    queryFn: () => ok(api.orgs[":orgId"]["custom-categories"].$get({ param: { orgId } })),
+  });
+
 const byYear = (year: number) => ({ query: { year: String(year) } });
 
 /** O Caixa do ano inteiro, cada linha com o Saldo depois dela. */

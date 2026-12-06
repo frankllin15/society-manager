@@ -6,6 +6,7 @@ import { boardRoutes } from "./board/board.routes";
 import { accountRoutes } from "./cash/accounts.routes";
 import { attachmentRoutes } from "./cash/attachments.routes";
 import { closingRoutes } from "./cash/closings.routes";
+import { customCategoryRoutes } from "./cash/custom-categories.routes";
 import { driveCallbackRoutes, driveRoutes } from "./cash/drive.routes";
 import { entryRoutes } from "./cash/entries.routes";
 import { electionRoutes } from "./elections/mesa.routes";
@@ -43,6 +44,7 @@ export function createApp(resolveUserId: ResolveUserId = sessionUserId) {
     .use(requireMandate(resolveUserId))
     .get("/", (c) => c.json({ organizationId: c.var.orgId, role: c.var.mandate.role, year: c.var.mandate.year }))
     .route("/accounts", accountRoutes)
+    .route("/custom-categories", customCategoryRoutes)
     .route("/activities", activityRoutes)
     .route("/aci", aciRoutes)
     .route("/attachments", attachmentRoutes)

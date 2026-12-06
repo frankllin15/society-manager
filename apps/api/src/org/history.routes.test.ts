@@ -8,7 +8,7 @@ let treasurer = "";
 let outsider = "";
 
 type Page = {
-  rows: { id: string; entity: string; action: string; userEmail: string; after: Record<string, unknown> | null }[];
+  rows: { id: string; entity: string; action: string; userName: string; after: Record<string, unknown> | null }[];
   nextBefore: string | null;
 };
 const history = async (query: string, user = treasurer, o = org) =>
@@ -40,7 +40,7 @@ test("newest first, with who did it", async () => {
     action: "create",
     after: expect.objectContaining({ name: "Caixinha" }),
   });
-  expect(page.rows[0]!.userEmail).toContain("@test.local");
+  expect(page.rows[0]!.userName).toBe("Test");
   expect(page.nextBefore).toBeNull();
 });
 

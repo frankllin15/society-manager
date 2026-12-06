@@ -48,6 +48,7 @@ const refusalTexts = {
   form_closed: "Este link de ficha não está mais ativo. Peça um link novo à diretoria.",
 
   // Caixa
+  custom_category_taken: "Já existe uma categoria própria com esse nome.",
   account_has_balance:
     "Esta conta ainda tem saldo. Transfira o dinheiro para outra conta antes de desativar: assim o saldo não some das listas.",
   month_closed: ({ month }: { month: string }) =>

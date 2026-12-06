@@ -105,9 +105,28 @@ export async function addMandate(
     entity: "mandate",
     entityId: created!.id,
     action: "create",
-    after: { ...created, name: person?.fullName ?? user?.email },
+    after: { ...created, name: person?.fullName ?? (await holderName(tx, created!)) },
   });
   return created!;
+}
+
+/** Nome de quem tem o mandato, para o Histórico: o cadastro da pessoa ou, sem ele, o nome da conta. */
+async function holderName(tx: Tx, m: { organizationId: string; personId: string | null; userId: string | null }) {
+  const [person] = await tx
+    .select({ name: schema.people.fullName })
+    .from(schema.people)
+    .where(
+      and(
+        eq(schema.people.organizationId, m.organizationId),
+        m.personId ? eq(schema.people.id, m.personId) : eq(schema.people.userId, m.userId!),
+      ),
+    );
+  if (person || !m.userId) return person?.name ?? null;
+  const [user] = await tx
+    .select({ name: schema.authUsers.name })
+    .from(schema.authUsers)
+    .where(eq(schema.authUsers.id, m.userId));
+  return user?.name ?? null;
 }
 
 /** Gerar o acesso de quem já tem cargo sem login: os mandatos da pessoa passam a dar acesso. */
@@ -144,7 +163,12 @@ export async function removeFromBoard(actor: Actor & { mandate: { id: string } }
     if (!before) throw refuse("not_found", 404);
     // As diretorias anteriores ficam para consulta (a recusa desfaz a exclusão).
     if (!allowedYear(before.year)) throw refuse("invalid_year", 400);
-    await audit({ entity: "mandate", entityId: id, action: "delete", before });
+    await audit({
+      entity: "mandate",
+      entityId: id,
+      action: "delete",
+      before: { ...before, name: await holderName(tx, before) },
+    });
   });
 }
 
@@ -169,7 +193,14 @@ export async function changeRole(actor: Actor, id: string, role: MandateRole) {
       );
     if (holder && holder.id !== id) throw refuse("role_taken", 409);
     const [after] = await tx.update(schema.mandates).set({ role }).where(where).returning();
-    await audit({ entity: "mandate", entityId: id, action: "update", before, after });
+    const name = await holderName(tx, before);
+    await audit({
+      entity: "mandate",
+      entityId: id,
+      action: "update",
+      before: { ...before, name },
+      after: { ...after, name },
+    });
     return after!;
   });
 }

@@ -24,6 +24,7 @@ const allFields: readonly EntryField[] = [
   "thirdParty",
   "activityId",
   "grantId",
+  "customCategoryId",
 ];
 
 const policies: Record<EntryOrigin, EntryPolicy> = {
@@ -42,8 +43,9 @@ const policies: Record<EntryOrigin, EntryPolicy> = {
     canDelete: true,
     managedBy: "use_monthly_fees",
   },
-  // Os números ficaram gravados na ACI: só as ligações mudam no Caixa; desfazer é na tela da ACI.
-  aci: { editable: ["activityId", "grantId"], canSplit: false, canDelete: false, managedBy: "use_aci" },
+  // Os números ficaram gravados na ACI: só as ligações mudam no Caixa; desfazer é na tela da ACI (leva as partes junto).
+  // Dividir vale: parte paga com a verba, parte com o caixa.
+  aci: { editable: ["activityId", "grantId"], canSplit: true, canDelete: false, managedBy: "use_aci" },
 };
 
 /** O que o Caixa pode fazer com um lançamento, conforme a origem dele. */

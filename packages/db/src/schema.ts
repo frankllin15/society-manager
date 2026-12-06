@@ -171,6 +171,20 @@ export const entryCategory = pgEnum("entry_category", entryCategoryKeys);
 
 export const entryOrigin = pgEnum("entry_origin", entryOrigins);
 
+// Categoria própria da sociedade (ex.: "Lanche do Culto Jovem"): um nome sobre uma categoria fixa. A fixa decide
+// entrada ou saída e o relatório da Federação; a própria só organiza o Caixa.
+export const customCategories = pgTable(
+  "custom_categories",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    category: entryCategory("category").notNull(),
+    ...timestamps,
+  },
+  (t) => [unique("custom_categories_org_name").on(t.organizationId, t.name)],
+);
+
 export const entries = pgTable(
   "entries",
   {
@@ -192,8 +206,11 @@ export const entries = pgTable(
     thirdParty: boolean("third_party").notNull().default(false),
     // As duas pernas de uma transferência entre contas compartilham este id.
     transferId: uuid("transfer_id"),
+    // Parte de um lançamento dividido: o id do original (que fica com a 1ª parte). Desfazer a ACI leva as partes junto.
+    splitFrom: uuid("split_from"),
     activityId: uuid("activity_id").references(() => activities.id),
     grantId: uuid("grant_id").references(() => councilGrants.id),
+    customCategoryId: uuid("custom_category_id").references(() => customCategories.id),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },

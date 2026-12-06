@@ -399,7 +399,7 @@ export async function updateVoter(actor: Actor, id: string, voterId: string, inp
         tx,
         e,
         "check_in",
-        `${v.name} marcado(a) como ${input.present ? "presente" : "ausente"} pela mesa`,
+        `${v.name}: a mesa registrou ${input.present ? "presença" : "ausência"}`,
         userId,
       );
     }
@@ -418,7 +418,7 @@ export async function removeVoter(actor: Actor, id: string, voterId: string) {
     const v = await voterOf(tx, e.id, voterId);
     if ((await participants(tx, e.id)).has(v.id))
       throw notice(
-        `${v.name} já participou de indicações ou votações e não pode ser removido(a). Use "Pode ser votado = Não".`,
+        `${v.name} já participou de indicações ou votações e não pode sair da lista. Use "Pode ser votado = Não".`,
       );
     await tx.delete(schema.electionVoters).where(eq(schema.electionVoters.id, v.id));
     await logEvent(tx, e, "registry", `Removeu ${v.name} da lista de eleitores`, userId);
@@ -597,9 +597,22 @@ export async function elect(actor: Actor, id: string, officeId: string, voterId:
       "voting",
       byMesa
         ? `${o.name}: a mesa decidiu por ${v.name}${electedNote ? ` (critério: ${electedNote})` : ""}`
-        : `${o.name}: confirmou ${v.name} como eleito(a)`,
+        : `${o.name}: confirmou a eleição de ${v.name}`,
       userId,
     );
+  });
+}
+
+/** Eleição por aclamação do único candidato aceito, sem Escrutínio. O registro e o relatório dizem isso. */
+export async function acclaimOffice(actor: Actor, id: string, officeId: string) {
+  await withElection(actor, id, async ({ tx, userId }, e) => {
+    const { o } = await officeFlow(tx, e, officeId);
+    const { voter } = must(o.workflow.acclaim);
+    await tx
+      .update(schema.electionOffices)
+      .set({ electedVoterId: voter.id, electedAt: new Date(), electedNote: "aclamação (candidato único)" })
+      .where(eq(schema.electionOffices.id, o.id));
+    await logEvent(tx, e, "voting", `${o.name}: eleição de ${voter.name} por aclamação (candidato único)`, userId);
   });
 }
 
@@ -639,7 +652,7 @@ export async function includeCandidate(actor: Actor, id: string, officeId: strin
         target: [schema.electionCandidacies.officeId, schema.electionCandidacies.voterId],
         set: { status: "accepted" },
       });
-    await logEvent(tx, e, "voting", `${o.name}: incluiu ${v.name} como candidato(a) manualmente`, userId);
+    await logEvent(tx, e, "voting", `${o.name}: incluiu a candidatura de ${v.name} manualmente`, userId);
   });
 }
 

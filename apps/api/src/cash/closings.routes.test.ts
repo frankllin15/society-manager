@@ -43,7 +43,7 @@ test("closing twice is refused and the closing is listed with who closed it", as
     closedBy: string;
   }[];
   expect(list.map((c) => c.month)).toEqual([3]);
-  expect(list[0]!.closedBy).toContain("@test.local");
+  expect(list[0]!.closedBy).toBe("Test");
 });
 
 test("nothing dated in a closed month can be created, edited or deleted", async () => {

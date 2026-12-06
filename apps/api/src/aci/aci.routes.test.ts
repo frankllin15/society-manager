@@ -99,6 +99,12 @@ test("undo removes the cash entry and allows confirming again with the other bas
   expect((await f.request(`/api/orgs/${otherOrg}/aci/${payment!.id}/undo`, outsider, { method: "POST" })).status).toBe(
     404,
   );
+  // Dividida no Caixa (parte verba, parte caixa): desfazer a ACI leva as duas partes.
+  const split = await f.request(`/api/orgs/${org}/entries/${payment!.entryId}/split`, secretary, {
+    method: "POST",
+    body: { parts: [{ amount: 4_000 }, { amount: payment!.total - 4_000 }] },
+  });
+  expect(split.status).toBe(201);
   expect((await f.request(url(`/${payment!.id}/undo`), secretary, { method: "POST" })).status).toBe(200);
   expect((await simulate()).balance).toBe(103_000);
 

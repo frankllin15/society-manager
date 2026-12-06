@@ -82,6 +82,22 @@ function openRound(
   return yes({ number, candidates, accept });
 }
 
+/** Aclamação: com um só candidato aceito, antes de qualquer Escrutínio, a Mesa pode eleger sem votação.
+ *  É opção da Mesa, para quando o estatuto ou a assembleia permitem; senão, segue o Escrutínio normal. */
+function acclaim(o: OfficeSnapshot, e: ElectionSnapshot): Command<{ voter: Person }> {
+  if (o.elected) return no("Cargo já preenchido");
+  if (o.rounds.length) return no("A votação deste cargo já começou");
+  const busy = stageProblem(e);
+  if (busy) return no(busy);
+  if (o.maxNominations > 0 && o.nominationStatus !== "closed") return no("Feche as indicações antes");
+  const accepted = o.candidacies
+    .filter((k) => k.status === "accepted")
+    .map((k) => e.eligible.find((v) => v.id === k.voterId))
+    .filter((v) => !!v);
+  if (accepted.length !== 1) return no("Aclamação só com um único candidato aceito");
+  return yes({ voter: accepted[0]! });
+}
+
 /** Por que esta pessoa não pode ser confirmada no Cargo agora; null quando pode. */
 export function electProblem(o: OfficeSnapshot, e: ElectionSnapshot, voter: Person): string | null {
   if (o.elected) return "Cargo já preenchido";
@@ -95,7 +111,7 @@ export function electProblem(o: OfficeSnapshot, e: ElectionSnapshot, voter: Pers
   if (o.candidacies.some((k) => k.voterId === voter.id && k.status === "declined"))
     return `${voter.name} declinou o cargo`;
   if (!e.eligible.some((v) => v.id === voter.id))
-    return `${voter.name} não está elegível (já eleito(a) para outro cargo ou marcado como não votável)`;
+    return `${voter.name} não está elegível (já tem outro cargo nesta eleição ou não pode ser votado)`;
   return null;
 }
 
@@ -156,6 +172,7 @@ export function officeWorkflow(o: OfficeSnapshot, e: ElectionSnapshot) {
         ? yes({ pending: o.nominees.filter((id) => e.eligible.some((v) => v.id === id)) })
         : no("Indicações não estão abertas"),
     openRound: openRound(o, e),
+    acclaim: acclaim(o, e),
     closeRound: last?.open ? yes({ roundId: last.id }) : no("Escrutínio não está aberto"),
     setCandidacy: candidacy ? no(candidacy) : yes({}),
     include: gate ? no(gate) : yes({ voters: e.eligible.filter((v) => !accepted.has(v.id)) }),

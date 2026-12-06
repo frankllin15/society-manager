@@ -176,7 +176,7 @@ export function BoardPage() {
                               onClick={() =>
                                 act.run({
                                   call: () => api.orgs[":orgId"].board[":id"].$delete({ param: { orgId, id: m.id } }),
-                                  ok: "Removido(a) da diretoria.",
+                                  ok: "Cargo removido da diretoria.",
                                   confirm: {
                                     message: `Remover ${m.personName ?? m.username ?? m.email} da diretoria ${year}?`,
                                     confirmLabel: "Remover",

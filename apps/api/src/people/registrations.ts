@@ -22,10 +22,7 @@ export async function registrationsOf(orgId: string) {
       .where(eq(schema.registrationRequests.organizationId, orgId))
       .orderBy(desc(schema.registrationRequests.createdAt))
       .limit(200),
-    db
-      .select({ id: schema.people.id, fullName: schema.people.fullName, email: schema.people.email })
-      .from(schema.people)
-      .where(eq(schema.people.organizationId, orgId)),
+    db.select().from(schema.people).where(eq(schema.people.organizationId, orgId)),
   ]);
   const byName = new Map(people.map((p) => [nameKey(p.fullName), p]));
   const byEmail = new Map(people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
@@ -38,7 +35,8 @@ export async function registrationsOf(orgId: string) {
       return {
         ...r,
         payload: r.payload as Record<string, unknown>,
-        suggestedPerson: match ? { id: match.id, fullName: match.fullName } : null,
+        // O cadastro atual vai junto para a diretoria ver só o que a ficha muda.
+        suggestedPerson: match ? { id: match.id, fullName: match.fullName, current: personFields(match) } : null,
       };
     }),
   };
@@ -135,3 +133,12 @@ export async function rejectRegistration(actor: Actor, id: string) {
     .returning();
   if (!row) throw refuse("not_found", 404);
 }
+
+const personFields = ({
+  id: _id,
+  organizationId: _o,
+  userId: _u,
+  createdAt: _c,
+  updatedAt: _up,
+  ...fields
+}: typeof schema.people.$inferSelect): Record<string, unknown> => fields;

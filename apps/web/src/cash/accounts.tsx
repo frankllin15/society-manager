@@ -1,10 +1,20 @@
-import { type AccountInput, accountKindLabels, accountKinds, accountSchema } from "@sm/shared";
+import {
+  type AccountInput,
+  accountKindLabels,
+  accountKinds,
+  accountSchema,
+  type CustomCategoryInput,
+  customCategorySchema,
+  entryCategories,
+  manualCategories,
+} from "@sm/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, Check, Paperclip, Pencil, Plus, Wallet } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Paperclip, Pencil, Plus, Tags, Trash2, Wallet } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { api, ok } from "../app/api";
-import { useAccounts } from "../app/queries";
+import { useAccounts, useCustomCategories } from "../app/queries";
+import { useAction } from "../app/use-action";
 import { EmptyState } from "../components/EmptyState";
 import { useFeedback } from "../components/Feedback";
 import { Field } from "../components/Field";
@@ -200,6 +210,7 @@ export function AccountsPage() {
           </div>
         </form>
       </div>
+      <CustomCategories orgId={orgId} />
       <ReceiptStorage orgId={orgId} />
     </main>
   );
@@ -339,6 +350,143 @@ function ReceiptStorage({ orgId }: { orgId: string }) {
             </p>
           </>
         )}
+      </div>
+    </section>
+  );
+}
+
+// Categorias próprias: um nome da sociedade sobre uma categoria fixa (que decide entrada/saída e o relatório).
+function CustomCategories({ orgId }: { orgId: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<CustomCategoryInput>({ name: "", category: "event_expense" });
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const list = useCustomCategories(orgId);
+  const act = useAction(setError);
+  const param = (id: string) => ({ param: { orgId, id } });
+
+  function add(e: FormEvent) {
+    e.preventDefault();
+    const parsed = customCategorySchema.safeParse(draft);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Dados inválidos.");
+    act.run(
+      {
+        ok: `Categoria "${parsed.data.name}" criada.`,
+        call: () => api.orgs[":orgId"]["custom-categories"].$post({ param: { orgId }, json: parsed.data }),
+      },
+      { onSuccess: () => setDraft({ ...draft, name: "" }) },
+    );
+  }
+
+  return (
+    <section aria-labelledby="custom-categories-title" className="card card-border mt-6 bg-base-100">
+      <div className="card-body gap-3">
+        <h2 id="custom-categories-title" className="card-title mt-0">
+          <Tags aria-hidden className="size-5" /> Categorias próprias
+        </h2>
+        <p className="text-sm text-base-content/70">
+          Nomes da sociedade para organizar o Caixa (ex.: "Lanche do Culto Jovem"). Cada uma fica sobre uma categoria
+          fixa, que decide se é entrada ou saída e onde entra no relatório da Federação.
+        </p>
+        {error && (
+          <p role="alert" className="alert alert-error alert-soft">
+            {error}
+          </p>
+        )}
+        {list.isPending && <Loading />}
+        {list.data && list.data.length > 0 && (
+          <ul className="grid gap-1">
+            {list.data.map((c) => (
+              <li
+                key={c.id}
+                className="flex flex-wrap items-center gap-2 border-b border-base-300 py-1 last:border-b-0"
+              >
+                {editing?.id === c.id ? (
+                  <input
+                    aria-label={`Novo nome para ${c.name}`}
+                    className="input-sm min-w-0 flex-1"
+                    value={editing.name}
+                    onChange={(e) => setEditing({ id: c.id, name: e.target.value })}
+                  />
+                ) : (
+                  <span className="flex-1">
+                    {c.name} <span className="text-sm text-base-content/70">({entryCategories[c.category].label})</span>
+                  </span>
+                )}
+                {editing?.id === c.id ? (
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    disabled={act.isPending}
+                    onClick={() =>
+                      act.run(
+                        {
+                          ok: "Categoria renomeada.",
+                          call: () =>
+                            api.orgs[":orgId"]["custom-categories"][":id"].$patch({
+                              ...param(c.id),
+                              json: { name: editing.name },
+                            }),
+                        },
+                        { onSuccess: () => setEditing(null) },
+                      )
+                    }
+                  >
+                    <Check aria-hidden className="size-4" /> Confirmar
+                  </button>
+                ) : (
+                  <button type="button" className="btn-sm" onClick={() => setEditing({ id: c.id, name: c.name })}>
+                    <Pencil aria-hidden className="size-4" /> Renomear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  aria-label={`Excluir a categoria ${c.name}`}
+                  disabled={act.isPending}
+                  onClick={() =>
+                    act.run({
+                      ok: "Categoria excluída. Os lançamentos ficaram com a categoria fixa.",
+                      call: () => api.orgs[":orgId"]["custom-categories"][":id"].$delete(param(c.id)),
+                      confirm: {
+                        message: `Excluir "${c.name}"? Os lançamentos dela continuam no Caixa, com a categoria ${entryCategories[c.category].label}.`,
+                        confirmLabel: "Excluir",
+                        danger: true,
+                      },
+                    })
+                  }
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form onSubmit={add} className="flex flex-wrap items-end gap-2">
+          <Field id="custom-category-name" label="Nome" className="min-w-0 flex-1 basis-48">
+            <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          </Field>
+          <Field id="custom-category-base" label="Sobre a categoria">
+            <select
+              value={draft.category}
+              onChange={(e) => setDraft({ ...draft, category: e.target.value as CustomCategoryInput["category"] })}
+            >
+              {(["in", "out"] as const).map((d) => (
+                <optgroup key={d} label={d === "in" ? "Entradas" : "Saídas"}>
+                  {manualCategories
+                    .filter((c) => c.direction === d)
+                    .map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+          <button type="submit" disabled={act.isPending}>
+            <Plus aria-hidden className="size-4" /> Criar categoria
+          </button>
+        </form>
       </div>
     </section>
   );

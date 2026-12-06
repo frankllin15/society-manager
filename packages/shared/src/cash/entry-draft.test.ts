@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { blankDraft, draftAfterCreate, manualCategories, toEntryInput } from "./entry-draft";
+import {
+  blankDraft,
+  categoryValue,
+  draftAfterCreate,
+  manualCategories,
+  readCategoryValue,
+  toEntryInput,
+} from "./entry-draft";
 
 const account = "11111111-1111-4111-8111-111111111111";
 const activity = "22222222-2222-4222-8222-222222222222";
@@ -40,4 +47,12 @@ describe("rascunho de Lançamento", () => {
       error: "Informe o valor (ex.: 25,50).",
     });
   });
+});
+
+test("a custom category option carries its fixed category", () => {
+  const customs = [{ id: "c1", name: "Lanche do culto", category: "event_expense" as const }];
+  expect(categoryValue("event_expense", "c1")).toBe("custom:c1");
+  expect(readCategoryValue("custom:c1", customs)).toEqual({ category: "event_expense", customCategoryId: "c1" });
+  expect(readCategoryValue("purchase", customs)).toEqual({ category: "purchase", customCategoryId: "" });
+  expect(readCategoryValue("custom:gone", customs)).toBeNull();
 });

@@ -105,7 +105,7 @@ export function AciPage() {
                   </>
                 )}{" "}
                 ({duesBasisLabels[confirmed.basis].toLowerCase()}, data {formatDate(confirmed.referenceDate)}).
-                Confirmada por {confirmed.createdByEmail}. O pagamento está lançado no Caixa.
+                Confirmada por {confirmed.createdByName}. O pagamento está lançado no Caixa.
               </p>
               <button
                 type="button"
@@ -330,7 +330,7 @@ export function AciPage() {
               {undone.map((p) => (
                 <li key={p.id}>
                   {formatBRL(p.total)} ({p.memberCount} sócios, {duesBasisLabels[p.basis].toLowerCase()}), confirmada
-                  por {p.createdByEmail}
+                  por {p.createdByName}
                 </li>
               ))}
             </ul>

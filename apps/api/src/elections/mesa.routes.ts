@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { TenantEnv } from "../platform/tenancy";
 import { electionStream } from "./live";
 import {
+  acclaimOffice,
   addOffice,
   addVoter,
   boardLaunchPreview,
@@ -158,6 +159,12 @@ export const electionRoutes = new Hono<TenantEnv>()
   .post("/:id/rounds/:roundId/close", zValidator("param", roundParam), async (c) => {
     const { id, roundId } = c.req.valid("param");
     await closeRound(c.var, id, roundId);
+    return c.json(done);
+  })
+
+  .post("/:id/offices/:officeId/acclaim", zValidator("param", officeParam), async (c) => {
+    const { id, officeId } = c.req.valid("param");
+    await acclaimOffice(c.var, id, officeId);
     return c.json(done);
   })
 

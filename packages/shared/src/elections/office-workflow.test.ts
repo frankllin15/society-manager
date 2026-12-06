@@ -156,3 +156,15 @@ test("the tally carries its threshold: absolute majority until the 2nd Escrutín
   expect(closed(1, ["ana", "bia", "caio"]).result.threshold).toBe(2);
   expect(closed(3, ["ana", "bia", "caio"]).result.threshold).toBeNull();
 });
+
+test("acclamation: only one accepted candidate, nominations closed and no Escrutínio yet", () => {
+  const one = office({ maxNominations: 2, nominationStatus: "closed", candidacies: accepted("bia") });
+  expect(officeWorkflow(one, free).acclaim).toEqual({ ok: true, voter: { id: "bia", name: "Bia" } });
+
+  const two = office({ maxNominations: 2, nominationStatus: "closed", candidacies: accepted("bia", "caio") });
+  expect(officeWorkflow(two, free).acclaim.ok).toBe(false);
+  expect(officeWorkflow({ ...one, nominationStatus: "open" }, free).acclaim.ok).toBe(false);
+  expect(officeWorkflow({ ...one, rounds: [closed(1, ["bia"])] }, free).acclaim.ok).toBe(false);
+  // Quem aceitou mas já foi eleito em outro cargo não conta.
+  expect(officeWorkflow(one, { ...free, eligible: people.filter((p) => p.id !== "bia") }).acclaim.ok).toBe(false);
+});

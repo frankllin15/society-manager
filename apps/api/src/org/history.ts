@@ -23,7 +23,7 @@ export async function historyPage(
       after: schema.auditLogs.after,
       createdAt: schema.auditLogs.createdAt,
       cursorAt: createdAtText,
-      userEmail: schema.authUsers.email,
+      userName: schema.authUsers.name,
     })
     .from(schema.auditLogs)
     .innerJoin(schema.authUsers, eq(schema.authUsers.id, schema.auditLogs.userId))
@@ -62,6 +62,7 @@ const references = {
   personId: { table: schema.people, name: schema.people.fullName },
   activityId: { table: schema.activities, name: schema.activities.title },
   grantId: { table: schema.councilGrants, name: schema.councilGrants.purpose },
+  customCategoryId: { table: schema.customCategories, name: schema.customCategories.name },
 };
 
 /** Nome atual de cada conta, pessoa, atividade e verba citada na página (id → nome). Registro já excluído fica de fora. */

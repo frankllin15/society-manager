@@ -1,9 +1,10 @@
 import {
   blankDraft,
   type CashFilters,
+  type CustomCategory,
   cashPeriod,
+  categoryValue,
   draftAfterCreate,
-  type EntryCategory,
   type EntryDraft,
   type EntryField,
   type EntryInput,
@@ -14,12 +15,13 @@ import {
   formatAmount,
   formatBRL,
   formatDate,
-  manualCategories,
   matchesFilters,
   monthNames,
   NONE,
   noFilters,
   parseBRL,
+  plural,
+  readCategoryValue,
   splitSchema,
   summarize,
   thisYear,
@@ -63,12 +65,6 @@ import { EditableCell, optionList } from "./EditableCell";
 import { useCashLookups } from "./lookups";
 import { useMediaQuery } from "./useMediaQuery";
 
-// Categorias do lançamento manual agrupadas em Entradas e Saídas: o nome da opção fica curto, sem prefixo.
-const categoryOptions = manualCategories.map((c) => ({
-  value: c.value,
-  label: c.label,
-  group: c.direction === "in" ? "Entradas" : "Saídas",
-}));
 // A classe table do daisyUI já põe as bordas; as células ficam sem espaçamento porque o editor ocupa a célula inteira.
 const cellClass = "p-0 align-middle";
 const headClass = "px-2";
@@ -107,6 +103,9 @@ export function CashPage() {
     personOptions,
     activityOptions,
     grantOptions,
+    customCategories,
+    categoryChoices,
+    categoryName,
     accountName,
     personName,
     activityName,
@@ -115,6 +114,8 @@ export function CashPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
+  // Edição em lote: os lançamentos marcados na tabela (só os que estão à vista contam).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [transferring, setTransferring] = useState(false);
   const [filters, setFilters] = useState<CashFilters>(noFilters);
   // md do Tailwind: abaixo disso a tabela não cabe e o Caixa vira uma lista de cartões.
@@ -392,15 +393,25 @@ export function CashPage() {
         />
       ),
       category: fixed("category") ? (
-        <span className="block px-2 py-1">{entryCategories[t.category].label}</span>
+        <span className="block px-2 py-1">{categoryName(t.category, t.customCategoryId)}</span>
       ) : (
         <EditableCell
           label={`Categoria de ${t.description}`}
-          display={entryCategories[t.category].label}
-          initial={t.category}
+          display={categoryName(t.category, t.customCategoryId)}
+          initial={categoryValue(t.category, t.customCategoryId)}
           // Só categorias do mesmo lado: trocar de categoria não vira saída em entrada.
-          options={categoryOptions.filter((o) => entryCategories[o.value].direction === t.direction)}
-          onSave={(category) => saveField(t.id, { category: category as EntryCategory })}
+          options={categoryChoices(t.direction)}
+          onSave={(value) => {
+            const choice = readCategoryValue(value, customCategories);
+            if (!choice) return;
+            // Escolher uma fixa solta a própria, mesmo quando a fixa é a base dela.
+            saveField(
+              t.id,
+              choice.customCategoryId
+                ? { customCategoryId: choice.customCategoryId }
+                : { category: choice.category, customCategoryId: null },
+            );
+          }}
         />
       ),
       account: (
@@ -703,83 +714,127 @@ export function CashPage() {
           </>
         ) : (
           /* relative: o texto sr-only das células, posicionado em absoluto, fica preso a esta caixa e não alarga a página. */
-          <div className="relative max-h-[75vh] overflow-auto rounded-box border border-base-300 bg-base-100">
-            <table className="table table-sm table-pin-rows w-full min-w-[72rem]">
-              <thead>
-                <tr>
-                  {/* w-px: a coluna fica do tamanho do conteúdo e a sobra de largura vai para a descrição. */}
-                  <th scope="col" className={`${headClass} w-px`}>
-                    Data
-                  </th>
-                  <th scope="col" className={`${headClass} min-w-48`}>
-                    Descrição
-                  </th>
-                  <th scope="col" className={`${headClass} min-w-48`}>
-                    Categoria
-                  </th>
-                  <th scope="col" className={`${headClass} w-px text-right`}>
-                    Entrada
-                  </th>
-                  <th scope="col" className={`${headClass} w-px text-right`}>
-                    Saída
-                  </th>
-                  <th scope="col" className={`${headClass} min-w-32`}>
-                    Conta
-                  </th>
-                  <th scope="col" className={headClass}>
-                    Pessoa
-                  </th>
-                  <th scope="col" className={headClass}>
-                    Atividade
-                  </th>
-                  <th scope="col" className={headClass}>
-                    Verba
-                  </th>
-                  <th scope="col" className={`${headClass} w-px text-right`}>
-                    Saldo
-                  </th>
-                  <th scope="col" className={headClass}>
-                    Comprovantes
-                  </th>
-                  <th scope="col" className={`${headClass} w-px`}>
-                    <span className="sr-only">Ações</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.t.id} className={rowTint(r.t)}>
-                    <td className={cellClass}>{r.date}</td>
-                    <td className={cellClass}>{r.description}</td>
-                    <td className={cellClass}>{r.category}</td>
-                    <td className={cellClass}>{r.t.direction === "in" ? r.amount : null}</td>
-                    <td className={cellClass}>{r.t.direction === "out" ? r.amount : null}</td>
-                    <td className={cellClass}>{r.account}</td>
-                    <td className={cellClass}>{r.person}</td>
-                    <td className={cellClass}>{r.activity}</td>
-                    <td className={cellClass}>{r.grant}</td>
-                    <td className={`${cellClass} px-2 text-right tabular-nums`}>{formatAmount(r.t.balance)}</td>
-                    <td className={cellClass}>{r.attachments}</td>
-                    <td className={`${cellClass} px-2`}>{r.actions}</td>
+          <>
+            {rows.some((r) => selected.has(r.t.id)) && (
+              <BulkEdit
+                orgId={orgId}
+                ids={rows.filter((r) => selected.has(r.t.id)).map((r) => r.t.id)}
+                activityOptions={activityOptions}
+                grantOptions={grantOptions}
+                categoryChoices={categoryChoices()}
+                customCategories={customCategories}
+                onDone={(n) => {
+                  setSelected(new Set());
+                  setError(null);
+                  toast(`${plural(n, "lançamento alterado", "lançamentos alterados")}.`);
+                }}
+                onClear={() => setSelected(new Set())}
+                onError={setError}
+              />
+            )}
+            <div className="relative max-h-[75vh] overflow-auto rounded-box border border-base-300 bg-base-100">
+              <table className="table table-sm table-pin-rows w-full min-w-[72rem]">
+                <thead>
+                  <tr>
+                    <th scope="col" className={`${headClass} w-px`}>
+                      <input
+                        type="checkbox"
+                        className="checkbox checkbox-sm"
+                        aria-label="Marcar todos os lançamentos à vista"
+                        checked={rows.length > 0 && rows.every((r) => selected.has(r.t.id))}
+                        onChange={(e) => setSelected(new Set(e.target.checked ? rows.map((r) => r.t.id) : []))}
+                      />
+                    </th>
+                    {/* w-px: a coluna fica do tamanho do conteúdo e a sobra de largura vai para a descrição. */}
+                    <th scope="col" className={`${headClass} w-px`}>
+                      Data
+                    </th>
+                    <th scope="col" className={`${headClass} min-w-48`}>
+                      Descrição
+                    </th>
+                    <th scope="col" className={`${headClass} min-w-48`}>
+                      Categoria
+                    </th>
+                    <th scope="col" className={`${headClass} w-px text-right`}>
+                      Entrada
+                    </th>
+                    <th scope="col" className={`${headClass} w-px text-right`}>
+                      Saída
+                    </th>
+                    <th scope="col" className={`${headClass} min-w-32`}>
+                      Conta
+                    </th>
+                    <th scope="col" className={headClass}>
+                      Pessoa
+                    </th>
+                    <th scope="col" className={headClass}>
+                      Atividade
+                    </th>
+                    <th scope="col" className={headClass}>
+                      Verba
+                    </th>
+                    <th scope="col" className={`${headClass} w-px text-right`}>
+                      Saldo
+                    </th>
+                    <th scope="col" className={headClass}>
+                      Comprovantes
+                    </th>
+                    <th scope="col" className={`${headClass} w-px`}>
+                      <span className="sr-only">Ações</span>
+                    </th>
                   </tr>
-                ))}
-                {!period.closed && (
-                  <NewRow
-                    // Outro período, outra data sugerida: a linha nova recomeça.
-                    key={month ?? 0}
-                    orgId={orgId}
-                    accountOptions={accountOptions}
-                    personOptions={personOptions}
-                    activityOptions={activityOptions}
-                    grantOptions={grantOptions}
-                    defaultDate={period.newEntryDate}
-                    onCreated={() => setError(null)}
-                    onError={setError}
-                  />
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.t.id} className={rowTint(r.t)}>
+                      <td className={`${cellClass} px-2`}>
+                        <input
+                          type="checkbox"
+                          className="checkbox checkbox-sm"
+                          aria-label={`Marcar ${r.t.description} para editar em lote`}
+                          checked={selected.has(r.t.id)}
+                          onChange={(e) => {
+                            const next = new Set(selected);
+                            if (e.target.checked) next.add(r.t.id);
+                            else next.delete(r.t.id);
+                            setSelected(next);
+                          }}
+                        />
+                      </td>
+                      <td className={cellClass}>{r.date}</td>
+                      <td className={cellClass}>{r.description}</td>
+                      <td className={cellClass}>{r.category}</td>
+                      <td className={cellClass}>{r.t.direction === "in" ? r.amount : null}</td>
+                      <td className={cellClass}>{r.t.direction === "out" ? r.amount : null}</td>
+                      <td className={cellClass}>{r.account}</td>
+                      <td className={cellClass}>{r.person}</td>
+                      <td className={cellClass}>{r.activity}</td>
+                      <td className={cellClass}>{r.grant}</td>
+                      <td className={`${cellClass} px-2 text-right tabular-nums`}>{formatAmount(r.t.balance)}</td>
+                      <td className={cellClass}>{r.attachments}</td>
+                      <td className={`${cellClass} px-2`}>{r.actions}</td>
+                    </tr>
+                  ))}
+                  {!period.closed && (
+                    <NewRow
+                      // Outro período, outra data sugerida: a linha nova recomeça.
+                      key={month ?? 0}
+                      orgId={orgId}
+                      accountOptions={accountOptions}
+                      personOptions={personOptions}
+                      activityOptions={activityOptions}
+                      grantOptions={grantOptions}
+                      categoryChoices={categoryChoices()}
+                      customCategories={customCategories}
+                      defaultDate={period.newEntryDate}
+                      onCreated={() => setError(null)}
+                      onError={setError}
+                    />
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         <div className="grid gap-1 text-sm text-base-content/70">
           {period.rows.length > 0 && shown.length === 0 && <p>Nenhum lançamento do período passa nos filtros.</p>}
@@ -839,6 +894,8 @@ function NewRow(props: {
   personOptions: { value: string; label: string }[];
   activityOptions: { value: string; label: string }[];
   grantOptions: { value: string; label: string }[];
+  categoryChoices: { value: string; label: string; group?: string }[];
+  customCategories: CustomCategory[];
   defaultDate: string;
   onCreated: () => void;
   onError: (message: string) => void;
@@ -893,6 +950,7 @@ function NewRow(props: {
 
   return (
     <tr className="bg-primary/5">
+      <td className={cellClass} />
       <td className={`${cellClass} p-1`}>
         <input
           aria-label="Data do novo lançamento"
@@ -918,11 +976,14 @@ function NewRow(props: {
         <select
           aria-label="Categoria do novo lançamento"
           className="select-sm"
-          value={draft.category}
-          onChange={(e) => set("category")(e.target.value as EntryCategory)}
+          value={categoryValue(draft.category, draft.customCategoryId)}
+          onChange={(e) => {
+            const choice = readCategoryValue(e.target.value, props.customCategories);
+            if (choice) setDraft({ ...draft, ...choice });
+          }}
           onKeyDown={onKey}
         >
-          {optionList(categoryOptions)}
+          {optionList(props.categoryChoices)}
         </select>
       </td>
       <td className={`${cellClass} p-1`}>{direction === "in" ? amountInput : null}</td>
@@ -1206,5 +1267,82 @@ function RowActions(props: {
         ))}
       </ul>
     </>
+  );
+}
+
+/** Mesma mudança nos lançamentos marcados: atividade, verba ou categoria. A API aplica tudo ou nada. */
+function BulkEdit(props: {
+  orgId: string;
+  ids: string[];
+  activityOptions: { value: string; label: string }[];
+  grantOptions: { value: string; label: string }[];
+  categoryChoices: { value: string; label: string; group?: string }[];
+  customCategories: CustomCategory[];
+  onDone: (count: number) => void;
+  onClear: () => void;
+  onError: (message: string) => void;
+}) {
+  const { orgId, ids } = props;
+  // "keep" = não mexer; "" = tirar a ligação.
+  const [activityId, setActivityId] = useState("keep");
+  const [grantId, setGrantId] = useState("keep");
+  const [category, setCategory] = useState("keep");
+  const choice = category === "keep" ? null : readCategoryValue(category, props.customCategories);
+  const changes = {
+    ...(activityId === "keep" ? {} : { activityId: activityId || null }),
+    ...(grantId === "keep" ? {} : { grantId: grantId || null }),
+    ...(!choice
+      ? {}
+      : choice.customCategoryId
+        ? { customCategoryId: choice.customCategoryId }
+        : { category: choice.category, customCategoryId: null }),
+  };
+  const apply = useMutation({
+    mutationFn: async () => ok(api.orgs[":orgId"].entries.bulk.$post({ param: { orgId }, json: { ids, changes } })),
+    onSuccess: () => props.onDone(ids.length),
+    onError: (e: Error) => props.onError(e.message),
+  });
+  const select = (
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    options: { value: string; label: string }[],
+  ) => (
+    <label className="mt-0 grid gap-1 text-sm">
+      {label}
+      <select className="select-sm" value={value} onChange={(e) => set(e.target.value)}>
+        <option value="keep">Não mudar</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.value ? o.label : "Nenhuma (tirar)"}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <section
+      aria-label="Editar em lote"
+      className="alert alert-info alert-soft flex flex-wrap items-end gap-3 text-base-content"
+    >
+      <p className="m-0 basis-full text-sm">
+        <strong>{plural(ids.length, "lançamento marcado", "lançamentos marcados")}.</strong> A mudança vale para todos
+        ou para nenhum: se um estiver num mês fechado ou não puder mudar, nada muda.
+      </p>
+      {select("Atividade", activityId, setActivityId, props.activityOptions)}
+      {select("Verba", grantId, setGrantId, props.grantOptions)}
+      {select("Categoria", category, setCategory, props.categoryChoices)}
+      <button
+        type="button"
+        className="btn-primary btn-sm"
+        disabled={apply.isPending || Object.keys(changes).length === 0}
+        onClick={() => apply.mutate()}
+      >
+        Aplicar aos marcados
+      </button>
+      <button type="button" className="btn-ghost btn-sm" onClick={props.onClear}>
+        Desmarcar
+      </button>
+    </section>
   );
 }
