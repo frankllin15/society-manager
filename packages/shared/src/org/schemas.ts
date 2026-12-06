@@ -31,7 +31,7 @@ export const usernameSchema = z
     "O login deve ter de 3 a 30 letras (sem acento), números, ponto ou sublinhado. Ex.: ana.souza",
   );
 
-/** Criar uma sociedade pelo link de criação: a sociedade, a primeira pessoa da diretoria e a senha dela. */
+/** Criar uma sociedade (cadastro aberto): a sociedade, a primeira pessoa da diretoria e a senha dela. */
 export const orgSetupSchema = z.object({
   organizationName: z.string().trim().min(3, "Informe o nome da sociedade").max(120),
   fullName: z.string().trim().min(3, "Informe seu nome completo").max(120),

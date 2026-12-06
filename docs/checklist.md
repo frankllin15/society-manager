@@ -144,8 +144,7 @@ Para cada tela nova, vale a regra: **ela só está pronta quando tem ajuda** (`s
 
 ## Fase 4: Outras sociedades
 
-- [x] Cadastro de nova sociedade por link de uso único (`create-org-invite`): quem abre cria a sociedade, o login e a senha e vira presidente; primeiros passos incluem "Acesso da diretoria"
-- [ ] Tela de administrador da plataforma para gerar os links de criação (hoje é por script)
+- [x] Cadastro aberto de nova sociedade (`/criar-sociedade`, link na tela de entrada): quem abre cria a sociedade, o login e a senha e vira presidente; primeiros passos incluem "Acesso da diretoria"
 - [ ] Publicação do app OAuth do Google (verificação da marca)
 - [ ] Notificações de atividades
 - [ ] Visão consolidada da Federação (avaliar)

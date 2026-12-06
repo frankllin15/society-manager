@@ -41,12 +41,12 @@ export const yearHelp: HelpTopic = {
 
 export const orgSetupHelp: HelpTopic = {
   title: "Criar a sociedade",
-  purpose: "Cadastrar uma sociedade nova no sistema, pelo link de uso único que você recebeu.",
+  purpose: "Cadastrar uma sociedade nova no sistema. Qualquer pessoa pode criar a sua.",
   steps: [
     "Digite o nome da sociedade, o seu nome, o login que você quer usar e a senha.",
     "O e-mail é opcional: com ele, dá para entrar pelo link se esquecer a senha.",
     'Ao clicar em "Criar sociedade", você entra como presidente do ano e vê os primeiros passos.',
-    "O link só funciona uma vez. Se der erro de link usado ou vencido, peça outro.",
+    "Se a sociedade já existe no sistema, não crie outra: peça à diretoria dela o seu acesso.",
   ],
 };
 

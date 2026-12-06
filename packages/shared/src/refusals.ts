@@ -21,7 +21,6 @@ const refusalTexts = {
     "O e-mail desta pessoa já é usado pelo acesso de outra pessoa da sociedade. Corrija o e-mail no cadastro.",
   username_taken: "Este login já existe. Escolha outro (ex.: acrescente um número).",
   email_taken: "Este e-mail já tem acesso ao sistema. Deixe em branco ou use outro.",
-  invite_invalid: "Este link já foi usado ou venceu. Peça um novo.",
   too_many_requests: "Muitos envios em pouco tempo. Tente de novo em alguns minutos.",
 
   // Geral

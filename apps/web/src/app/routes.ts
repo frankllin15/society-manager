@@ -56,7 +56,15 @@ const legacyOrgRoute = createRoute({
     throw redirect({ href: legacyHref(params._splat ?? "", location.searchStr) });
   },
 });
-export const legacyRoutes = [legacyLoginRoute, legacyMemberRoute, legacyOrgRoute];
+// Links de convite do antigo script de criação: o cadastro agora é aberto, sem token.
+const legacyOrgSetupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/criar-sociedade/$token",
+  beforeLoad: () => {
+    throw redirect({ to: "/criar-sociedade" });
+  },
+});
+export const legacyRoutes = [legacyLoginRoute, legacyMemberRoute, legacyOrgRoute, legacyOrgSetupRoute];
 
 // Rotas filhas desta exigem sessão; sem sessão, vai para o login. Com senha provisória, primeiro cria a senha.
 export const authedRoute = createRoute({

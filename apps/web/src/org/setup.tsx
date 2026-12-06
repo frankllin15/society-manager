@@ -1,13 +1,11 @@
 import { orgSetupSchema } from "@sm/shared";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { PasswordInput } from "../account/PasswordInput";
 import { apiError } from "../app/api";
 import { authClient } from "../app/auth-client";
 import { Field, FormErrors, fieldsetClass } from "../components/Field";
 import { HelpButton } from "../components/HelpButton";
-import { Loading } from "../components/Loading";
 
 // Mesma sugestão de login da API: primeiro e último nome, sem acento.
 const suggestLogin = (name: string) => {
@@ -21,9 +19,8 @@ const suggestLogin = (name: string) => {
   return parts.length > 1 ? `${parts[0]}.${parts.at(-1)}` : (parts[0] ?? "");
 };
 
-/** Criar a sociedade pelo link de uso único: a sociedade, a conta de quem abriu e o cargo de presidente. */
+/** Criar a sociedade (cadastro aberto): a sociedade, a conta de quem abriu e o cargo de presidente. */
 export function OrgSetupPage() {
-  const { token } = useParams({ from: "/criar-sociedade/$token" });
   const navigate = useNavigate();
   const [form, setForm] = useState({
     organizationName: "",
@@ -38,15 +35,6 @@ export function OrgSetupPage() {
   const [sending, setSending] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-  const invite = useQuery({
-    queryKey: ["org-setup", token],
-    retry: false,
-    queryFn: async () => {
-      const res = await fetch(`/api/public/org-setup/${token}`);
-      return res.ok;
-    },
-  });
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (form.password !== form.repeat) return setErrors(["As duas senhas não são iguais. Digite de novo."]);
@@ -55,7 +43,7 @@ export function OrgSetupPage() {
     if (!parsed.success) return setErrors(parsed.error.issues.map((i) => i.message));
     setErrors([]);
     setSending(true);
-    const res = await fetch(`/api/public/org-setup/${token}`, {
+    const res = await fetch("/api/public/org-setup", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(parsed.data),
@@ -70,23 +58,6 @@ export function OrgSetupPage() {
     await navigate({ to: "/sociedades/$orgId", params: { orgId: created.organizationId } });
   }
 
-  if (invite.isPending)
-    return (
-      <main className="mx-auto max-w-2xl">
-        <Loading />
-      </main>
-    );
-  if (!invite.data) {
-    return (
-      <main className="card card-border mx-auto max-w-md bg-base-100">
-        <div className="card-body gap-2">
-          <h1 className="mb-0">Link inválido</h1>
-          <p>Este link de criação de sociedade já foi usado ou venceu. Peça um novo a quem enviou.</p>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <main className="card card-border mx-auto max-w-2xl bg-base-100">
       <form onSubmit={submit} className="card-body gap-4">
@@ -95,7 +66,8 @@ export function OrgSetupPage() {
           <HelpButton />
         </div>
         <p className="text-base-content/70">
-          Cadastre a sociedade e o seu acesso. Você entra como presidente; depois dá acesso ao restante da diretoria.
+          Cadastre a sociedade e o seu acesso. Você entra como presidente; depois dá acesso ao restante da diretoria. Já
+          tem login? <Link to="/entrar">Entre</Link>.
         </p>
         <fieldset className={fieldsetClass}>
           <legend className="fieldset-legend text-base">Sociedade</legend>

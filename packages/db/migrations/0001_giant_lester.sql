@@ -1,0 +1,1 @@
+DROP TABLE "org_setup_invites" CASCADE;

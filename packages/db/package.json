@@ -9,8 +9,7 @@
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
-    "grant-mandate": "bun src/scripts/grant-mandate.ts",
-    "create-org-invite": "bun src/scripts/create-org-invite.ts"
+    "grant-mandate": "bun src/scripts/grant-mandate.ts"
   },
   "dependencies": {
     "@sm/shared": "workspace:*",

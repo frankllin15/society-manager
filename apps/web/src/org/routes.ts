@@ -6,10 +6,10 @@ import { OrgHomePage } from "./home";
 import { OrgSetupPage } from "./setup";
 import { YearPage } from "./year";
 
-// Criar a sociedade pelo link de uso único (sem login: a conta nasce aqui).
+// Criar a sociedade (cadastro aberto, sem login: a conta nasce aqui).
 export const orgSetupRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/criar-sociedade/$token",
+  path: "/criar-sociedade",
   component: OrgSetupPage,
   staticData: { help: orgSetupHelp },
 });

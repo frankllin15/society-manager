@@ -113,16 +113,6 @@ export const people = pgTable(
   (t) => [index("people_org_name_idx").on(t.organizationId, t.fullName), unique().on(t.organizationId, t.userId)],
 );
 
-// Link de uso único para criar uma sociedade nova (gerado pelo administrador da plataforma por script).
-export const orgSetupInvites = pgTable("org_setup_invites", {
-  id: id(),
-  token: text("token").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  organizationId: uuid("organization_id").references(() => organizations.id),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
 export const donationKind = pgEnum("donation_kind", donationKinds);
 
 // Doações feitas pela pessoa em cada ano (estatística anual). Uma linha por pessoa e ano.

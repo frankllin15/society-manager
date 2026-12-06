@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../app/auth-client";
@@ -92,6 +92,10 @@ function PasswordForm({ onLink }: { onLink: () => void }) {
       <p className="text-sm text-base-content/70">
         <strong>Esqueceu a senha?</strong> Receba o link no e-mail e, já dentro, crie uma senha nova em "Trocar senha"
         (no menu da conta, no topo). Sem e-mail cadastrado, peça à diretoria uma senha nova.
+      </p>
+      <p className="text-sm text-base-content/70">
+        <strong>Sua sociedade ainda não usa o sistema?</strong> <Link to="/criar-sociedade">Crie a sociedade</Link> e
+        entre como presidente.
       </p>
     </form>
   );
